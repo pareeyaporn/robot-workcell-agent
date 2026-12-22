@@ -24,7 +24,7 @@ Made after Week 1, from what building it showed (December 2026).
 ### 1.1 Project setup
 - [x] Package layout: `workcell/{scene,kinematics,skills,perception,agent,safety,chaos,bench,voice,log}.py`, `tests/`, `docs/`
 - [x] Pin dependencies in `requirements.txt`; `MUJOCO_GL=egl` documented
-- [x] GitHub Actions: run `pytest` on every push
+- [x] GitHub Actions: run `pytest`, style checks (Ruff) and type checks (mypy) on every push
   - *Done when:* CI is green on a fresh push
 
 ### 1.2 The scene

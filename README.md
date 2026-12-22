@@ -58,8 +58,8 @@ flowchart TB
         VOICE["Voice<br/>voice.py"]:::planned
     end
     subgraph PLAN["2 · Planning: what to do next"]
-        PLANNERS["AI planner or offline planner<br/>agent.py"]
-        TOOLS["Toolbox and job memory<br/>agent.py"]
+        PLANNERS["AI planner or offline planner<br/>ai_planner.py, offline_planner.py"]
+        TOOLS["Toolbox and job memory<br/>tools.py"]
     end
     subgraph SKILL["3 · Skills: how to do it"]
         SCRIPT["Manual control<br/>scripted.py"]
@@ -67,15 +67,15 @@ flowchart TB
     end
     subgraph SEE["4 · Perception"]
         FIND["Find and track parts<br/>perception.py"]
-        INSPECT["Check for damage<br/>perception.py or ai.py"]
+        INSPECT["Check for damage<br/>inspection.py or ai.py"]
     end
     subgraph MOVE["5 · Motion and safety"]
         KIN["Plan the path<br/>kinematics.py"]
         SHIELD{{"Safety shield<br/>safety.py"}}
     end
-    subgraph SIM["6 · Simulated workcell (MuJoCo)"]
-        CAMS["Cameras<br/>scene.py"]
-        ARM["Arm, belt, bins, parts<br/>scene.py"]
+    subgraph SIM["6 · Workcell: simulated in MuJoCo (scene.py), behind one interface (cell.py)"]
+        CAMS["Cameras"]
+        ARM["Arm, belt, bins, parts"]
         CHAOS["Injected failures<br/>chaos.py"]:::planned
     end
     subgraph EVAL["7 · Records and scoring"]
@@ -109,6 +109,8 @@ flowchart TB
 
 - **One way to the arm:** every motion passes the safety shield, whoever asked for it.
 - **Two planners, same tools:** the AI and offline planners can be swapped, and so can the two damage checks.
+- **The robot's code does not know it is in a simulator:** the skills use only the interface in `cell.py`. A real arm would need its own version of that interface, and its own certified safety system.
+- **One place for measurements:** `layout.py` says where everything is and how big it is.
 - **No peeking:** the planners know only what the cameras see. The simulator's true positions go only to scoring and to the manual controls (not drawn).
 
 Below, each component says what is built (✅), partly built (🟡) or planned (⬜).
@@ -223,7 +225,15 @@ export MUJOCO_GL=egl                                  # headless Linux only; ski
 python -m workcell.demo --week1                       # scripted run, saved to outputs/week1.mp4
 python -m workcell.demo "good blue parts to B, damaged to reject"   # offline planner, no key; saves a video
 streamlit run app.py                                  # dashboard: watch, and send the arm yourself
+```
+
+**To work on the code**, install the test tools too. GitHub runs the same checks on every push:
+
+```bash
+pip install -r requirements-dev.txt
 pytest                                                # all tests
+ruff check .                                          # code style
+mypy                                                  # types
 ```
 
 **Planned:**
@@ -244,7 +254,7 @@ python -m workcell.bench instructions --ai --budget 2     # stops after about 2 
 A key can also go in `.env`: copy `.env.example`.
 
 ## 🧰 Tech stack
-Python · MuJoCo · NumPy · OpenCV · LLM tool calling · vision-language model · faster-whisper · Streamlit · pytest · GitHub Actions · built with Claude Code
+Python · MuJoCo · NumPy · OpenCV · LLM tool calling · vision-language model · faster-whisper · Streamlit · pytest · Ruff · mypy · GitHub Actions · built with Claude Code
 
 ## 🗺️ Roadmap
 See [TASKS.md](TASKS.md). Next after v1: a real low-cost arm (SO-101 with LeRobot) running the same skills interface, two-arm handoffs, and learning-based grasping.
