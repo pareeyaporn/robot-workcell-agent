@@ -2,11 +2,13 @@
 
 **Say what you want. The robot plans it, sees it, checks it, and does it, and recovers when things go wrong.**
 
+> 🚧 **Status: in progress (build started December 2026).** This README describes the design and the build plan. Parts are being built in order (see [TASKS.md](TASKS.md)), and every result below will come from real runs as each part works.
+
 > 🎙️ *"Inspect everything on the belt. Good red parts go to bin A, anything damaged goes to reject, and tell me what you found."*
 
 A robot arm works a small simulated factory cell: parts arrive on a moving conveyor, an AI agent turns spoken or typed instructions into a plan, the robot's cameras find and inspect each part, a safety layer checks every move before it happens, and the arm picks and places parts in a physics simulation. When something fails (a part slips, a bin is blocked, a part was mis-sorted), the agent notices and fixes it. A mission-control dashboard shows the cameras, the plan, and live factory metrics.
 
-![Demo](docs/demo.gif) <!-- recorded in Week 4 -->
+<!-- Demo GIF goes here once recorded (Week 4): ![Demo](docs/demo.gif) -->
 
 ---
 
@@ -73,7 +75,7 @@ A robot arm works a small simulated factory cell: parts arrive on a moving conve
 
 ---
 
-## 📊 Results (filled in from real runs; never estimated)
+## 📊 Results (coming soon: filled in from real runs, never estimated)
 
 **Core metrics (100-task benchmark)**
 
@@ -99,6 +101,8 @@ A robot arm works a small simulated factory cell: parts arrive on a moving conve
 ---
 
 ## 🚀 Run it
+
+> These commands are the target interface; each one works once its part of the build is done.
 
 ```bash
 pip install -r requirements.txt
