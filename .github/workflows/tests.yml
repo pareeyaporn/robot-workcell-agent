@@ -10,7 +10,16 @@ permissions:
 jobs:
   pytest:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:  # drawing without a graphics card is slow, so the tests run side by side
+        tests:
+          - test_kinematics test_safety test_skills test_belt_picking
+          - test_smoke test_scene test_demo test_live test_app
+          - test_perception
+          - test_inspection
+          - test_agent
     env:
       MUJOCO_GL: egl
     steps:
@@ -23,4 +32,14 @@ jobs:
           uv venv --python 3.12
           uv pip install -r requirements.txt
       - name: Run tests
-        run: .venv/bin/pytest
+        run: |
+          for name in ${{ matrix.tests }}; do files="$files tests/$name.py"; done
+          .venv/bin/pytest $files
+  every-test-file-is-listed:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - run: |
+          for file in tests/test_*.py; do
+            grep -qw "$(basename "$file" .py)" .github/workflows/tests.yml || { echo "$file is not run"; exit 1; }
+          done

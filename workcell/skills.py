@@ -1,18 +1,22 @@
 """Robot skills the agent can call: look, inspect, pick, place, home, report (TASKS.md 1.4).
 
-So far: home, pick and place, on the table and on the moving belt. Skills take coordinates
-and use only what a real robot could sense: its joints, the cup's vacuum, and a part counter
-in each bin.
+They work on the table and on the moving belt. Skills use only what a real robot could sense: its cameras, its joints, the cup's vacuum, and a part counter in each bin.
 """
 
 from __future__ import annotations
 
+import time
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict, dataclass, field
 
 import numpy as np
 
 from workcell.kinematics import N_JOINTS, BeltCatch, Kinematics, Trajectory
+from workcell.perception import (
+    CLOSE_UP_SIZE, InspectionError, IMAGE_SIZE, BELT_END, Camera, SeenPart, Tracker, check_close_up, crop_close_up,
+    detect_parts, shows_part,
+)
 from workcell.safety import Shield
 from workcell.scene import BELT_TOP, BINS, HOME_QPOS, PART_HALF_HEIGHT, Workcell
 
@@ -26,6 +30,10 @@ STOP_TIME = 0.06  # seconds to ease to a stop after touching something
 PART_HEIGHT = 2 * PART_HALF_HEIGHT
 CATCH_Y = (-0.34, 0.34)  # the stretch of belt where moving parts are caught
 CATCH_HOVER = 0.16  # cup tip height while waiting for a moving part
+LOOK_FRAMES = 5  # images per look, to measure how fast parts move
+LOOK_INTERVAL = 0.15  # seconds between them
+INSPECT_HEIGHT = 0.15  # cup tip height while the wrist camera looks at a part
+QUEUE_Y = 0.20  # beyond this, parts may be waiting at the end of the belt
 CONTROL_STEPS = 2  # physics steps per control update
 SERVO_LAG = 0.1  # seconds; the arm's damping gain divided by its stiffness gain
 
@@ -46,19 +54,46 @@ class _Failed(Exception):
 class Robot:
     """The arm, controlled through skills. Each skill runs until it finishes or fails.
 
-    `on_step` is called after every control update, for example to record video.
+    `on_step` is called after every control update, for example to record video. `inspector`
+    judges close-ups; the default is a simple image check that needs no AI.
     """
 
     def __init__(
         self, cell: Workcell, shield: Shield = Shield(),
-        on_step: Callable[[], None] | None = None,
+        on_step: Callable[[], None] | None = None, inspector=check_close_up,
     ):
         self.cell = cell
         self.shield = shield
         self.on_step = on_step
-        self._kinematics = Kinematics(cell.model)
+        self.inspector = inspector  # turns a close-up image into a Verdict
+        self.close_up: np.ndarray | None = None  # the last one taken
+        self._start_scene()
+
+    def _start_scene(self) -> None:
+        self._kinematics = Kinematics(self.cell.model)
+        self._camera = Camera(*self.cell.camera_calibration("overhead"))
+        self._tracker = Tracker()
 
     # --- skills ---------------------------------------------------------------------
+
+    def look(self) -> SkillResult:
+        """Find the parts on the table and belt with the overhead camera.
+
+        `details["parts"]` lists them, each with an id that stays the same from look to
+        look. Parts that the arm hides are remembered, with `visible` set to False.
+        """
+        return self._run(self._look)
+
+    def pick_part(self, part_id: str) -> SkillResult:
+        """Pick up a part found by `look`, wherever it has moved to since."""
+        return self._run(self._pick_part, part_id)
+
+    def inspect(self, part_id: str) -> SkillResult:
+        """Check a part found by `look` for damage, with a close-up from the wrist camera.
+
+        A part on the moving belt is followed while the picture is taken.
+        """
+        return self._run(self._inspect, part_id)
 
     def home(self) -> SkillResult:
         """Fold the arm back, so that the overhead camera sees the whole table."""
@@ -84,15 +119,170 @@ class Robot:
         """Hold still while the simulation runs."""
         self._wait(seconds)
 
+    def while_running(self, think: Callable):
+        """Call a slow function, such as an AI request, while the simulation keeps going.
+
+        The cell does not stop for the robot to think: simulated time passes as fast as real
+        time does.
+        """
+        self.thinking_seconds = 0.0
+        with ThreadPoolExecutor(1) as pool:
+            started = time.monotonic()
+            answer = pool.submit(think)
+            simulated = 0.0
+            while not answer.done():
+                behind = time.monotonic() - started - simulated
+                if behind > 0:
+                    self._wait(0.02)
+                    simulated += 0.02
+                else:
+                    time.sleep(0.005)
+            self.thinking_seconds = time.monotonic() - started
+            return answer.result()
+
     def _run(self, skill, *args) -> SkillResult:
         if self._kinematics.model is not self.cell.model:  # the scene was reset
-            self._kinematics = Kinematics(self.cell.model)
+            self._start_scene()
         started = self.cell.time
         try:
             details = skill(*args)
         except _Failed as failure:
             return failure.result
         return SkillResult(True, None, {**details, "seconds": round(self.cell.time - started, 2)})
+
+    def _look(self) -> dict:
+        frames = []
+        for i in range(LOOK_FRAMES):
+            if i:
+                self._wait(LOOK_INTERVAL)
+            image = self.cell.render("overhead", *IMAGE_SIZE)
+            found = detect_parts(image, self._camera)
+            if self.cell.attached:  # the part in the cup is not on the table
+                found = [d for d in found if not self._hidden(d.x, d.y, cup_only=True)]
+            frames.append((self.cell.time, found))
+        self._tracker.update(frames, self._hidden)
+        now = self.cell.time
+        parts = []
+        for part in self._tracker.parts.values():
+            x, y = part.position_at(now)
+            parts.append({
+                "id": part.id, "color": part.color, "shape": part.shape,
+                "x": round(x, 4), "y": round(y, 4), "on_belt": part.on_belt,
+                "speed": round(part.speed, 4), "visible": part.seen_at == now,
+            })
+        return {"parts": parts}
+
+    def _hidden(self, x: float, y: float, cup_only: bool = False) -> bool:
+        """Whether the arm is between the overhead camera and a point on the table."""
+        arm = self._kinematics.arm_points(self._qpos)
+        if cup_only:
+            arm = arm[-1:]
+        else:  # fill in between the joints
+            arm = np.vstack([a + (b - a) * t for a, b in zip(arm, arm[1:])
+                             for t in (0.0, 0.25, 0.5, 0.75)] + [arm[-1]])
+        eye, spot = self._camera.position, np.array([x, y, PART_HALF_HEIGHT])
+        sight = (spot - eye) / np.linalg.norm(spot - eye)
+        offset = arm - eye
+        distance = np.linalg.norm(offset - np.outer(offset @ sight, sight), axis=1)
+        return bool(distance.min() < (0.05 if cup_only else 0.10))
+
+    def _known(self, part_id: str) -> SeenPart:
+        part = self._tracker.parts.get(part_id)
+        if part is None:
+            raise _Failed("unknown_part", message="look again to see which parts are there",
+                          part=part_id, known=list(self._tracker.parts))
+        if part.speed and part.position_at(self.cell.time)[1] > QUEUE_Y:
+            # It may have stopped behind other parts since it was seen: check.
+            self._look()
+            part = self._tracker.parts.get(part_id, part)
+            if part.seen_at != self.cell.time and not self.cell.attached:
+                self._home()  # the arm itself may hide it from the overhead camera
+                self._look()
+                part = self._tracker.parts.get(part_id, part)
+        return part
+
+    def _inspect(self, part_id: str) -> dict:
+        part = self._known(part_id)
+        if self.cell.attached:
+            raise _Failed("already_holding", message="the held part blocks the wrist camera")
+        self._rise()
+        top = (BELT_TOP if part.on_belt else 0.0) + PART_HEIGHT
+        if part.speed and part.position_at(self.cell.time)[1] < BELT_END:
+            image = self._photograph_moving(part, top)
+        else:
+            x, y = part.position_at(self.cell.time)
+            tip = self._aim_wrist_camera(x, y, top)
+            self._move_above(tip[0], tip[1])
+            self._move_straight(tip)
+            image = self._photograph(part, top)
+        if not shows_part(image, part.color):
+            self._tracker.forget(part_id)
+            self._home()  # so that the next look shows where it went
+            raise _Failed("not_seen", message="the part has moved; look again", part=part_id)
+        self.close_up = image
+        try:
+            # An AI takes real time, during which the cell keeps moving. The simple check does
+            # not, so that runs with it are repeatable.
+            verdict = (self.while_running(lambda: self.inspector(image))
+                       if getattr(self.inspector, "slow", False) else self.inspector(image))
+        except InspectionError as error:
+            raise _Failed("inspection_failed", message=str(error), part=part_id) from error
+        return {"part": part_id, "color": part.color, "shape": part.shape, **asdict(verdict)}
+
+    def _photograph(self, part: SeenPart, top: float) -> np.ndarray:
+        image = self.cell.render("wrist", *CLOSE_UP_SIZE)
+        camera = Camera(*self.cell.camera_calibration("wrist"), CLOSE_UP_SIZE)
+        return crop_close_up(image, camera, (*part.position_at(self.cell.time), top))
+
+    def _photograph_moving(self, part: SeenPart, top: float) -> np.ndarray:
+        """Fly along with a part on the belt, and take the picture at belt speed."""
+        def arrival(y):
+            return part.seen_at + (y - part.y) / part.speed
+
+        ride, move = self._plan_catch(
+            part.x, part.speed, arrival, contact_z=INSPECT_HEIGHT, hover_z=INSPECT_HEIGHT + 0.03,
+            aim=lambda x, y: self._aim_wrist_camera(x, y, top)[:2],
+        )
+        self._follow(move)
+        taken_at = arrival(ride.part_y)
+        self._wait(taken_at - ride.DESCENT - self.cell.time)
+        motion = ride.trajectory(self._kinematics, self._qpos)
+        if motion is None:
+            raise _Failed("unreachable", message="the arm cannot follow the part")
+        images = []
+
+        def shoot():
+            if not images and self.cell.time >= taken_at + ride.DWELL / 2:
+                images.append(self._photograph(part, top))
+
+        self._follow(motion, each=shoot)
+        return images[0]
+
+    def _aim_wrist_camera(self, x: float, y: float, top: float) -> np.ndarray:
+        """Where the cup tip must be for the wrist camera to look straight at a point."""
+        tip = np.array([x, y, INSPECT_HEIGHT])
+        for _ in range(4):
+            solution = self._kinematics.inverse(tip)
+            if not solution.ok:
+                raise _Failed("unreachable", message="the camera cannot see that point", x=x, y=y)
+            eye, view = self._kinematics.camera_pose("wrist", solution.qpos)
+            seen = eye + view * (top - eye[2]) / view[2]
+            tip[:2] += np.array([x, y]) - seen[:2]
+        return tip
+
+    def _pick_part(self, part_id: str) -> dict:
+        part = self._known(part_id)
+        try:
+            if part.speed:
+                details = self._catch(part.x, part.y, part.speed, part.seen_at)
+            else:
+                details = self._pick(part.x, part.y)
+        except _Failed as failure:
+            if failure.result.error == "nothing_there":
+                self._tracker.forget(part_id)  # it is not where it was
+            raise
+        self._tracker.forget(part_id)
+        return {"part": part_id, "color": part.color, "shape": part.shape, **details}
 
     def _home(self) -> dict:
         self._rise()
@@ -138,7 +328,8 @@ class Robot:
         def arrival(contact_y):  # when the part gets there
             return seen_at + (contact_y - y) / speed
 
-        catch, move = self._plan_catch(x, speed, arrival)
+        catch, move = self._plan_catch(
+            x, speed, arrival, contact_z=BELT_TOP + PART_HEIGHT - PRESS, hover_z=CATCH_HOVER)
         self._follow(move)
         self._wait(arrival(catch.contact_y) - catch.DESCENT - self.cell.time)
         motion = catch.trajectory(self._kinematics, self._qpos)
@@ -152,14 +343,24 @@ class Robot:
                           x=x, y=round(catch.contact_y, 3))
         return {"x": x, "y": round(catch.contact_y, 3)}
 
-    def _plan_catch(self, x, speed, arrival) -> tuple[BeltCatch, Trajectory]:
-        """The earliest meeting point that the arm can get to before the part."""
-        for contact_y in np.arange(CATCH_Y[0], CATCH_Y[1], 0.02):
+    def _plan_catch(
+        self, x, speed, arrival, contact_z, hover_z, aim=lambda x, y: (x, y)
+    ) -> tuple[BeltCatch, Trajectory]:
+        """The earliest meeting point that the arm can get to before the part.
+
+        `aim` gives where the cup must be when the part is at (x, y).
+        """
+        waiting = [p.y for p in self._tracker.parts.values() if p.on_belt and not p.speed]
+        last_y = min([CATCH_Y[1], *(y - 0.06 for y in waiting)])  # it stops behind those
+        for part_y in np.arange(CATCH_Y[0], last_y, 0.02):
+            if arrival(part_y) - BeltCatch.DESCENT - self.cell.time < 0.15:
+                continue
+            tip_x, tip_y = aim(x, float(part_y))
             catch = BeltCatch(
-                x, float(contact_y), speed, contact_z=BELT_TOP + PART_HEIGHT - PRESS,
-                hover_z=CATCH_HOVER, lift_z=TRAVEL_HEIGHT,
+                float(tip_x), float(tip_y), speed, contact_z=contact_z,
+                hover_z=hover_z, lift_z=TRAVEL_HEIGHT, part_y=float(part_y),
             )
-            spare = arrival(contact_y) - catch.DESCENT - self.cell.time - 0.15
+            spare = arrival(part_y) - catch.DESCENT - self.cell.time - 0.15
             ends = catch.tip(np.array([0.0, catch.duration]))[:, 1]
             if spare <= 0 or ends[0] < CATCH_Y[0] or ends[1] > CATCH_Y[1]:
                 continue
@@ -248,26 +449,26 @@ class Robot:
         ctrl = self.cell.data.ctrl
         steps = int(np.ceil(trajectory.duration / (CONTROL_STEPS * self.cell.model.opt.timestep)))
         for i in range(1, steps + 1):
-            time = trajectory.duration * i / steps
+            moment = trajectory.duration * i / steps
             # Leading by the servo's lag keeps the arm on the planned path.
-            ctrl[:N_JOINTS] = trajectory.qpos(time) + SERVO_LAG * trajectory.qvel(time)
+            ctrl[:N_JOINTS] = trajectory.qpos(moment) + SERVO_LAG * trajectory.qvel(moment)
             self._tick()
             if each is not None:
                 each()
             if until is not None and until():
-                self._ease_off(trajectory, time)
+                self._ease_off(trajectory, moment)
                 break
         self._wait(0.06)
 
-    def _ease_off(self, trajectory: Trajectory, time: float) -> None:
+    def _ease_off(self, trajectory: Trajectory, moment: float) -> None:
         """Slow down along the same (already checked) path until at rest."""
         dt = CONTROL_STEPS * self.cell.model.opt.timestep
         steps = round(STOP_TIME / dt)
         for i in range(1, steps + 1):
             rate = 1 - i / steps
-            time = min(time + rate * dt, trajectory.duration)
+            moment = min(moment + rate * dt, trajectory.duration)
             self.cell.data.ctrl[:N_JOINTS] = (
-                trajectory.qpos(time) + SERVO_LAG * rate * trajectory.qvel(time)
+                trajectory.qpos(moment) + SERVO_LAG * rate * trajectory.qvel(moment)
             )
             self._tick()
 

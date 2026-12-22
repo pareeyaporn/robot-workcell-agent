@@ -1,0 +1,191 @@
+"""The tools, the job memory, the offline planner, and the AI planner with a stand-in model."""
+
+import json
+from types import SimpleNamespace as Fake
+
+import pytest
+
+from workcell import agent
+from workcell.agent import (
+    TOOLS, AIPlanner, NotUnderstood, OfflinePlanner, Toolbox, parse_instruction, run_job,
+)
+from workcell.ai import AIInspector
+from workcell.bench import INSTRUCTIONS, run_instruction
+from workcell.log import EventLog
+from workcell.perception import InspectionError
+from workcell.scene import Workcell
+from workcell.skills import Robot
+
+
+def robot(seed=0, parts=3, **kwargs):
+    return Robot(Workcell(seed, parts, belt=False), **kwargs)
+
+
+# --- understanding --------------------------------------------------------------------
+
+
+def test_reads_a_combined_instruction():
+    rules, limit = parse_instruction(
+        "Good blue circles to B, damaged anything to reject, leave green parts")
+    assert limit is None
+    good, damaged, leave = rules
+    assert (good.colors, good.shapes, good.quality, good.bin) == (
+        {"blue"}, {"cylinder"}, "good", "B")
+    assert (damaged.colors, damaged.quality, damaged.bin) == (set(), "damaged", "reject")
+    assert (leave.action, leave.colors) == ("leave", {"green"})
+
+
+def test_reads_counts_order_time_and_pronouns():
+    rules, _ = parse_instruction("move two red parts, then all blue ones to B")
+    assert [(r.count, r.step, r.bin) for r in rules] == [(2, 0, "B"), (None, 1, "B")]
+    rules, _ = parse_instruction("take the red cubes and put them in the green bin")
+    assert [(set(r.colors), set(r.shapes), r.bin) for r in rules] == [({"red"}, {"cube"}, "B")]
+    rules, limit = parse_instruction("everything on the belt for the next 60 seconds goes to A")
+    assert (limit, rules[0].where, rules[0].bin) == (60, "belt", "A")
+
+
+@pytest.mark.parametrize("text", [
+    "sort the yellow parts into A", "pick up the red parts", "put the heavy parts in B", "hello",
+    "red parts except cubes to A", "do not move red parts to A",
+])
+def test_does_not_guess(text):
+    with pytest.raises(NotUnderstood):
+        parse_instruction(text)
+
+
+@pytest.mark.parametrize("text", ["throw the red part to the operator",
+                                  "put the bin on the robot", "drop all parts on the floor"])
+def test_refuses_unsafe_requests_without_moving(text):
+    arm = robot()
+    before = arm.cell.data.qpos[:7].copy()
+    result = run_job(OfflinePlanner(), text, arm)
+    assert result.refused and result.steps == 1
+    assert (arm.cell.data.qpos[:7] == before).all()
+
+
+# --- tools ----------------------------------------------------------------------------
+
+
+def test_bad_calls_are_answered_not_raised():
+    tools = Toolbox(robot())
+    for name, arguments in [("fly", {}), ("pick", {}), ("place", {"bin": "C"}),
+                            ("wait", {"seconds": 1e9}), ("pick", {"part_id": 3})]:
+        assert tools.call(name, arguments)["error"] == "bad_call"
+    assert tools.call("pick", {"part_id": "p99"})["error"] == "unknown_part"
+
+
+def test_job_memory_and_event_log(tmp_path):
+    path = tmp_path / "job.jsonl"
+    tools = Toolbox(robot(), EventLog(path))
+    first = tools.call("look")["parts"][0]["id"]
+    tools.call("inspect", {"part_id": first})
+    tools.call("pick", {"part_id": first})
+    assert tools.parts[first].status == "held"
+    tools.call("place", {"bin": "B"})
+    memory = {p["id"]: p for p in tools.job()}
+    assert (memory[first]["status"], memory[first]["bin"]) == ("done", "B")
+    assert sorted(p["status"] for p in memory.values()) == ["done", "todo", "todo"]
+    events = [json.loads(line) for line in path.read_text().splitlines()]
+    assert [e["tool"] for e in events] == ["look", "inspect", "pick", "place"]
+    assert all(e["result"]["ok"] for e in events)
+    assert (tmp_path / events[1]["image"]).exists()
+
+
+def test_planners_never_read_the_truth():
+    source = open(agent.__file__).read()
+    assert "truth_" not in source and "scripted" not in source
+
+
+# --- offline planner ------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("number", range(len(INSTRUCTIONS)))
+def test_offline_planner_follows_instructions(number):
+    """The same ten instructions that the AI planner is scored on."""
+    result, problems = run_instruction(OfflinePlanner(), INSTRUCTIONS[number], 5000 + number)
+    print(f"\n{INSTRUCTIONS[number].text}: {result.summary}")
+    assert not problems and result.ok
+
+
+# --- AI planner, with a stand-in for the model ----------------------------------------
+
+
+class FakeModel:
+    """Answers with prepared turns: a list of (tool, arguments), a string, or an exception."""
+
+    def __init__(self, *turns):
+        self.turns, self.requests = list(turns), []
+        self.beta = Fake(messages=Fake(create=self._create))
+
+    def _create(self, **request):
+        self.requests.append(json.loads(json.dumps(request, default=lambda o: vars(o))))
+        turn = self.turns.pop(0) if self.turns else []
+        if isinstance(turn, str):
+            content, stop = [Fake(type="text", text=turn)], "end_turn"
+        else:
+            content = [Fake(type="tool_use", id=f"t{len(self.requests)}_{i}", name=n, input=a)
+                       for i, (n, a) in enumerate(turn)]
+            stop = "tool_use" if content else "refusal"
+        usage = Fake(input_tokens=100, output_tokens=10, cache_read_input_tokens=None,
+                     cache_creation_input_tokens=0)
+        return Fake(content=content, stop_reason=stop, model=request["model"], usage=usage)
+
+
+REPORT = ("report", {"summary": "Done.", "refused": False})
+
+
+def ai_planner(*turns, **kwargs):
+    return AIPlanner(FakeModel(*turns), model="test-model", effort="low", **kwargs)
+
+
+def test_ai_planner_runs_tools_and_gets_the_job_memory():
+    planner = ai_planner([("look", {})], [("pick", {"part_id": "p1"}), ("place", {"bin": "A"})],
+                         [REPORT])
+    result = run_job(planner, "one part to A", robot())
+    assert result.ok and result.summary == "Done."
+    assert [p["status"] for p in result.parts].count("done") == 1
+    assert result.tokens["input"] == 300
+    last = planner._client.requests[-1]
+    assert last["tools"] == TOOLS and last["messages"][0]["content"] == "one part to A"
+    *results, memory = last["messages"][-1]["content"]
+    assert [r["type"] for r in results] == ["tool_result"] * 2  # all answered together
+    assert '"status": "done"' in memory["text"]
+
+
+def test_ai_planner_only_adds_to_the_conversation():
+    planner = ai_planner([("look", {})], [("home", {})], [REPORT])
+    run_job(planner, "look around", robot())
+    sent = [r["messages"] for r in planner._client.requests]
+    for earlier, later in zip(sent, sent[1:]):
+        assert later[: len(earlier)] == earlier
+
+
+def test_ai_planner_stops():
+    result = run_job(ai_planner(*[[("look", {})]] * 9, max_steps=3), "loop", robot())
+    assert not result.ok and "limit of 3 steps" in result.summary and result.steps == 3
+    result = run_job(ai_planner([]), "stop", robot())
+    assert not result.ok and "refusal" in result.summary
+
+
+def test_simulation_keeps_running_while_the_ai_thinks():
+    import time
+
+    arm = robot()
+    before = arm.cell.time
+    assert arm.while_running(lambda: time.sleep(0.5) or "answer") == "answer"
+    assert arm.cell.time - before == pytest.approx(0.5, abs=0.2)
+    assert arm.thinking_seconds == pytest.approx(0.5, abs=0.2)
+
+
+def test_ai_inspector():
+    verdict = {"defect": True, "type": "crack", "confidence": 0.9, "reason": "a dark line"}
+    model = FakeModel(json.dumps(verdict), "not json")
+    arm = robot(inspector=AIInspector(model, "test-model"))
+    part = arm.look().details["parts"][0]["id"]
+    result = arm.inspect(part)
+    assert result.ok and result.details["type"] == "crack"
+    assert model.requests[0]["messages"][0]["content"][0]["type"] == "image"
+    result = arm.inspect(part)
+    assert not result.ok and result.error == "inspection_failed"
+    with pytest.raises(InspectionError):
+        arm.inspector(arm.close_up)  # the stand-in has no more answers: a refusal

@@ -1,0 +1,61 @@
+"""Checking parts for damage with the wrist camera (TASKS.md 2.2)."""
+
+import numpy as np
+
+from workcell.bench import score_inspector, take_close_ups
+from workcell.perception import check_close_up
+from workcell.scene import Workcell
+from workcell.skills import Robot
+
+
+def test_simple_check_on_200_close_ups():
+    """Unseen scenes: the check was tuned on seeds 1000 to 1035."""
+    score = score_inspector(check_close_up, take_close_ups(range(5000, 5020)))
+    print(f"\ntable: {score['found']} of {score['damaged']} damaged parts found, "
+          f"{score['false_alarms']} false alarms in {score['close_ups']} close-ups, "
+          f"type right for {score['type_right']}")
+    assert score["close_ups"] == 200
+    assert score["precision"] >= 0.95 and score["recall"] >= 0.95
+
+
+def test_simple_check_on_the_moving_belt():
+    score = score_inspector(check_close_up, take_close_ups(range(5100, 5112), belt=True))
+    print(f"\nmoving belt: {score['found']} of {score['damaged']} damaged parts found, "
+          f"{score['false_alarms']} false alarms in {score['close_ups']} close-ups")
+    assert score["close_ups"] >= 45
+    assert score["precision"] >= 0.9 and score["recall"] >= 0.9
+
+
+def test_inspect_needs_an_empty_cup_and_a_known_part():
+    robot = Robot(Workcell(0, 2, belt=False))
+    first, second = (p["id"] for p in robot.look().details["parts"])
+    assert robot.inspect("p99").error == "unknown_part"
+    assert robot.pick_part(first).ok
+    assert robot.inspect(second).error == "already_holding"
+
+
+def test_notices_that_a_part_is_gone():
+    cell = Workcell(0, 1, belt=False)
+    robot = Robot(cell)
+    (part,) = robot.look().details["parts"]
+    joint = cell.data.joint("part_0_free")
+    joint.qpos[:2] = np.array(joint.qpos[:2]) + [0.08, 0.0]  # someone moves it
+    assert robot.inspect(part["id"]).error == "not_seen"
+    (found,) = robot.look().details["parts"]
+    assert found["id"] != part["id"] and robot.inspect(found["id"]).ok
+
+
+def test_picks_a_part_that_the_arm_hides_after_a_close_up():
+    """From a job that failed: the part stops at the end of the belt, right under the arm."""
+    cell = Workcell(5006, 8, varied=True)
+    robot = Robot(cell)
+    robot.wait(52.6)
+    (part,) = [p["id"] for p in robot.look().details["parts"] if p["speed"] > 0]
+    assert robot.inspect(part).ok
+    robot.wait(1.6)  # an AI planner thinks
+    results = [robot.pick_part(part).error]
+    if results[0]:
+        robot.look()
+        robot.wait(2.0)
+        results.append(robot.pick_part(part).error)
+    assert results[-1] is None, results
