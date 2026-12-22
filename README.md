@@ -6,7 +6,7 @@
 
 *The Week 1 demo at 6× speed: a scripted run, before the robot has vision or an AI planner.*
 
-> 🚧 **Status: in progress (build started December 2026).** The simulated workcell and the arm work today. Vision, the AI agent, chaos mode, voice and the benchmark are not built yet.
+> 🚧 **Status: in progress (build started December 2026).** The simulated workcell, the arm, and finding parts by camera work today. The robot also follows typed instructions, with an AI planner or without AI. Chaos mode, voice and the full benchmark are not built yet.
 
 | | Part | Status |
 |---|---|---|
@@ -14,11 +14,12 @@
 | 🦾 | Skills: home, pick (still and moving parts), place | ✅ Works |
 | 🛡️ | Safety shield: joint limits, speed, workspace, clearance | 🟡 First version |
 | 🖥️ | Dashboard: live cameras, scene controls, send the arm to a part | 🟡 First version |
-| 👀 | Perception and defect inspection | ⬜ Next |
-| 🧠 | AI agent and offline planner | ⬜ Planned |
+| 👀 | Finding parts with the overhead camera: color, shape, position, belt speed | ✅ Works |
+| 🔍 | Defect inspection with the wrist camera, also on the moving belt | ✅ Works, with a simple image check or an AI vision model |
+| 🧠 | Planner: plain-English instructions to finished jobs | ✅ Works, with an AI model or offline rules |
 | 💥🎙️📊 | Chaos mode, voice, benchmark | ⬜ Planned |
 
-Week 1 of 4 is done; see [TASKS.md](TASKS.md) for the plan. To try it now, go to [Run it](#-run-it).
+Weeks 1 and 2 of 4 are done; see [TASKS.md](TASKS.md) for the plan. To try it now, go to [Run it](#-run-it).
 
 ## 🎯 The goal
 
@@ -30,7 +31,7 @@ When finished, a robot arm will work a small simulated factory cell: parts arriv
 
 ## ✨ Highlights of the full design
 
-The conveyor works today, and the safety shield and mission control have first versions. The rest is planned.
+The conveyor and perception work today, and the safety shield and mission control have first versions. The AI agent works on a first set of ten instructions. The rest is planned.
 
 | | Feature | What it shows |
 |---|---|---|
@@ -84,15 +85,19 @@ The full design. Below it, each component says what is built (✅), partly built
   - ✅ `pick(x, y, speed)` → approach, touch gently, suction, lift, verify; meets moving parts further along the belt at belt speed
   - ✅ `place(bin)` → move, lower, release, verify the part landed in the bin
   - ✅ `home()` → fold the arm out of the overhead camera's view
-  - ⬜ `look()` → parts on the table and belt, with id, color, shape, position
-  - ⬜ `inspect(part_id)` → wrist-camera close-up and a defect verdict with confidence
-  - ⬜ `report(summary)`
+  - ✅ `look()` → parts on the table and belt, with id, color, shape, position, speed
+  - ✅ `pick_part(id)` → pick a part that `look` found, wherever it has moved to since
+  - ✅ `inspect(part_id)` → wrist-camera close-up and a defect verdict with confidence
+  - ✅ `report(summary)`, and `skip` and `wait` for the planner
 - ✅ **Motion:** damped-least-squares inverse kinematics, smooth trajectories, and grasp timing that predicts where a moving part will be. The arm's measured acceleration and torque stay within the real Panda's limits.
-- ⬜ **Perception, two stages:** (1) OpenCV color and shape detection on the overhead image, converted to table coordinates through the camera model; (2) a vision-language model reviews wrist-camera close-ups and returns `{defect, type, confidence}`. The agent works only from what the cameras see.
-- ⬜ **Planner agent:** an LLM with tool calling, a job memory (what's done, what's left), and re-planning after failures. An offline rule-based planner uses the same tools, so everything runs without an API key.
+- ✅ **Perception, two stages:** ✅ (1) OpenCV color and shape detection on the overhead image, converted to table coordinates through the camera model, with tracking that keeps ids and measures belt speed; ✅ (2) a simple image check, or a vision-language model, reviews wrist-camera close-ups and returns `{defect, type, confidence}`. The agent works only from what the cameras see.
+- ✅ **Planner agent:**
+  - ✅ an offline rule-based planner for common instructions, which needs no API key. It says so when it does not understand, and does not guess.
+  - ✅ an LLM with tool calling, using the same tools. The belt keeps moving while it thinks.
+  - ✅ a job memory (what's done, what's left) and an event log of every step
 - 🟡 **Safety shield:** checks every motion before the arm moves, and refuses unsafe ones with a reason.
   - ✅ joint limits, speed, workspace bounds, table clearance, and no low sideways motion except along the belt
-  - ⬜ predicted collisions, forbidden zones (for example "never pass over the operator area"), a maximum number of actions, and refusing unsafe requests
+  - ⬜ predicted collisions, forbidden zones (for example "never pass over the operator area"), a maximum number of actions
 - ⬜ **Chaos mode:** configurable failure injection (pick slips, blocked bins, camera noise, a part knocked off the table) to measure recovery.
 - 🟡 **Mission control (Streamlit):**
   - ✅ live camera feeds, playback and scene controls, and sending the arm to a chosen part and bin
@@ -115,6 +120,36 @@ Every number comes from a real run, never an estimate.
 The Week 1 demo in the GIF delivers 8 of 8 parts, with all 4 belt parts caught on the move (seed 3).
 
 The four missed belt parts passed before the arm could reach them, and it said so. In these tests the skills are given exact part positions; expect lower numbers once positions come from the cameras. To reproduce: `pytest -s tests/test_kinematics.py tests/test_skills.py tests/test_belt_picking.py`
+
+### Week 2: finding parts with the camera
+
+From the overhead image only, over 50 seeds with varied light and shades of color:
+
+| Measurement | Result |
+|---|---|
+| Color and shape both right | 330 of 333 visible parts, 3 missed, no false detections |
+| Position error | 0.4 mm average, 0.8 mm worst |
+| Belt speed error | 1.2% worst |
+| Parts sorted into bins by color, 4 seeds at the usual belt pace and 4 with a piled-up belt | 64 of 64 |
+
+These are rendered images with a perfectly calibrated camera, so a real camera would do worse. When parts are packed tightly together, a single look can miss one or mistake its shape; the arm finds it on a later look. To reproduce: `pytest -s tests/test_perception.py`
+
+### Week 2: inspection and planning, with and without AI
+
+Scenes that were not used for tuning, with varied light and faint as well as clear defects. The AI is Claude Sonnet 5.5 (`claude-sonnet-5-5`).
+
+| Measurement | Without AI | With AI |
+|---|---|---|
+| Damaged parts found, 200 close-ups on the table | 39 of 39, no false alarms | 39 of 39, no false alarms |
+| Damaged parts found, on the moving belt | 9 of 9, no false alarms in 47 close-ups | not measured |
+| Damaged parts found, in 40 tight piles at the end of the belt | 43 of 43, 2 false alarms in 148 | not measured |
+| Instructions carried out exactly, every part checked | 10 of 10 | 10 of 10 |
+
+For the instructions, both planners used the simple image check, on the same ten scenes (seeds 8000 to 8009). The AI thought for 1 to 5 seconds per step while the belt kept moving, and cost about 4 cents per instruction; 200 close-ups cost 44 cents.
+
+The AI planner did not get there at once. On its first ten scenes it scored 8 of 10, because the arm was hiding parts from the overhead camera. That was fixed in the robot's skills. On the next ten it scored 10 of 10, but never noticed one part, which happened not to matter; it is now told to move the arm aside before it finishes. The result above is from ten more new scenes. Ten instructions are a small sample: the 100-task benchmark comes in Week 4.
+
+The defects are drawn on clean, simulated parts, so real damage would be harder to find. The offline planner only knows common words; one of the ten instructions failed at first because it did not know "stays". To reproduce the table and belt rows: `pytest -s tests/test_inspection.py`. For the instructions: `python -m workcell.bench instructions --seed 8000`, and add `--ai` for the AI columns (billed to your account; the AI may answer differently each time)
 
 ### Full system (coming soon)
 
@@ -152,6 +187,7 @@ python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 export MUJOCO_GL=egl                                  # headless Linux only; skip this on macOS
 python -m workcell.demo --week1                       # scripted run, saved to outputs/week1.mp4
+python -m workcell.demo "good blue parts to B, damaged to reject"   # offline planner, no key; saves a video
 streamlit run app.py                                  # dashboard: watch, and send the arm yourself
 pytest                                                # all tests
 ```
@@ -159,12 +195,19 @@ pytest                                                # all tests
 **Planned:**
 
 ```bash
-python -m workcell.demo "sort the red parts into bin A"   # offline planner, no API key needed
 python -m workcell.demo --chaos "sort everything"         # with failure injection
 python -m workcell.bench --tasks 100                      # run the benchmark
 ```
 
-The AI planner and vision inspection will need an API key: copy `.env.example` to `.env` and add your key.
+**With the AI planner** (calls are billed to your account):
+
+```bash
+ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+python -m workcell.demo --ai "clean up the table"
+python -m workcell.bench instructions --ai --budget 2     # stops after about 2 dollars
+```
+
+A key can also go in `.env`: copy `.env.example`.
 
 ## 🧰 Tech stack
 Python · MuJoCo · NumPy · OpenCV · LLM tool calling · vision-language model · faster-whisper · Streamlit · pytest · GitHub Actions · built with Claude Code
@@ -174,7 +217,7 @@ See [TASKS.md](TASKS.md). Next after v1: a real low-cost arm (SO-101 with LeRobo
 
 ## ⚠️ Limitations
 - It is a simulation. Suction currently holds any part it touches, while a real cup can leak or slip.
-- The demo and dashboard are told where the parts are until perception is built.
+- The Week 1 demo and the dashboard buttons are told where the parts are; they do not use the camera yet.
 
 ## 📄 License
 [MIT](LICENSE). The Franka Panda model in `workcell/assets/franka_emika_panda/` comes from Google DeepMind's [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie) and keeps its own [Apache-2.0 license](workcell/assets/franka_emika_panda/LICENSE).

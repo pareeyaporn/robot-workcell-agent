@@ -69,33 +69,33 @@ Made after Week 1, from what building it showed (December 2026).
 **Build order:** 2.1 finding parts → event log → offline planner → LLM planner → 2.2 inspection. This gives a full "type it and watch it sort" demo early, without an API key.
 
 ### 2.1 Perception, stage 1 (fast classical vision)
-- [ ] Overhead image → HSV color masks → contours → part centers, color, shape (circularity test)
-- [ ] Pixel → table coordinates using the camera intrinsics and pose
-- [ ] Track parts on the belt across frames (nearest-neighbor tracker with ids)
-- [ ] `look()` returns `[{id, color, shape, x, y, on_belt, velocity}]`
-- [ ] Measure belt speed within 5% (picking works at 10% error and fails at 20%)
-- [ ] Ignore the bins and labels, which share the parts' colors
-- [ ] Keep a part's id when the arm hides it for a moment
-- [ ] Harder scenes, so the result means something: varied lighting, shadows and shades of color
+- [x] Overhead image → HSV color masks → contours → part centers, color, shape (best match against the outline each shape would have)
+- [x] Pixel → table coordinates using the camera intrinsics and pose
+- [x] Track parts on the belt across frames (nearest-neighbor tracker with ids)
+- [x] `look()` returns `[{id, color, shape, x, y, on_belt, velocity}]`
+- [x] Measure belt speed within 5% (picking works at 10% error and fails at 20%)
+- [x] Ignore the bins and labels, which share the parts' colors
+- [x] Keep a part's id when the arm hides it for a moment
+- [x] Harder scenes, so the result means something: varied lighting, shadows and shades of color
   - *Done when:* position error under 1 cm and color/shape accuracy 98%+ over 50 seeds (true simulator positions used only inside the test)
 
 ### 2.2 Perception, stage 2 (AI vision inspection)
-- [ ] `inspect(part_id)`: move the wrist camera over the part and capture a close-up
-- [ ] Send the close-up to a vision-language model with a strict JSON schema: `{defect: bool, type, confidence, reason}`
-- [ ] Follow parts on the moving belt while taking the close-up (decision 2)
-- [ ] Fainter and smaller defects, as well as the clear ones
-- [ ] Offline fallback: a simple image check (edge density / dark-pixel ratio) so it runs without a key
-  - *Done when:* defect precision and recall measured on 200 labeled close-ups (both methods)
+- [x] `inspect(part_id)`: move the wrist camera over the part and capture a close-up
+- [x] Send the close-up to a vision-language model with a strict JSON schema: `{defect: bool, type, confidence, reason}`
+- [x] Follow parts on the moving belt while taking the close-up (decision 2)
+- [x] Fainter and smaller defects, as well as the clear ones
+- [x] Offline fallback: a simple image check (edge density / dark-pixel ratio) so it runs without a key
+  - *Done when:* defect precision and recall measured on 200 labeled close-ups (both methods). Done: both found 39 of 39, with no false alarms
 
 ### 2.3 Planner agent
-- [ ] Tool definitions (JSON schemas) for `look`, `inspect`, `pick`, `place`, `home`, `report`
-- [ ] Agent loop: instruction → model chooses tools → results returned → repeat until `report`, with a step limit (e.g. 60)
-- [ ] Job memory: a structured list of parts and their status (todo, done, failed, skipped) passed back to the model each turn
-- [ ] System prompt: use only the tools; check results; re-look after any failure; state assumptions for ambiguous requests; refuse unsafe ones
-- [ ] Keep the simulation running during AI calls, and log how long each call takes (decision 1)
-- [ ] Offline planner: rule-based parser for common instructions using the same tools
-- [ ] Event log: every step written as JSON lines (time, tool, args, result, image refs) for the dashboard and benchmark
-  - *Done when:* 10 hand-written instructions across tiers 1–3 complete correctly with the LLM planner
+- [x] Tool definitions (JSON schemas) for `look`, `inspect`, `pick`, `place`, `home`, `report`
+- [x] Agent loop: instruction → model chooses tools → results returned → repeat until `report`, with a step limit (e.g. 60)
+- [x] Job memory: a structured list of parts and their status (todo, done, failed, skipped) passed back to the model each turn
+- [x] System prompt: use only the tools; check results; re-look after any failure; state assumptions for ambiguous requests; refuse unsafe ones
+- [x] Keep the simulation running during AI calls, and log how long each call takes (decision 1)
+- [x] Offline planner: rule-based parser for common instructions using the same tools
+- [x] Event log: every step written as JSON lines (time, tool, args, result, image refs) for the dashboard and benchmark
+  - *Done when:* 10 hand-written instructions across tiers 1–3 complete correctly with the LLM planner. Done: 10 of 10 on new scenes, after 8 of 10 on the first try
 
 **🎬 Week 2 demo:** `python -m workcell.demo "good blue parts to B, damaged to reject"` with the overhead view, inspection close-ups, and the step log.
 
