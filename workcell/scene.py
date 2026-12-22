@@ -1,1 +1,534 @@
-"""The MuJoCo workcell: arm, table, bins, conveyor, parts and cameras (TASKS.md 1.2)."""
+"""The MuJoCo workcell: arm, table, bins, conveyor, parts and cameras (TASKS.md 1.2).
+
+World frame: the origin is the robot base, z = 0 is the table top, +x points away
+from the robot and +y points along the belt's direction of travel. Units are SI.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+
+import mujoco
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+
+ARM_XML = Path(__file__).parent / "assets" / "franka_emika_panda" / "panda_nohand.xml"
+
+COLORS = {
+    "red": (0.85, 0.10, 0.10, 1.0),
+    "blue": (0.10, 0.25, 0.85, 1.0),
+    "green": (0.10, 0.60, 0.20, 1.0),
+}
+SHAPES = ("cube", "cylinder")
+DEFECTS = ("scratch", "chip", "crack")
+DEFECT_RATE = 0.25
+
+PART_HALF_HEIGHT = 0.02
+CUBE_HALF_WIDTH = 0.02
+CYLINDER_RADIUS = 0.022
+PART_MASS = 0.05
+MIN_PART_SPACING = 0.075
+
+# Where table parts are generated: (min, max) of part centers.
+PARTS_X = (0.36, 0.52)
+PARTS_Y = (-0.20, 0.20)
+
+# Belt: a strip along y whose top sits slightly above the table.
+BELT_X = 0.66
+BELT_HALF_WIDTH = 0.06
+BELT_Y = (-0.62, 0.55)
+BELT_TOP = 0.012
+BELT_SPAWN_Y = -0.56  # inside the feeder, out of sight of the cameras
+FEEDER_Y = (-0.66, -0.48)
+
+BIN_HALF_WIDTH = 0.085
+BIN_WALL_HEIGHT = 0.07
+BIN_WALL = 0.004
+
+# Arm folded back so that the overhead camera sees the parts, bins and belt.
+HOME_QPOS = np.array([0.0, -1.6, 0.0, -2.9, 0.0, 1.6, -0.7853])
+
+
+@dataclass(frozen=True)
+class Bin:
+    name: str
+    label: str
+    center: tuple[float, float]
+    rgba: tuple[float, float, float, float]
+
+
+BINS = {
+    "A": Bin("A", "A", (0.08, 0.40), COLORS["blue"]),
+    "B": Bin("B", "B", (0.27, 0.40), COLORS["green"]),
+    "reject": Bin("reject", "REJECT", (0.46, 0.40), COLORS["red"]),
+}
+
+
+@dataclass(frozen=True)
+class Part:
+    """What was generated. Ground truth: for tests and benchmark checkers only."""
+
+    name: str
+    color: str
+    shape: str
+    defect: str | None
+    on_belt: bool
+    spawn_time: float  # seconds after reset; 0 for table parts
+
+
+class Workcell:
+    """A simulated workcell. Call `reset` to generate a scene, then `step` and `render`.
+
+    Names starting with `truth_` read true simulator state. They exist for tests and
+    benchmark checkers, and must never feed the agent.
+    """
+
+    def __init__(self, seed: int = 0, n_parts: int = 6, belt: bool = True, **kwargs):
+        self._renderer: mujoco.Renderer | None = None
+        self.reset(seed, n_parts, belt, **kwargs)
+
+    def reset(
+        self,
+        seed: int,
+        n_parts: int = 6,
+        belt: bool = True,
+        belt_speed: float = 0.05,
+        spawn_interval: float = 4.0,
+    ) -> None:
+        """Generate a new scene. The same arguments always give the same scene.
+
+        With `belt=True`, half of the parts (rounded up) arrive on the belt, one every
+        `spawn_interval` seconds. Otherwise all parts start on the table.
+        """
+        if n_parts < 0:
+            raise ValueError("n_parts must not be negative")
+        if belt_speed < 0:
+            raise ValueError("belt_speed must not be negative")
+        if belt and n_parts and belt_speed * spawn_interval < MIN_PART_SPACING:
+            raise ValueError(
+                f"belt parts would overlap: belt_speed * spawn_interval must be at "
+                f"least {MIN_PART_SPACING} m"
+            )
+        self.close()
+        self.seed = seed
+        self.belt_speed = belt_speed if belt else 0.0
+        rng = np.random.default_rng(seed)
+
+        n_belt = (n_parts + 1) // 2 if belt else 0
+        self.truth_parts: dict[str, Part] = {}
+        spec = _build_cell(with_belt=belt)
+        table_xy = _sample_table_positions(rng, n_parts - n_belt)
+        starts: dict[str, np.ndarray] = {}
+        for i in range(n_parts):
+            on_belt = i >= n_parts - n_belt
+            order = i - (n_parts - n_belt)
+            part = Part(
+                name=f"part_{i}",
+                color=str(rng.choice(list(COLORS))),
+                shape=str(rng.choice(SHAPES)),
+                defect=str(rng.choice(DEFECTS)) if rng.random() < DEFECT_RATE else None,
+                on_belt=on_belt,
+                spawn_time=order * spawn_interval if on_belt else 0.0,
+            )
+            if on_belt:
+                x = BELT_X + rng.uniform(-0.02, 0.02)
+                start = [x, BELT_SPAWN_Y, BELT_TOP + PART_HALF_HEIGHT]
+            else:
+                start = [*table_xy[i], PART_HALF_HEIGHT]
+            yaw = rng.uniform(-np.pi, np.pi)
+            starts[part.name] = np.array([*start, np.cos(yaw / 2), 0, 0, np.sin(yaw / 2)])
+            _add_part(spec, part, rng)
+            self.truth_parts[part.name] = part
+
+        self.model = spec.compile()
+        self.data = mujoco.MjData(self.model)
+        self._starts = starts
+        self._waiting = [p.name for p in self.truth_parts.values() if p.on_belt]
+        self._attached: str | None = None
+        self._cup_geom = self.model.geom("cup_lip").id
+        self._part_of_geom = {
+            self.model.geom(f"{name}_body").id: name for name in self.truth_parts
+        }
+
+        self.data.qpos[:7] = HOME_QPOS
+        self.data.ctrl[:7] = HOME_QPOS
+        for name, start in starts.items():
+            self.data.joint(f"{name}_free").qpos = start
+        self._update_belt()
+        mujoco.mj_forward(self.model, self.data)
+
+    # --- simulation -----------------------------------------------------------------
+
+    @property
+    def time(self) -> float:
+        return float(self.data.time)
+
+    def step(self, n: int = 1) -> None:
+        """Advance the simulation by `n` physics steps."""
+        for _ in range(n):
+            self._update_belt()
+            mujoco.mj_step(self.model, self.data)
+
+    def run(self, seconds: float) -> None:
+        """Advance the simulation by a duration."""
+        self.step(round(seconds / self.model.opt.timestep))
+
+    def _update_belt(self) -> None:
+        # The belt surface always moves but never travels: its position is reset every
+        # step, so friction carries parts along at belt speed.
+        if self.belt_speed:
+            belt = self.data.joint("belt_slide")
+            belt.qpos, belt.qvel = 0.0, self.belt_speed
+            slats = self.data.mocap_pos[self.model.body("belt_slats").mocapid[0]]
+            slats[1] = (self.belt_speed * self.data.time) % SLAT_SPACING
+        # Parts that have not arrived yet are held under the feeder.
+        while self._waiting:
+            name = self._waiting[0]
+            if self.data.time + 1e-9 < self.truth_parts[name].spawn_time:
+                break
+            joint = self.data.joint(f"{name}_free")
+            joint.qpos = self._starts[name]
+            joint.qvel = 0.0
+            joint.qvel[1] = self.belt_speed
+            self._waiting.pop(0)
+        for i, name in enumerate(self._waiting):
+            joint = self.data.joint(f"{name}_free")
+            joint.qpos = self._starts[name]
+            joint.qpos[2] = -0.2 - 0.1 * i
+            joint.qvel = 0.0
+
+    # --- suction --------------------------------------------------------------------
+
+    @property
+    def attached(self) -> bool:
+        """Whether a part is held (a real cup reports this through its vacuum sensor)."""
+        return self._attached is not None
+
+    def suction_on(self) -> bool:
+        """Turn suction on. Holds a part only if the cup lip is touching it."""
+        if self._attached is None:
+            name = self._touched_part()
+            if name is not None:
+                self._weld(name)
+        return self.attached
+
+    def suction_off(self) -> None:
+        """Turn suction off and release any held part."""
+        if self._attached is not None:
+            self.data.eq_active[self.model.equality(f"{self._attached}_weld").id] = 0
+            self._attached = None
+
+    def _touched_part(self) -> str | None:
+        for contact in self.data.contact[: self.data.ncon]:
+            if self._cup_geom in contact.geom:
+                other = contact.geom[0] + contact.geom[1] - self._cup_geom
+                if other in self._part_of_geom:
+                    return self._part_of_geom[int(other)]
+        return None
+
+    def _weld(self, name: str) -> None:
+        # Hold the part in its current pose relative to the cup, so it does not jump.
+        cup, part = self.data.body("suction_cup"), self.data.body(name)
+        inverse = np.zeros(4)
+        mujoco.mju_negQuat(inverse, cup.xquat)
+        rel_pos, rel_quat = np.zeros(3), np.zeros(4)
+        mujoco.mju_rotVecQuat(rel_pos, part.xpos - cup.xpos, inverse)
+        mujoco.mju_mulQuat(rel_quat, inverse, part.xquat)
+        weld = self.model.equality(f"{name}_weld").id
+        # Weld data: anchor (3), relative position (3), relative quaternion (4), scale.
+        self.model.eq_data[weld, 0:3] = 0.0
+        self.model.eq_data[weld, 3:6] = rel_pos
+        self.model.eq_data[weld, 6:10] = rel_quat
+        self.data.eq_active[weld] = 1
+        self._attached = name
+
+    # --- cameras --------------------------------------------------------------------
+
+    def render(
+        self, camera: str | mujoco.MjvCamera = "front", width: int = 640, height: int = 480
+    ) -> np.ndarray:
+        """RGB image from the `overhead`, `wrist` or `front` camera, or from a free camera."""
+        if self._renderer is None or (self._renderer.width, self._renderer.height) != (
+            width,
+            height,
+        ):
+            self.close()
+            self._renderer = mujoco.Renderer(self.model, height=height, width=width)
+        self._renderer.update_scene(self.data, camera=camera)
+        return self._renderer.render()
+
+    def close(self) -> None:
+        """Free the renderer. Rendering again creates a new one."""
+        if self._renderer is not None:
+            self._renderer.close()
+            self._renderer = None
+
+    # --- ground truth, for tests and benchmark checkers only ------------------------
+
+    def truth_position(self, name: str) -> np.ndarray:
+        return self.data.body(name).xpos.copy()
+
+    def truth_bin_of(self, name: str) -> str | None:
+        """The bin whose walls contain the part's center, if any."""
+        x, y, z = self.truth_position(name)
+        for bin_ in BINS.values():
+            dx, dy = abs(x - bin_.center[0]), abs(y - bin_.center[1])
+            if max(dx, dy) < BIN_HALF_WIDTH and 0 < z < BIN_WALL_HEIGHT:
+                return bin_.name
+        return None
+
+
+# --- scene construction ---------------------------------------------------------------
+
+SLAT_SPACING = 0.06
+
+_BOX = mujoco.mjtGeom.mjGEOM_BOX
+_CYLINDER = mujoco.mjtGeom.mjGEOM_CYLINDER
+
+
+def _build_cell(with_belt: bool) -> mujoco.MjSpec:
+    spec = mujoco.MjSpec.from_file(str(ARM_XML))
+    spec.modelname = "workcell"
+    for key in list(spec.keys):
+        spec.delete(key)  # its size stops matching once parts are added
+    for body in spec.bodies:
+        if body.name != "world":
+            body.gravcomp = 1.0  # as the real arm's controller does
+
+    spec.visual.global_.offwidth, spec.visual.global_.offheight = 1920, 1080
+    spec.visual.quality.shadowsize = 4096
+    spec.visual.quality.offsamples = 8
+    spec.visual.headlight.ambient = [0.35, 0.35, 0.35]
+    spec.visual.headlight.diffuse = [0.25, 0.25, 0.25]
+    spec.visual.headlight.specular = [0, 0, 0]
+
+    _add_room(spec)
+    for bin_ in BINS.values():
+        _add_bin(spec, bin_)
+    if with_belt:
+        _add_belt(spec)
+    _add_suction_cup(spec)
+
+    world = spec.worldbody
+    # Image "up" points toward the robot in both views, so labels read the same way.
+    _add_camera(world, "overhead", (0.36, 0.0, 1.45), (0.36, 0.0, 0.0), (-1, 0, 0), 48)
+    _add_camera(world, "front", (1.62, -0.92, 0.95), (0.26, 0.03, 0.22), (0, 0, 1), 42)
+    return spec
+
+
+def _material(spec, name, rgba, specular=0.1, shininess=0.1, reflectance=0.0):
+    spec.add_material(
+        name=name, rgba=rgba, specular=specular, shininess=shininess, reflectance=reflectance
+    )
+    return name
+
+
+def _visual(body, **kwargs):
+    """A geom that is only seen: no contacts and no mass."""
+    return body.add_geom(contype=0, conaffinity=0, mass=0, **kwargs)
+
+
+def _add_room(spec) -> None:
+    world = spec.worldbody
+    spec.add_texture(
+        name="sky",
+        type=mujoco.mjtTexture.mjTEXTURE_SKYBOX,
+        builtin=mujoco.mjtBuiltin.mjBUILTIN_GRADIENT,
+        rgb1=[0.62, 0.68, 0.75],
+        rgb2=[0.20, 0.23, 0.28],
+        width=256,
+        height=1536,
+    )
+    _material(spec, "floor", (0.32, 0.34, 0.37, 1))
+    _material(spec, "table", (0.72, 0.71, 0.68, 1), specular=0.05)
+    _material(spec, "steel", (0.55, 0.57, 0.60, 1), specular=0.7, shininess=0.6)
+    _material(spec, "dark", (0.13, 0.14, 0.15, 1), specular=0.2)
+    world.add_geom(
+        name="floor", type=mujoco.mjtGeom.mjGEOM_PLANE, size=[4, 4, 0.1], pos=[0, 0, -0.75],
+        material="floor",
+    )
+    world.add_geom(
+        name="table", type=_BOX, size=[0.55, 0.72, 0.02], pos=[0.30, 0, -0.02], material="table"
+    )
+    # Cabinet under the table; parts waiting for the belt are hidden inside it.
+    _visual(world, name="cabinet", type=_BOX, size=[0.51, 0.68, 0.355], pos=[0.30, 0, -0.395],
+            material="dark")
+    world.add_light(
+        name="key", pos=[0.9, -0.9, 2.2], dir=[-0.35, 0.42, -1.0], diffuse=[0.55, 0.54, 0.52],
+        specular=[0.2, 0.2, 0.2], castshadow=True, bulbradius=0.06,
+        type=mujoco.mjtLightType.mjLIGHT_SPOT, cutoff=60, exponent=1,
+    )
+    world.add_light(
+        name="fill", pos=[-0.5, 1.2, 2.0], dir=[0.4, -0.6, -1.0], diffuse=[0.18, 0.19, 0.22],
+        specular=[0, 0, 0], castshadow=False, type=mujoco.mjtLightType.mjLIGHT_DIRECTIONAL,
+    )
+
+
+def _add_bin(spec, bin_: Bin) -> None:
+    x, y = bin_.center
+    body = spec.worldbody.add_body(name=f"bin_{bin_.name}", pos=[x, y, 0])
+    material = _material(spec, f"bin_{bin_.name}", bin_.rgba)
+    w, t, h = BIN_HALF_WIDTH, BIN_WALL, BIN_WALL_HEIGHT / 2
+    body.add_geom(type=_BOX, size=[w, w, t / 2], pos=[0, 0, t / 2], material="dark")
+    for sign in (-1, 1):
+        body.add_geom(type=_BOX, size=[t, w, h], pos=[sign * (w - t), 0, h], material=material)
+        body.add_geom(type=_BOX, size=[w, t, h], pos=[0, sign * (w - t), h], material=material)
+
+    texture = f"label_{bin_.name}"
+    pixels = _label_image(bin_.label, bin_.rgba)
+    spec.add_texture(
+        name=texture, type=mujoco.mjtTexture.mjTEXTURE_2D, width=pixels.shape[1],
+        height=pixels.shape[0], nchannel=3, data=pixels.ravel().tolist(),
+    )
+    label = spec.add_material(name=texture, specular=0.0)
+    label.textures[mujoco.mjtTextureRole.mjTEXROLE_RGB] = texture
+    half = [0.06, 0.024, 0.0005]
+    turn = np.sqrt(0.5)
+    # Two labels: one flat on the table for the overhead view, one on the wall that
+    # faces the front camera.
+    _visual(body, type=_BOX, size=half, pos=[0, w + 0.095, 0.0005], quat=[turn, 0, 0, turn],
+            material=texture)
+    _visual(body, type=_BOX, size=half, pos=[0, -w - 0.0005, h], quat=[turn, turn, 0, 0],
+            material=texture)
+
+
+def _label_image(text: str, rgba) -> np.ndarray:
+    image = Image.new("RGB", (320, 128), tuple(int(255 * c) for c in rgba[:3]))
+    draw = ImageDraw.Draw(image)
+    font = ImageFont.load_default(size=96 if len(text) == 1 else 72)
+    draw.text((160, 64), text, fill="white", font=font, anchor="mm")
+    return np.asarray(image)
+
+
+def _add_belt(spec) -> None:
+    world = spec.worldbody
+    y0, y1 = BELT_Y
+    center, half = (y0 + y1) / 2, (y1 - y0) / 2
+    _material(spec, "belt", (0.17, 0.18, 0.19, 1), specular=0.05)
+    _material(spec, "slat", (0.27, 0.28, 0.30, 1), specular=0.05)
+
+    belt = world.add_body(name="belt", pos=[BELT_X, center, 0], gravcomp=1)
+    belt.add_joint(name="belt_slide", type=mujoco.mjtJoint.mjJNT_SLIDE, axis=[0, 1, 0])
+    # Heavy, so parts cannot slow it down within a step.
+    belt.add_geom(name="belt_surface", type=_BOX, size=[BELT_HALF_WIDTH, half, BELT_TOP / 2],
+                  pos=[0, 0, BELT_TOP / 2], material="belt", mass=1000, friction=[1, 0.005, 0.0001])
+    # The table must not rub against the belt.
+    spec.add_exclude(bodyname1="world", bodyname2="belt")
+
+    # Slats are drawn separately and shifted by the belt's travel, to show it moving.
+    slats = world.add_body(name="belt_slats", mocap=True, pos=[0, 0, 0])
+    for y in np.arange(y0 + 0.01, y1 - SLAT_SPACING, SLAT_SPACING):
+        _visual(slats, type=_BOX, size=[BELT_HALF_WIDTH - 0.004, 0.002, 0.0003],
+                pos=[BELT_X, y, BELT_TOP], material="slat")
+
+    for sign in (-1, 1):
+        world.add_geom(type=_BOX, size=[0.005, half, 0.011], material="steel",
+                       pos=[BELT_X + sign * (BELT_HALF_WIDTH + 0.007), center, 0.011])
+    world.add_geom(name="belt_stop", type=_BOX, size=[BELT_HALF_WIDTH + 0.012, 0.005, 0.02],
+                   pos=[BELT_X, y1 + 0.006, 0.02], material="steel")
+
+    # Feeder: a tunnel that hides parts as they appear.
+    f0, f1 = FEEDER_Y
+    fc, fh = (f0 + f1) / 2, (f1 - f0) / 2
+    outer = BELT_HALF_WIDTH + 0.018
+    for sign in (-1, 1):
+        world.add_geom(type=_BOX, size=[0.004, fh, 0.045], pos=[BELT_X + sign * outer, fc, 0.045],
+                       material="steel")
+    world.add_geom(type=_BOX, size=[outer + 0.004, fh, 0.004], pos=[BELT_X, fc, 0.094],
+                   material="steel")
+    world.add_geom(type=_BOX, size=[outer, 0.004, 0.045], pos=[BELT_X, f0, 0.045], material="steel")
+
+
+def _add_suction_cup(spec) -> None:
+    flange = spec.body("attachment")
+    # The cup frame has +z out of the flange, so +z points down when picking.
+    cup = flange.add_body(name="suction_cup", pos=[0, 0, 0])
+    _material(spec, "rubber", (0.08, 0.08, 0.09, 1), specular=0.3)
+    cup.add_geom(type=_CYLINDER, size=[0.028, 0.008, 0], pos=[0, 0, 0.008], material="dark",
+                 mass=0.05)
+    cup.add_geom(type=_CYLINDER, size=[0.008, 0.035, 0], pos=[0, 0, 0.045], material="steel",
+                 mass=0.05)
+    cup.add_geom(name="cup_lip", type=_CYLINDER, size=[0.013, 0.008, 0], pos=[0, 0, 0.088],
+                 material="rubber", mass=0.02)
+    cup.add_site(name="cup_tip", pos=[0, 0, 0.096], size=[0.002])
+    # Mounted beside the cup and tilted slightly, so it sees the part under the cup.
+    _add_camera(cup, "wrist", (0.055, 0, 0.02), (0.02, 0, 0.2), (1, 0, 0), 60)
+
+
+def _add_camera(body, name, pos, target, up, fovy) -> None:
+    """A camera at `pos` looking at `target`, both in the body's frame."""
+    back = np.subtract(pos, target).astype(float)
+    back /= np.linalg.norm(back)
+    right = np.cross(up, back)
+    right /= np.linalg.norm(right)
+    rotation = np.column_stack([right, np.cross(back, right), back])
+    quat = np.zeros(4)
+    mujoco.mju_mat2Quat(quat, rotation.flatten())
+    body.add_camera(name=name, pos=pos, quat=quat, fovy=fovy)
+
+
+def _sample_table_positions(rng, n: int) -> list[np.ndarray]:
+    """Random part centers that keep a minimum distance from each other."""
+    for _ in range(20):
+        points: list[np.ndarray] = []
+        for _ in range(100 * n):
+            if len(points) == n:
+                break
+            point = np.array([rng.uniform(*PARTS_X), rng.uniform(*PARTS_Y)])
+            if all(np.linalg.norm(point - p) >= MIN_PART_SPACING for p in points):
+                points.append(point)
+        if len(points) == n:
+            return points
+    raise ValueError(f"{n} parts do not fit on the table")
+
+
+def _add_part(spec, part: Part, rng) -> None:
+    body = spec.worldbody.add_body(name=part.name, pos=[0, 0, 1])
+    body.add_freejoint(name=f"{part.name}_free")
+    material = _material(spec, f"{part.name}_paint", COLORS[part.color], specular=0.15)
+    if part.shape == "cube":
+        kind, size = _BOX, [CUBE_HALF_WIDTH, CUBE_HALF_WIDTH, PART_HALF_HEIGHT]
+    else:
+        kind, size = _CYLINDER, [CYLINDER_RADIUS, PART_HALF_HEIGHT, 0]
+    body.add_geom(name=f"{part.name}_body", type=kind, size=size, material=material,
+                  mass=PART_MASS, friction=[1, 0.005, 0.0001])
+    if part.defect:
+        _add_defect(body, part.defect, rng)
+    spec.add_equality(
+        name=f"{part.name}_weld", type=mujoco.mjtEq.mjEQ_WELD, name1="suction_cup",
+        name2=part.name, objtype=mujoco.mjtObj.mjOBJ_BODY, active=False,
+    )
+
+
+def _add_defect(body, defect: str, rng) -> None:
+    """Draw a defect on the top face: thin marks that do not affect contacts."""
+    top = PART_HALF_HEIGHT
+    angle = rng.uniform(-np.pi, np.pi)
+
+    def mark(start, end, width, rgba):
+        middle, delta = (start + end) / 2, end - start
+        yaw = np.arctan2(delta[1], delta[0])
+        _visual(body, type=_BOX, size=[np.linalg.norm(delta) / 2, width / 2, 0.0003],
+                pos=[*middle, top], quat=[np.cos(yaw / 2), 0, 0, np.sin(yaw / 2)], rgba=rgba)
+
+    direction = np.array([np.cos(angle), np.sin(angle)])
+    normal = np.array([-direction[1], direction[0]])
+    if defect == "scratch":  # two or three light, straight, parallel lines
+        for i in range(int(rng.integers(2, 4))):
+            offset = normal * (0.004 * (i - 1) + rng.uniform(-0.0008, 0.0008))
+            length = rng.uniform(0.007, 0.011)
+            mark(offset - direction * length, offset + direction * length, 0.0012,
+                 (0.88, 0.88, 0.86, 1))
+    elif defect == "crack":  # one dark, jagged line across the face
+        along = np.linspace(-0.017, 0.017, 7)
+        side = rng.uniform(0.0015, 0.004, 7) * np.where(np.arange(7) % 2, 1, -1)
+        points = [direction * a + normal * s for a, s in zip(along, side)]
+        for start, end in zip(points, points[1:]):
+            mark(start, end, 0.0016, (0.03, 0.03, 0.03, 1))
+    elif defect == "chip":  # bare material showing where the edge broke off
+        center = direction * 0.0155
+        for _ in range(4):
+            spot = center + rng.uniform(-0.002, 0.002, 2)
+            half = direction * rng.uniform(0.002, 0.0035)
+            mark(spot - half, spot + half, rng.uniform(0.004, 0.007), (0.62, 0.58, 0.52, 1))

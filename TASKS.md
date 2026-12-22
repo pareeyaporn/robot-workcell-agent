@@ -16,20 +16,20 @@
 ## Week 1: 🏭 Build the factory cell (simulation and motion)
 
 ### 1.1 Project setup
-- [ ] Package layout: `workcell/{scene,kinematics,skills,perception,agent,safety,chaos,bench,voice,log}.py`, `tests/`, `docs/`
-- [ ] Pin dependencies in `requirements.txt`; `MUJOCO_GL=egl` documented
-- [ ] GitHub Actions: run `pytest` on every push
+- [x] Package layout: `workcell/{scene,kinematics,skills,perception,agent,safety,chaos,bench,voice,log}.py`, `tests/`, `docs/`
+- [x] Pin dependencies in `requirements.txt`; `MUJOCO_GL=egl` documented
+- [x] GitHub Actions: run `pytest` on every push
   - *Done when:* CI is green on a fresh push
 
 ### 1.2 The scene
-- [ ] Load the Franka Panda from MuJoCo Menagerie (keep its Apache-2.0 license file) on a table
-- [ ] Suction gripper: a small cup at the flange plus a weld constraint switched on and off; attach only if the cup touches a part
-- [ ] Three bins with colored labels: A (blue), B (green), Reject (red)
-- [ ] Part generator: colors {red, blue, green} × shapes {cube, cylinder}; defects {none, scratch, chip, crack} as texture or geometry marks; ~25% defective
-- [ ] Conveyor belt: a strip whose parts move at a set speed (start: kinematic motion; parts spawn at one end on a timer)
-- [ ] Cameras: overhead (perception), wrist (inspection), front (cinematic, for demos)
-- [ ] Lighting and materials for good-looking renders (soft shadows, matte table, metallic arm)
-- [ ] `Workcell.reset(seed, n_parts, belt=True/False)` is reproducible
+- [x] Load the Franka Panda from MuJoCo Menagerie (keep its Apache-2.0 license file) on a table
+- [x] Suction gripper: a small cup at the flange plus a weld constraint switched on and off; attach only if the cup touches a part
+- [x] Three bins with colored labels: A (blue), B (green), Reject (red)
+- [x] Part generator: colors {red, blue, green} × shapes {cube, cylinder}; defects {none, scratch, chip, crack} as texture or geometry marks; ~25% defective
+- [x] Conveyor belt: a strip whose parts move at a set speed (start: kinematic motion; parts spawn at one end on a timer)
+- [x] Cameras: overhead (perception), wrist (inspection), front (cinematic, for demos)
+- [x] Lighting and materials for good-looking renders (soft shadows, matte table, metallic arm)
+- [x] `Workcell.reset(seed, n_parts, belt=True/False)` is reproducible
   - *Done when:* the same seed renders identical images twice
 
 ### 1.3 Motion
