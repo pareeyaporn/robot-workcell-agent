@@ -1,0 +1,140 @@
+"""Skills on parts that are not moving. True positions are used here, in tests, only."""
+
+import numpy as np
+import pytest
+
+from workcell.kinematics import MAX_JOINT_ACCELERATION, MAX_JOINT_SPEED
+from workcell.scene import BINS, HOME_QPOS, Workcell
+from workcell.scripted import deliver
+from workcell.skills import CONTROL_STEPS, Robot
+
+
+class RefuseEverything:
+    def check(self, *args, **kwargs):
+        return "refused for this test"
+
+
+def pick_part(robot, name):
+    x, y, _ = robot.cell.truth_position(name)
+    return robot.pick(x, y)
+
+
+def test_pick_and_place_over_50_seeds():
+    """TASKS.md 1.4: 95%+ on 50 random seeds, checked against the true state."""
+    tried = succeeded = 0
+    for seed in range(50):
+        robot = Robot(Workcell(seed, 2, belt=False))
+        rng = np.random.default_rng(seed)
+        for name in robot.cell.truth_parts:
+            target = str(rng.choice(list(BINS)))
+            result = pick_part(robot, name)
+            if result.ok:
+                result = robot.place(target)
+            landed = robot.cell.truth_bin_of(name) == target
+            assert result.ok == landed  # skills never misreport the outcome
+            tried += 1
+            succeeded += landed
+    print(f"\nStill parts picked and placed: {succeeded} of {tried}")
+    assert tried == 100
+    assert succeeded / tried >= 0.95
+
+
+def test_only_the_cup_touches_anything():
+    """Clearing a full table disturbs no other part, and hits no bin, table or belt."""
+    cell = Workcell(3, 8, belt=False)
+    arm = {i for i in range(cell.model.nbody)
+           if cell.model.body(i).name.startswith("link") or cell.model.body(i).name == "attachment"}
+    cup = cell.model.body("suction_cup").id
+    parts = {cell.model.body(n).id for n in cell.truth_parts}
+    problems = set()
+
+    def watch():
+        for contact in cell.data.contact[: cell.data.ncon]:
+            a, b = (int(i) for i in cell.model.geom_bodyid[contact.geom])
+            if {a, b} & arm or (cup in (a, b) and not {a, b} & parts):
+                problems.add((cell.model.body(a).name, cell.model.body(b).name))
+
+    robot = Robot(cell, on_step=watch)
+    waiting = {n: cell.truth_position(n) for n in cell.truth_parts}
+    for i, name in enumerate(list(waiting)):
+        assert pick_part(robot, name).ok
+        del waiting[name]
+        assert robot.place(list(BINS)[i % 3]).ok
+        for other, start in waiting.items():
+            assert np.linalg.norm(cell.truth_position(other) - start) < 0.002
+    assert not problems
+
+
+@pytest.mark.parametrize("belt", [False, True])
+def test_measured_motion_is_gentle(belt):
+    """The arm's real motion, not only the plan, stays within the Panda's limits."""
+    cell = Workcell(3, 4 if not belt else 2, belt=belt)
+    speeds, torques = [], []
+
+    def record():
+        speeds.append(cell.data.qvel[:7].copy())
+        torques.append(cell.data.actuator_force[:7].copy())
+
+    robot = Robot(cell, on_step=record)
+    for name in cell.truth_parts:
+        assert deliver(robot, name, "A").result.ok
+    dt = CONTROL_STEPS * cell.model.opt.timestep
+    acceleration = np.abs(np.diff(speeds, axis=0)) / dt
+    assert (acceleration.max(axis=0) < MAX_JOINT_ACCELERATION).all()
+    assert (np.abs(torques).max(axis=0) < 0.5 * cell.model.actuator_forcerange[:7, 1]).all()
+    assert (np.abs(speeds).max(axis=0) < 0.6 * MAX_JOINT_SPEED).all()
+
+
+def test_one_bin_holds_eight_parts():
+    robot = Robot(Workcell(5, 8, belt=False))
+    for name in robot.cell.truth_parts:
+        assert pick_part(robot, name).ok
+        assert robot.place("A").ok
+    assert robot.cell.bin_count("A") == 8
+
+
+def test_home_returns_to_the_start():
+    robot = Robot(Workcell(1, 1, belt=False))
+    assert pick_part(robot, "part_0").ok
+    assert robot.place("B").ok
+    assert robot.home().ok
+    np.testing.assert_allclose(robot.cell.data.qpos[:7], HOME_QPOS, atol=0.01)
+
+
+def test_errors_say_what_went_wrong():
+    robot = Robot(Workcell(1, 1, belt=False))
+    assert robot.place("A").error == "not_holding"
+    assert robot.pick(0.30, -0.30).error == "nothing_there"
+    assert robot.pick(1.5, 0.0).error == "unreachable"
+    assert robot.pick(float("nan"), 0.0).error == "unreachable"
+    assert pick_part(robot, "part_0").ok
+    assert robot.pick(0.4, 0.0).error == "already_holding"
+    assert robot.place("C").error == "unknown_bin"
+    assert robot.place("reject").ok
+
+
+def test_losing_the_part_is_reported():
+    robot = Robot(Workcell(1, 1, belt=False))
+    assert pick_part(robot, "part_0").ok
+    dropped_at = robot.cell.time + 0.8
+
+    def lose_it():
+        if robot.cell.time > dropped_at:
+            robot.cell.suction_off()
+
+    robot.on_step = lose_it
+    assert robot.place("A").error == "dropped"
+
+
+def test_nothing_moves_when_the_shield_refuses():
+    robot = Robot(Workcell(1, 1, belt=False), shield=RefuseEverything())
+    before = robot.cell.data.qpos[:7].copy()
+    for result in (robot.home(), pick_part(robot, "part_0")):
+        assert result.error == "unsafe"
+    np.testing.assert_array_equal(robot.cell.data.qpos[:7], before)
+
+
+def test_robot_follows_a_scene_reset():
+    robot = Robot(Workcell(1, 1, belt=False))
+    robot.cell.reset(2, 3, belt=False)
+    assert pick_part(robot, "part_2").ok and robot.place("A").ok

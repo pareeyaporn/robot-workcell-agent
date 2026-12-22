@@ -66,7 +66,10 @@ def test_different_seeds_differ(cell):
 
 
 def test_part_mix(cell):
-    parts = [p for seed in range(100) for p in cell(seed, 8).truth_parts.values()]
+    c, parts = cell(0, 8), []  # one cell, reset: keeping 100 of them takes over 2 GB
+    for seed in range(100):
+        c.reset(seed, 8)
+        parts += c.truth_parts.values()
     assert {p.color for p in parts} == set(scene.COLORS)
     assert {p.shape for p in parts} == set(scene.SHAPES)
     assert {p.defect for p in parts} == {None, *scene.DEFECTS}
@@ -102,7 +105,7 @@ def test_belt_delivers_parts_on_schedule(cell):
 
 
 def test_parts_stop_at_the_end_of_the_belt(cell):
-    c = cell(seed=3, n_parts=6)
+    c = cell(seed=3, n_parts=6, spawn_interval=4.0)
     c.run(45)
     for name, part in c.truth_parts.items():
         x, y, z = c.truth_position(name)
@@ -162,7 +165,7 @@ def test_dropped_part_lands_in_bin(cell, name):
 
 
 @pytest.mark.parametrize(
-    "kwargs", [{"n_parts": -1}, {"n_parts": 60, "belt": False}, {"belt_speed": 0.01}]
+    "kwargs", [{"n_parts": -1}, {"n_parts": 60, "belt": False}, {"belt_speed": 0.05, "spawn_interval": 1.0}]
 )
 def test_impossible_scenes_are_rejected(kwargs):
     with pytest.raises(ValueError):

@@ -9,12 +9,15 @@ from __future__ import annotations
 import io
 import threading
 import time
+from collections import deque
 from dataclasses import dataclass, field
 
 import mujoco
 from PIL import Image
 
 from workcell.scene import Workcell
+from workcell.scripted import deliver
+from workcell.skills import Robot
 
 CAMERAS = ("front", "overhead", "wrist")
 FPS = 15
@@ -28,6 +31,7 @@ class SceneSettings:
     n_parts: int = 8
     belt: bool = True
     belt_speed: float = 0.05
+    spawn_interval: float = 15.0
 
 
 @dataclass(frozen=True)
@@ -57,6 +61,14 @@ class Snapshot:
     parts: tuple[dict, ...] = ()
     error: str | None = None
     playing: bool = True  # whether time was advancing when this was taken
+    doing: str | None = None  # what the arm is working on
+    waiting: int = 0  # jobs still in line
+    log: tuple[str, ...] = ()  # finished jobs, newest first
+    request: int = 0  # which scene request this answers
+
+
+class _Interrupted(Exception):
+    """A job was cut short by a new scene or by stopping."""
 
 
 class LiveCell:
@@ -68,6 +80,8 @@ class LiveCell:
         self.view = View()
         self._snapshot = Snapshot(settings=settings)
         self._pending: SceneSettings | None = settings
+        self._requested = self._answered = 1
+        self._jobs: deque[tuple[str, str | None]] = deque()  # (part, bin), or ("home", None)
         self._lock = threading.Lock()
         self._stop = threading.Event()
         self._watched_at = time.monotonic()
@@ -78,6 +92,30 @@ class LiveCell:
         """Generate a new scene; it appears in the next snapshot."""
         with self._lock:
             self._pending = settings
+            self._requested += 1
+            self._jobs.clear()
+
+    def wait_until_ready(self, timeout: float = 10.0) -> Snapshot:
+        """Wait for the latest requested scene (or its error) to show."""
+        deadline = time.monotonic() + timeout
+        while self.snapshot().request < self._requested and time.monotonic() < deadline:
+            time.sleep(0.02)
+        return self.snapshot()
+
+    def deliver(self, part: str, bin_name: str) -> None:
+        """Send the arm to put a part into a bin, after any jobs already in line."""
+        with self._lock:
+            self._jobs.append((part, bin_name))
+
+    def home(self) -> None:
+        """Fold the arm back, after any jobs already in line."""
+        with self._lock:
+            self._jobs.append(("home", None))
+
+    def cancel_waiting(self) -> None:
+        """Drop the jobs in line. The arm finishes what it is doing."""
+        with self._lock:
+            self._jobs.clear()
 
     def snapshot(self) -> Snapshot:
         self._watched_at = time.monotonic()
@@ -88,43 +126,96 @@ class LiveCell:
         self._thread.join(timeout=5)
 
     def _run(self) -> None:
-        cell: Workcell | None = None
-        settings, error = self._snapshot.settings, None
+        self._cell: Workcell | None = None
+        self._robot: Robot | None = None
+        self._settings, self._error = self._snapshot.settings, None
+        self._doing: str | None = None
+        self._log: deque[str] = deque(maxlen=20)
+        self._frame_started = time.monotonic()
         try:
             while not self._stop.is_set():
-                started = time.monotonic()
-                if started - self._watched_at > IDLE_AFTER:
-                    self._stop.wait(0.1)
-                    continue
                 with self._lock:
                     pending, self._pending = self._pending, None
-                playing = self.playing
+                    request = self._requested
+                    job = self._jobs.popleft() if self._jobs and pending is None else None
                 if pending is not None:
-                    try:
-                        cell = self._load(cell, pending)
-                        settings, error = pending, None
-                    except ValueError as problem:
-                        error = str(problem)  # keep showing the previous scene
-                elif playing and cell is not None:
-                    cell.run(self.speed / FPS)
-                if cell is not None:
-                    self._snapshot = self._take_snapshot(cell, settings, error, playing)
-                else:
-                    self._snapshot = Snapshot(settings=settings, error=error, playing=playing)
-                self._stop.wait(max(0.0, 1 / FPS - (time.monotonic() - started)))
+                    self._change_scene(pending)
+                    self._answered = request
+                elif job is not None and self._cell is not None:
+                    self._do(*job)
+                    continue
+                elif self.playing and self._cell is not None and self._watched():
+                    self._cell.run(self.speed / FPS)
+                self._show()
         finally:
-            if cell is not None:
-                cell.close()
+            if self._cell is not None:
+                self._cell.close()
+
+    def _watched(self) -> bool:
+        return time.monotonic() - self._watched_at < IDLE_AFTER
+
+    def _show(self) -> None:
+        """Publish a snapshot, then wait until the next frame is due."""
+        if self._watched():
+            if self._cell is not None:
+                self._snapshot = self._take_snapshot(self._cell)
+            else:
+                self._snapshot = Snapshot(settings=self._settings, error=self._error,
+                                          request=self._answered)
+        self._stop.wait(max(0.0, 1 / FPS - (time.monotonic() - self._frame_started)))
+        self._frame_started = time.monotonic()
+
+    def _change_scene(self, settings: SceneSettings) -> None:
+        try:
+            self._cell = self._load(self._cell, settings)
+        except ValueError as problem:
+            self._error = str(problem)  # keep showing the previous scene
+            return
+        self._settings, self._error = settings, None
+        self._robot = Robot(self._cell, on_step=self._during_job)
+        self._shown_at = 0.0
+        self._log.clear()
+
+    def _do(self, part: str, bin_name: str | None) -> None:
+        self._doing = "going home" if bin_name is None else f"{part} → {bin_name}"
+        self._shown_at = self._cell.time
+        try:
+            if bin_name is None:
+                result = self._robot.home()
+                self._log.appendleft("arm: home" if result.ok else f"arm: failed, {result.error}")
+            elif part not in self._cell.truth_parts:
+                self._log.appendleft(f"{part}: not in this scene")
+            elif self._cell.truth_bin_of(part) is not None:
+                self._log.appendleft(f"{part}: already in a bin")
+            else:
+                self._log.appendleft(deliver(self._robot, part, bin_name).summary)
+        except _Interrupted:
+            pass
+        finally:
+            self._doing = None
+
+    def _during_job(self) -> None:
+        """Called by the robot after every control update: keeps to real time."""
+        if self._cell.time - self._shown_at < self.speed / FPS:
+            return
+        self._shown_at = self._cell.time
+        while True:
+            self._show()
+            if self._stop.is_set() or self._pending is not None:
+                raise _Interrupted
+            if self.playing and self._watched():
+                return
 
     @staticmethod
     def _load(cell: Workcell | None, s: SceneSettings) -> Workcell:
         # Built first, so that a bad request leaves the current scene untouched.
-        new = Workcell(s.seed, s.n_parts, s.belt, belt_speed=s.belt_speed)
+        new = Workcell(s.seed, s.n_parts, s.belt, belt_speed=s.belt_speed,
+                       spawn_interval=s.spawn_interval)
         if cell is not None:
             cell.close()
         return new
 
-    def _take_snapshot(self, cell: Workcell, settings, error, playing) -> Snapshot:
+    def _take_snapshot(self, cell: Workcell) -> Snapshot:
         frames = {name: _jpeg(cell.render(name, *FRAME_SIZE)) for name in CAMERAS}
         frames["free"] = _jpeg(cell.render(self.view.camera(), *FRAME_SIZE))
         parts = []
@@ -138,7 +229,8 @@ class LiveCell:
                 where = "belt" if part.on_belt else "table"
             parts.append({"part": part.name, "color": part.color, "shape": part.shape,
                           "defect": part.defect or "none", "where": where})
-        return Snapshot(cell.time, settings, frames, tuple(parts), error, playing)
+        return Snapshot(cell.time, self._settings, frames, tuple(parts), self._error, self.playing,
+                        self._doing, len(self._jobs), tuple(self._log), self._answered)
 
 
 def _jpeg(pixels) -> bytes:

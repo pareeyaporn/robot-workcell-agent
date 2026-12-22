@@ -37,7 +37,7 @@ PARTS_Y = (-0.20, 0.20)
 # Belt: a strip along y whose top sits slightly above the table.
 BELT_X = 0.66
 BELT_HALF_WIDTH = 0.06
-BELT_Y = (-0.62, 0.55)
+BELT_Y = (-0.62, 0.38)  # ends where the arm can still reach parts that pile up
 BELT_TOP = 0.012
 BELT_SPAWN_Y = -0.56  # inside the feeder, out of sight of the cameras
 FEEDER_Y = (-0.66, -0.48)
@@ -94,7 +94,7 @@ class Workcell:
         n_parts: int = 6,
         belt: bool = True,
         belt_speed: float = 0.05,
-        spawn_interval: float = 4.0,
+        spawn_interval: float = 15.0,
     ) -> None:
         """Generate a new scene. The same arguments always give the same scene.
 
@@ -242,6 +242,15 @@ class Workcell:
         self.model.eq_data[weld, 6:10] = rel_quat
         self.data.eq_active[weld] = 1
         self._attached = name
+
+    # --- bin sensors ----------------------------------------------------------------
+
+    def bin_count(self, bin_name: str) -> int:
+        """How many parts are in a bin, as a real bin's scale or light curtain would tell."""
+        held = self._attached
+        return sum(
+            self.truth_bin_of(name) == bin_name for name in self.truth_parts if name != held
+        )
 
     # --- cameras --------------------------------------------------------------------
 

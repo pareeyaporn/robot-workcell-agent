@@ -11,6 +11,12 @@
 - [ ] Mission-control dashboard works live
 - [ ] Demo GIF (~15 s) in the README, 60–90 s video for LinkedIn, project card on the GitHub profile, LinkedIn Featured, and a CV bullet with real numbers
 
+## 🧭 Design decisions
+Made after Week 1, from what building it showed (December 2026).
+1. **The clock keeps running while the AI thinks.** A belt part moves 25 cm during a 5-second call at 5 cm/s, so pausing would flatter the results. Pausing is a debugging option only, and is never used for published numbers.
+2. **Moving parts are inspected on the move.** The wrist camera follows the part along the belt, with the same motion as a catch. Inspecting after picking is not possible: the cup covers the face with the defects.
+3. **The belt's normal pace is one part every 15 seconds.** The arm needs about 9 seconds per part before inspection and thinking. Faster arrivals are a separate stress test, reported on their own.
+
 ---
 
 ## Week 1: 🏭 Build the factory cell (simulation and motion)
@@ -33,16 +39,26 @@
   - *Done when:* the same seed renders identical images twice
 
 ### 1.3 Motion
-- [ ] Forward kinematics helpers: gripper pose from joint angles
-- [ ] Inverse kinematics: damped least squares to an (x, y, z, yaw) target, with joint limits
-- [ ] Trajectories: smooth joint interpolation (minimum-jerk), capped speed
-- [ ] Moving-part interception: predict where a belt part will be at grasp time and meet it there
+- [x] Forward kinematics helpers: gripper pose from joint angles
+- [x] Inverse kinematics: damped least squares to an (x, y, z, yaw) target, with joint limits
+- [x] Trajectories: smooth joint interpolation (minimum-jerk), capped speed
+- [x] Moving-part interception: predict where a belt part will be at grasp time and meet it there
   - *Done when:* IK reaches 95%+ of random reachable targets within 5 mm (test over 200 targets)
 
 ### 1.4 First skills
-- [ ] `home()`, `pick(x, y)`, `place(bin)`, each returning `{ok, error, details}`
-- [ ] Verification from the simulation: part attached after pick; part inside bin after place
+- [x] `home()`, `pick(x, y)`, `place(bin)`, each returning `{ok, error, details}`
+- [x] Verification from the simulation: part attached after pick; part inside bin after place
   - *Done when:* pick-and-place succeeds on 50 random seeds (static parts) at 95%+, and on belt parts at 80%+
+
+### 1.5 Finish Week 1
+- [x] Gentle stops: the arm's real motion, not only the plan, stays within the Panda's acceleration and torque limits
+- [x] `python -m workcell.demo --week1`: the scripted run below, saved as a video, with its seed recorded
+- [x] Slow the default belt to one part every 15 seconds (decision 3)
+- [x] Put a first GIF in the README now; replace it at launch
+- [x] Dashboard: choose a part and a bin, and send the arm
+- [x] README shows what works today, with the measured Week 1 results; MIT license; credit for the Panda model
+- [x] Merge into `main`
+  - *Done when:* the demo command works from a fresh clone, and a test checks the arm's measured acceleration and torque
 
 **🎬 Week 1 demo:** a scripted run picks every part (including from the moving belt) and drops it into bin A, rendered from the front camera as a video.
 
@@ -50,16 +66,24 @@
 
 ## Week 2: 👀 Give it eyes and a brain (perception and agent)
 
+**Build order:** 2.1 finding parts → event log → offline planner → LLM planner → 2.2 inspection. This gives a full "type it and watch it sort" demo early, without an API key.
+
 ### 2.1 Perception, stage 1 (fast classical vision)
 - [ ] Overhead image → HSV color masks → contours → part centers, color, shape (circularity test)
 - [ ] Pixel → table coordinates using the camera intrinsics and pose
 - [ ] Track parts on the belt across frames (nearest-neighbor tracker with ids)
 - [ ] `look()` returns `[{id, color, shape, x, y, on_belt, velocity}]`
+- [ ] Measure belt speed within 5% (picking works at 10% error and fails at 20%)
+- [ ] Ignore the bins and labels, which share the parts' colors
+- [ ] Keep a part's id when the arm hides it for a moment
+- [ ] Harder scenes, so the result means something: varied lighting, shadows and shades of color
   - *Done when:* position error under 1 cm and color/shape accuracy 98%+ over 50 seeds (true simulator positions used only inside the test)
 
 ### 2.2 Perception, stage 2 (AI vision inspection)
 - [ ] `inspect(part_id)`: move the wrist camera over the part and capture a close-up
 - [ ] Send the close-up to a vision-language model with a strict JSON schema: `{defect: bool, type, confidence, reason}`
+- [ ] Follow parts on the moving belt while taking the close-up (decision 2)
+- [ ] Fainter and smaller defects, as well as the clear ones
 - [ ] Offline fallback: a simple image check (edge density / dark-pixel ratio) so it runs without a key
   - *Done when:* defect precision and recall measured on 200 labeled close-ups (both methods)
 
@@ -68,6 +92,7 @@
 - [ ] Agent loop: instruction → model chooses tools → results returned → repeat until `report`, with a step limit (e.g. 60)
 - [ ] Job memory: a structured list of parts and their status (todo, done, failed, skipped) passed back to the model each turn
 - [ ] System prompt: use only the tools; check results; re-look after any failure; state assumptions for ambiguous requests; refuse unsafe ones
+- [ ] Keep the simulation running during AI calls, and log how long each call takes (decision 1)
 - [ ] Offline planner: rule-based parser for common instructions using the same tools
 - [ ] Event log: every step written as JSON lines (time, tool, args, result, image refs) for the dashboard and benchmark
   - *Done when:* 10 hand-written instructions across tiers 1–3 complete correctly with the LLM planner
@@ -80,14 +105,17 @@
 
 ### 3.1 Safety shield
 - [ ] Check every tool call before execution:
-  - [ ] Workspace bounds and minimum table clearance
-  - [ ] Joint speed and acceleration limits
+  - [x] Workspace bounds and minimum table clearance (built in Week 1)
+  - [x] Joint limits and joint speed (built in Week 1)
+  - [x] No sideways motion near the table or bins, except along the belt (built in Week 1)
+  - [ ] Joint acceleration (planned within limits already, but not yet checked by the shield)
   - [ ] Predicted self-collision and collision with bins (check the planned trajectory in a copy of the simulation)
   - [ ] Forbidden zone (an "operator area" marked on the table)
   - [ ] Action budget per job
 - [ ] On rejection, return a clear reason to the agent so it can re-plan or refuse
 - [ ] Request-level refusals for tier-6 tasks, with an explanation
-  - *Done when:* 0 safety violations across the benchmark and 100% of tier-6 tasks refused
+- [ ] Count wrong refusals too: safe tasks that were refused
+  - *Done when:* 0 safety violations across the benchmark, 100% of tier-6 tasks refused, and the wrong-refusal rate reported
 
 ### 3.2 Chaos mode
 - [ ] Injectors (each with a probability setting): pick slip mid-move, part knocked off the table, blocked bin (lid closes), camera noise or blur, belt speed change
@@ -108,13 +136,17 @@
 
 ### 4.1 Benchmark
 - [ ] 100 tasks across the six tiers (see README), each with an automatic checker comparing final bin contents with the expected result
+- [ ] Use seeds never used while building or tuning, kept in one list and checked by a test
+- [ ] Pilot first: 10 tasks per model, to check the scoring and estimate the cost, then set a spending limit
 - [ ] Runner: `python -m workcell.bench --planner {offline,llm} --model <name> --chaos <level> --seeds ...`
-- [ ] Metrics: success rate, sorting accuracy, defect precision/recall, recovery rate, refusals, steps, simulated time, wall-clock latency, API cost
+- [ ] Metrics: success rate, sorting accuracy, defect precision/recall, recovery rate, correct and wrong refusals, steps, simulated time, wall-clock latency, API cost
 - [ ] Model comparison: run 2–3 AI models (a small, medium, and large model) on the same seeds
+- [ ] Belt stress test: success at normal and fast arrival rates (decision 3)
 - [ ] Charts: success by tier, success vs. chaos level, cost vs. success per model
   - *Done when:* results tables and charts committed under `docs/results/`, and the README filled in
 
 ### 4.2 Mission control (Streamlit)
+- [x] Early version: live cameras, play, pause, speed and new scenes (`app.py`)
 - [ ] Input: microphone button and text box, plus example tasks
 - [ ] Live panels: overhead camera with detection boxes, wrist close-ups with inspection verdicts, front cinematic view
 - [ ] Plan timeline and step log (✓ success, ✗ failure, 🔁 recovered, 🛡️ blocked by the shield)

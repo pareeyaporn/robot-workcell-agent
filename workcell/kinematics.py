@@ -1,1 +1,264 @@
-"""Forward and inverse kinematics, and smooth trajectories (TASKS.md 1.3)."""
+"""Forward and inverse kinematics, and smooth trajectories (TASKS.md 1.3).
+
+Nothing here moves the robot: these functions only compute joint angles and paths.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import mujoco
+import numpy as np
+
+N_JOINTS = 7
+# Franka's published limits for the Panda, and the fraction of them we allow ourselves.
+MAX_JOINT_SPEED = np.array([2.175, 2.175, 2.175, 2.175, 2.61, 2.61, 2.61])  # rad/s
+MAX_JOINT_ACCELERATION = np.array([15.0, 7.5, 10.0, 12.5, 15.0, 20.0, 20.0])  # rad/s^2
+SPEED_FRACTION = 0.5
+ACCELERATION_FRACTION = 0.4
+
+# A comfortable elbow-up posture that solutions are drawn toward.
+NOMINAL_QPOS = np.array([0.0, 0.2, 0.0, -2.1, 0.0, 2.3, -0.7853])
+
+
+@dataclass(frozen=True)
+class IKSolution:
+    qpos: np.ndarray
+    ok: bool
+    position_error: float  # meters
+    angle_error: float  # radians
+
+
+class Kinematics:
+    """Kinematics of the arm, computed on a private copy of the simulation state."""
+
+    POSITION_TOLERANCE = 0.0005
+    ANGLE_TOLERANCE = 0.005
+
+    def __init__(self, model: mujoco.MjModel):
+        self.model = model
+        self._data = mujoco.MjData(model)
+        self._tip = model.site("cup_tip").id
+        margin = 0.02
+        self.lower = model.jnt_range[:N_JOINTS, 0] + margin
+        self.upper = model.jnt_range[:N_JOINTS, 1] - margin
+        self._links = [model.body(f"link{i}").id for i in range(2, 8)]
+        self._links.append(model.body("attachment").id)
+
+    def forward(self, qpos: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Position of the cup tip, and its rotation matrix (z points out of the cup)."""
+        self._data.qpos[:N_JOINTS] = qpos
+        mujoco.mj_kinematics(self.model, self._data)
+        site = self._data.site(self._tip)
+        return site.xpos.copy(), site.xmat.reshape(3, 3).copy()
+
+    def link_heights(self, qpos: np.ndarray) -> np.ndarray:
+        """Height of each joint frame above the table."""
+        self.forward(qpos)
+        return self._data.xpos[self._links, 2].copy()
+
+    def inverse(
+        self, position, yaw: float | None = None, start: np.ndarray | None = None,
+        keep_posture: bool = False,
+    ) -> IKSolution:
+        """Joint angles that put the cup tip at `position`, pointing straight down.
+
+        Uses damped least squares. `yaw` is the direction of the cup's x axis; leave it
+        out when it does not matter, which makes more targets reachable. `start` is
+        tried first, so that nearby targets get nearby solutions. With `keep_posture`, the
+        elbow stays where it is in `start` and is not drawn to its usual place.
+        """
+        position = np.asarray(position, dtype=float)
+        nominal = NOMINAL_QPOS.copy()
+        nominal[0] = np.clip(np.arctan2(position[1], position[0]), self.lower[0], self.upper[0])
+        starts = [] if start is None else [np.asarray(start, dtype=float)]
+        starts.append(nominal)
+        for turn in (-1.5, 1.5):  # other wrist angles, for yaws near a joint limit
+            other = nominal.copy()
+            other[6] += turn
+            starts.append(other)
+        best = None
+        for guess in starts:
+            solution = self._descend(position, yaw, guess, guess if keep_posture else nominal)
+            if solution.ok:
+                return solution
+            if best is None or solution.position_error < best.position_error:
+                best = solution
+        return best
+
+    def _descend(self, position, yaw, guess, nominal, iterations: int = 150) -> IKSolution:
+        qpos = np.clip(guess, self.lower, self.upper)
+        jac_pos = np.zeros((3, self.model.nv))
+        jac_rot = np.zeros((3, self.model.nv))
+        rows = 2 if yaw is None else 3  # a free yaw leaves only the tilt to correct
+        for _ in range(iterations):
+            tip, rotation = self.forward(qpos)
+            to_target = position - tip
+            if yaw is None:
+                turn = np.cross(rotation[:, 2], [0.0, 0.0, -1.0])
+            else:
+                turn = 0.5 * np.cross(rotation, _pointing_down(yaw), axis=0).sum(axis=1)
+            distance = float(np.linalg.norm(to_target))
+            angle = float(np.linalg.norm(turn))
+            facing_down = rotation[2, 2] < 0
+            if (distance < self.POSITION_TOLERANCE and angle < self.ANGLE_TOLERANCE
+                    and facing_down):
+                return IKSolution(qpos, True, distance, angle)
+            mujoco.mj_comPos(self.model, self._data)
+            mujoco.mj_jacSite(self.model, self._data, jac_pos, jac_rot, self._tip)
+            jac = np.vstack([jac_pos[:, :N_JOINTS], jac_rot[:rows, :N_JOINTS]])
+            error = np.concatenate([to_target, turn[:rows]])
+            damped = jac.T @ np.linalg.inv(jac @ jac.T + 1e-4 * np.eye(len(error)))
+            # Leftover freedom goes to staying near the nominal posture.
+            posture = (np.eye(N_JOINTS) - damped @ jac) @ (0.1 * (nominal - qpos))
+            step = damped @ error + posture
+            step *= min(1.0, 0.3 / max(np.abs(step).max(), 1e-9))
+            qpos = np.clip(qpos + step, self.lower, self.upper)
+        return IKSolution(qpos, False, distance, angle)
+
+    def straight_path(self, start_qpos: np.ndarray, position) -> np.ndarray | None:
+        """Joint waypoints that move the cup tip in a straight line, or None if blocked."""
+        start, _ = self.forward(start_qpos)
+        position = np.asarray(position, dtype=float)
+        count = max(2, int(np.ceil(np.linalg.norm(position - start) / 0.01)) + 1)
+        path = [np.asarray(start_qpos, dtype=float)]
+        for fraction in np.linspace(0, 1, count)[1:]:
+            solution = self.inverse(start + fraction * (position - start), start=path[-1],
+                                    keep_posture=True)
+            # A jump means the solver switched posture, which is not a straight move.
+            if not solution.ok or np.abs(solution.qpos - path[-1]).max() > 0.3:
+                return None
+            path.append(solution.qpos)
+        return np.array(path)
+
+
+def _pointing_down(yaw: float) -> np.ndarray:
+    c, s = np.cos(yaw), np.sin(yaw)
+    return np.array([[c, s, 0.0], [s, -c, 0.0], [0.0, 0.0, -1.0]])
+
+
+class Trajectory:
+    """A smooth, timed motion through joint waypoints, starting and ending at rest.
+
+    Progress follows a minimum-jerk profile. The duration is the shortest that respects
+    our joint speed and acceleration limits, stretched if `min_duration` asks for more.
+    """
+
+    def __init__(self, waypoints: np.ndarray, min_duration: float = 0.0):
+        self.waypoints = np.atleast_2d(np.asarray(waypoints, dtype=float))
+        self._slopes = np.gradient(self.waypoints, axis=0) if len(self.waypoints) > 1 else None
+        # Peak speed scales with 1/T and peak acceleration with 1/T^2.
+        fractions = np.linspace(0, 1, 401)
+        points = np.array([self._at_fraction(f) for f in fractions])
+        speed = np.gradient(points, fractions, axis=0)
+        acceleration = np.gradient(speed, fractions, axis=0)
+        self.duration = float(max(
+            min_duration,
+            0.05,
+            (np.abs(speed).max(axis=0) / (SPEED_FRACTION * MAX_JOINT_SPEED)).max(),
+            np.sqrt((np.abs(acceleration).max(axis=0)
+                     / (ACCELERATION_FRACTION * MAX_JOINT_ACCELERATION)).max()),
+        ))
+
+    def _at_fraction(self, fraction: float) -> np.ndarray:
+        if self._slopes is None:
+            return self.waypoints[0]
+        progress = float(minimum_jerk(fraction))
+        return _interpolate(self.waypoints, self._slopes, progress)
+
+    def qpos(self, time: float) -> np.ndarray:
+        return self._at_fraction(time / self.duration)
+
+    def qvel(self, time: float) -> np.ndarray:
+        dt = 1e-3
+        before, after = max(time - dt, 0.0), min(time + dt, self.duration)
+        if after <= before:
+            return np.zeros(N_JOINTS)
+        return (self.qpos(after) - self.qpos(before)) / (after - before)
+
+
+class TimedTrajectory(Trajectory):
+    """A motion through waypoints that are evenly spaced in time, for tracking the belt."""
+
+    def __init__(self, waypoints: np.ndarray, duration: float):
+        self.waypoints = np.asarray(waypoints, dtype=float)
+        self._slopes = np.gradient(self.waypoints, axis=0)
+        self.duration = duration
+
+    def _at_fraction(self, fraction: float) -> np.ndarray:
+        return _interpolate(self.waypoints, self._slopes, min(max(fraction, 0.0), 1.0))
+
+
+def _interpolate(points: np.ndarray, slopes: np.ndarray, fraction: float) -> np.ndarray:
+    """A smooth curve (cubic Hermite) through evenly spaced points."""
+    along = fraction * (len(points) - 1)
+    i = min(int(along), len(points) - 2)
+    t = along - i
+    return (
+        (2 * t**3 - 3 * t**2 + 1) * points[i] + (t**3 - 2 * t**2 + t) * slopes[i]
+        + (-2 * t**3 + 3 * t**2) * points[i + 1] + (t**3 - t**2) * slopes[i + 1]
+    )
+
+
+def minimum_jerk(fraction):
+    """Smooth progress from 0 to 1, starting and ending at rest."""
+    f = np.clip(fraction, 0.0, 1.0)
+    return f**3 * (10 - 15 * f + 6 * f**2)
+
+
+@dataclass(frozen=True)
+class BeltCatch:
+    """Cup motion that meets a part on the belt, rides along with it, and lifts it.
+
+    Times are measured from the start of the motion. The cup starts at rest at
+    `hover`, moves at belt speed when it touches the part, and ends at rest.
+    """
+
+    x: float
+    contact_y: float  # where the cup touches the part
+    speed: float  # belt speed, m/s
+    contact_z: float
+    hover_z: float
+    lift_z: float
+
+    DESCENT = 1.0  # seconds
+    DWELL = 0.15
+    LIFT = 0.9
+    RAMP = 0.5  # time to reach belt speed, and to stop again
+
+    @property
+    def duration(self) -> float:
+        return self.DESCENT + self.DWELL + self.LIFT
+
+    def _travel(self, time):
+        """Distance moved along the belt since the start."""
+        # The integral of a speed that rises and falls smoothly (smoothstep).
+        def ramp(t):
+            f = np.clip(t / self.RAMP, 0.0, 1.0)
+            return self.RAMP * (f**3 - f**4 / 2) + np.maximum(t - self.RAMP, 0.0)
+
+        return self.speed * (ramp(time) - ramp(time - (self.duration - self.RAMP)))
+
+    def tip(self, time) -> np.ndarray:
+        """Cup tip position at a time (or array of times)."""
+        time = np.asarray(time, dtype=float)
+        y = self.contact_y + self._travel(time) - self._travel(self.DESCENT)
+        down = minimum_jerk(time / self.DESCENT)
+        up = minimum_jerk((time - self.DESCENT - self.DWELL) / self.LIFT)
+        z = (self.hover_z + (self.contact_z - self.hover_z) * down
+             + (self.lift_z - self.contact_z) * up)
+        return np.stack([np.full_like(y, self.x), y, z], axis=-1)
+
+    @property
+    def hover(self) -> np.ndarray:
+        return self.tip(0.0)
+
+    def trajectory(self, kinematics: Kinematics, start: np.ndarray) -> TimedTrajectory | None:
+        """Joint motion for this catch, or None if the arm cannot follow it."""
+        path = []
+        for tip in self.tip(np.linspace(0, self.duration, 104)):
+            solution = kinematics.inverse(tip, start=path[-1] if path else start, keep_posture=True)
+            if not solution.ok or (path and np.abs(solution.qpos - path[-1]).max() > 0.3):
+                return None
+            path.append(solution.qpos)
+        return TimedTrajectory(np.array(path), self.duration)
