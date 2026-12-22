@@ -54,7 +54,7 @@ How the code fits together. Dashed boxes are planned. The Claude API is used onl
 flowchart TB
     subgraph UI["1 · Interfaces"]
         DEMO["Demo command<br/>demo.py"]
-        DASH["Mission control<br/>app.py, live.py, mission.py"]
+        DASH["Mission control<br/>web page, server.py, live.py"]
         VOICE["Voice<br/>voice.py"]:::planned
     end
     subgraph PLAN["2 · Planning: what to do next"]
@@ -81,6 +81,7 @@ flowchart TB
     subgraph EVAL["7 · Records and scoring"]
         BENCH["Scoring<br/>bench.py"]
         LOG[("Event log<br/>log.py")]
+        MOTION[("Recorded motion<br/>recording.py, replay.py")]
     end
     CLAUDE(["8 · External: Claude API"]):::external
 
@@ -88,7 +89,9 @@ flowchart TB
     BENCH -->|test instructions| PLANNERS
     DASH -->|instruction, stop| PLANNERS
     DASH -->|manual buttons| SCRIPT
-    LOG -->|steps, replay| DASH
+    LOG -->|steps| DASH
+    MOTION -->|replay| DASH
+    ARM -->|positions| MOTION
     VOICE -.-> PLANNERS
     PLANNERS <-->|tool calls, results| TOOLS
     PLANNERS <-.->|AI only| CLAUDE
@@ -137,11 +140,16 @@ Below, each component says what is built (✅), partly built (🟡) or planned (
   - ✅ joint limits, speed, workspace bounds, table clearance, and no low sideways motion except along the belt
   - ⬜ predicted collisions, forbidden zones (for example "never pass over the operator area"), a maximum number of actions
 - ⬜ **Chaos mode:** configurable failure injection (pick slips, blocked bins, camera noise, a part knocked off the table) to measure recovery.
-- 🟡 **Mission control (Streamlit):**
-  - ✅ type an instruction and watch it happen: live cameras, the parts the robot has found, close-ups, every step, and scores
+- 🟡 **Mission control:** our own web page with a small Python server, which only your computer can reach
+  - ✅ type an instruction, see the plan, and nothing moves until you press Start (offline planner; the AI decides as it goes, so it shows no list)
+  - ✅ live video from seven angles. Drag to turn, scroll to zoom, or let it choose the best angle for each step
+  - ✅ what the robot is thinking, drawn on the video: the part it is after, its path and the bin
+  - ✅ every step with its reason, damage close-ups, the parts table, scores, and a big-screen view
   - ✅ a Stop that works at any moment, also while the AI is thinking. The arm comes to rest along its checked path and keeps hold of a part it carries
-  - ✅ replay of any saved job, step by step
-  - ⬜ voice input, the plan before the first move, and accuracy (which needs the benchmark's checkers)
+  - ✅ replay of any saved job, from any angle and any moment
+  - ⬜ voice input, and accuracy (which needs the benchmark's checkers)
+
+![Mission control: the robot arm at work, with its steps, reasons and scores](docs/dashboard.jpg)
 
 ---
 
@@ -228,7 +236,7 @@ pip install -r requirements.txt
 export MUJOCO_GL=egl                                  # headless Linux only; skip this on macOS
 python -m workcell.demo --week1                       # scripted run, saved to outputs/week1.mp4
 python -m workcell.demo "good blue parts to B, damaged to reject"   # offline planner, no key; saves a video
-streamlit run app.py                                  # mission control: type an instruction and watch
+python -m workcell.server                             # mission control: open http://127.0.0.1:8501
 ```
 
 **To work on the code**, install the test tools too. GitHub runs the same checks on every push:
@@ -258,7 +266,7 @@ python -m workcell.bench instructions --ai --budget 2     # stops after about 2 
 A key can also go in `.env`: copy `.env.example`.
 
 ## 🧰 Tech stack
-Python · MuJoCo · NumPy · OpenCV · LLM tool calling · vision-language model · faster-whisper · Streamlit · pytest · Ruff · mypy · GitHub Actions · built with Claude Code
+Python · MuJoCo · NumPy · OpenCV · LLM tool calling · vision-language model · faster-whisper · Starlette and WebSockets · pytest · Ruff · mypy · GitHub Actions · built with Claude Code
 
 ## 🗺️ Roadmap
 See [TASKS.md](TASKS.md). Next after v1: a real low-cost arm (SO-101 with LeRobot) running the same skills interface, two-arm handoffs, and learning-based grasping.

@@ -8,7 +8,7 @@
 - [ ] Chaos mode: the robot recovers from injected failures, with the recovery rate measured
 - [ ] Safety shield refuses all unsafe tasks in the benchmark
 - [ ] 100-task benchmark run; results and the model comparison published in the README
-- [ ] Mission-control dashboard works live
+- [x] Mission-control dashboard works live
 - [ ] Demo GIF (~15 s) in the README, 60–90 s video for LinkedIn, project card on the GitHub profile, LinkedIn Featured, and a CV bullet with real numbers
 
 ## 🧭 Design decisions
@@ -152,7 +152,8 @@ Found when reviewing Week 2. All the AI runs together have a spending limit, agr
 - [x] Stop button and "stop": the arm eases to a halt at once, without waiting for the AI or for the current step
 - [ ] Change the instruction during a job ("actually, put those in B"): keep the job memory, and plan again
 - [ ] Ask one short question when the request is unclear and a wrong guess would matter; otherwise state the assumption
-- [ ] Show the plan before the first move
+- [x] Show the plan before the first move (offline planner)
+- [ ] Show a plan first with the AI planner too. It decides step by step, so this needs one more AI call
 - [ ] If the AI cannot be reached during a job: put down a held part safely, go home, and report what is left
   - *Done when:* tests stop a job in every phase (look, inspect, pick, carry, place) and while the AI is thinking, and cut off the AI while a part is held
 
@@ -174,16 +175,24 @@ Found when reviewing Week 2. All the AI runs together have a spending limit, agr
 - [ ] Charts: success by tier, success vs. chaos level, cost vs. success per model
   - *Done when:* results tables and charts committed under `docs/results/`, and the README filled in
 
-### 4.2 Mission control (Streamlit)
-- [x] Early version: live cameras, play, pause, speed and new scenes (`app.py`)
-- [x] Input: example tasks (the text box is in 3.4)
+### 4.2 Mission control (our own web page)
+- [x] First version in Streamlit: cameras, instructions, steps, scores, stop and replay
+- [x] Design a control-room look as a clickable mockup, with a real recorded job
+- [x] Replace Streamlit with our own page and a small Python web server (`workcell/server.py`, `workcell/web/`): one screen, live video, and Stop always in sight
+- [x] Camera angles: front, side, belt, bins, follow the arm, overhead and wrist, with up to three small views to swap in
+- [x] Turn, tilt and zoom the main camera by dragging and scrolling
+- [x] Auto camera: picks the best angle for each step, until you choose one yourself
+- [x] Draw what the robot is thinking on the video: the part it is after, its path and the bin
+- [x] Plan card before the first move, with Start and Cancel (also in 3.4)
+- [x] Finish card: what was sorted, how long it took, and the damage side by side
+- [x] "Why?" on every step, from the planner's rule or the inspection
+- [x] Big screen: only the robot, the current step and Stop
+- [x] Steps, parts table and scores (sorted, per minute, damaged, recovered, blocked by safety)
+- [x] Replay any saved job from any angle: drag through time, or start from a step
+- [x] Setup drawer: scene settings, moving parts by hand, answer key
 - [ ] Input: microphone button (needs 3.3)
-- [x] Live panels: overhead camera with detection boxes, wrist close-ups with inspection verdicts, front cinematic view
-- [x] Step log (✓ success, ✗ failure, 🔁 recovered, 🛡️ blocked by the shield)
-- [x] KPI tiles: parts sorted, throughput, damaged parts found, recoveries, safety blocks
-- [ ] KPI tile: accuracy (needs the checkers from 4.1, as the robot cannot know whether it was right)
-- [x] Replay mode: load any event log and replay a run
-  - *Done when:* a full job runs live in the dashboard without errors
+- [ ] Score: accuracy (needs the checkers from 4.1, as the robot cannot know whether it was right)
+  - *Done when:* a full job runs live in the dashboard without errors, and everything the Streamlit page could do works in the new one
 
 ### 4.3 Launch
 - [ ] A web page that replays saved jobs, so that anyone can explore the robot without installing it, and without an API key or any cost
