@@ -19,4 +19,4 @@ Read TASKS.md first: it is the build plan, and its checkboxes are the source of 
 - `docs/results/` benchmark outputs and charts (Week 4)
 
 ## Rendering
-Use `MUJOCO_GL=egl` for offscreen rendering on headless machines.
+Set `MUJOCO_GL=egl` for offscreen rendering on headless Linux (CI does this). Leave it unset on macOS, where `egl` crashes MuJoCo on import.
