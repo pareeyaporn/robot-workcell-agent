@@ -105,8 +105,9 @@ A robot arm works a small simulated factory cell: parts arrive on a moving conve
 > These commands are the target interface; each one works once its part of the build is done.
 
 ```bash
+python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-export MUJOCO_GL=egl                                  # headless rendering
+export MUJOCO_GL=egl                                  # headless Linux only; skip this on macOS
 python -m workcell.demo "sort the red parts into bin A"   # offline planner, no API key needed
 python -m workcell.demo --chaos "sort everything"         # with failure injection
 python -m workcell.bench --tasks 100                      # run the benchmark
