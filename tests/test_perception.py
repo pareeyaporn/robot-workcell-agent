@@ -158,3 +158,18 @@ def test_sorts_by_color_using_only_the_camera(piled_up):
     print(f"\nsorted by color using only the camera, {'piled up' if piled_up else 'usual pace'}: "
           f"{correct} of {total}")
     assert correct >= 0.95 * total
+
+
+def test_a_rough_match_in_plain_view_is_not_ignored():
+    """A cube that matched its outline by 0.89, not 0.90, once rode past unnoticed."""
+    def burst(score):
+        return [(t, [Detection("blue", "cube", 0.67, 0.05 * t, True, score)])
+                for t in (0.0, 0.2, 0.4, 0.6)]
+
+    tracker = Tracker()
+    tracker.update(burst(0.89))
+    (part,) = tracker.parts.values()
+    assert part.speed == pytest.approx(0.05, abs=0.001)
+    tracker = Tracker()
+    tracker.update(burst(0.89), hidden=lambda x, y: True)  # half behind the arm: do not trust it
+    assert not tracker.parts

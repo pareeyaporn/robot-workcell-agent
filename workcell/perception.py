@@ -23,7 +23,7 @@ IMAGE_SIZE = (1280, 960)  # width, height
 HUES = {"red": ((0, 12), (168, 180)), "green": ((45, 88),), "blue": ((104, 130),)}
 MIN_SATURATION = 90
 MIN_VALUE = 30
-CLEAR_SCORE = 0.90  # below this in every view, the position is not reliable enough
+CLEAR_SCORE = 0.90  # below this in every view, the arm may be covering some of the part
 MIN_SCORE = 0.80  # overlap between what is seen and what a whole part would look like
 VISIBLE_Y = FEEDER_Y[1] + 0.025  # parts are fully out of the feeder from here
 BELT_END = BELT_Y[1] - 0.02  # the center of a part resting against the stop
@@ -209,7 +209,7 @@ class Tracker:
         `hidden(x, y)` tells whether the arm blocks the view of a point.
         """
         time = frames[-1][0]
-        sightings = [s for s in _link(frames)]
+        sightings = _link(frames, hidden)
         pairs = []
         for i, sighting in enumerate(sightings):
             for part in self.parts.values():
@@ -249,7 +249,7 @@ class Tracker:
         self._missed.pop(part_id, None)
 
 
-def _link(frames) -> list[SeenPart]:
+def _link(frames, hidden) -> list[SeenPart]:
     """Follow each part through a burst of frames; fit its position and speed."""
     chains: list[list[tuple[float, Detection]]] = []
     for time, detections in frames:
@@ -277,7 +277,9 @@ def _link(frames) -> list[SeenPart]:
         clear = [(t, d) for t, d in chain if d.score > best - 0.03]
         moved = chain[-1][1].y - chain[0][1].y > 0.005
         if moved and (best < CLEAR_SCORE or len(clear) < min(3, len(frames))):
-            continue  # its speed would be wrong; a part that rests can wait for a better look
+            if hidden(chain[-1][1].x, chain[-1][1].y):
+                continue  # the arm covers some of it, so its speed would be wrong
+            clear = chain  # in plain view: a rough match is better than missing a part
         chain = clear
         times = np.array([t for t, _ in chain]) - last
         xs, ys = np.array([(d.x, d.y) for _, d in chain]).T

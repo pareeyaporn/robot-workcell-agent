@@ -441,11 +441,17 @@ class OfflinePlanner:
         end = cell.time + limit if limit else float("inf")
         last_step = max(r.step for r in self._rules)
         last_new, known = cell.time, 0
+        aside = False  # whether the arm is out of the overhead camera's view
         while cell.time < end:
             toolbox.call("look")
             if len(toolbox.parts) > known:
                 last_new, known = cell.time, len(toolbox.parts)
             if self._do_one():
+                aside = False
+                continue
+            if not aside:  # nothing to do, but the arm may hide a new part
+                toolbox.call("home")
+                aside = True
                 continue
             waiting = self._belt_matters() and cell.time - last_new < self.quiet
             if self._step < last_step and (self._counted_all() or not waiting):
