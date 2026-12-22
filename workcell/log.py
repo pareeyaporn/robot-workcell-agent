@@ -35,8 +35,8 @@ class EventLog:
             event["image"] = f"{folder.name}/{file.name}"
         self.events.append(event)
         if self.path:
-            with self.path.open("a") as file:
-                file.write(json.dumps(event) + "\n")
+            with self.path.open("a") as lines:
+                lines.write(json.dumps(event) + "\n")
         if self._on_event:
             self._on_event(event)
         return event

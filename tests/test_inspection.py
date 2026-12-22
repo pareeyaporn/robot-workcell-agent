@@ -3,7 +3,7 @@
 import numpy as np
 
 from workcell.bench import score_inspector, take_close_ups
-from workcell.perception import check_close_up
+from workcell.inspection import check_close_up
 from workcell.scene import Workcell
 from workcell.skills import Robot
 

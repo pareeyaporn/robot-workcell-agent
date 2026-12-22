@@ -5,7 +5,8 @@ import numpy as np
 import pytest
 
 MODULES = [
-    "scene", "kinematics", "skills", "perception", "agent",
+    "layout", "cell", "scene", "kinematics", "skills", "perception", "inspection", "tools",
+    "offline_planner", "ai_planner", "ai", "live", "scripted", "demo",
     "safety", "chaos", "bench", "voice", "log",
 ]
 

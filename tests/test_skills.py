@@ -4,9 +4,10 @@ import numpy as np
 import pytest
 
 from workcell.kinematics import MAX_JOINT_ACCELERATION, MAX_JOINT_SPEED
-from workcell.scene import BINS, HOME_QPOS, Workcell
+from workcell.layout import BINS, HOME_QPOS
+from workcell.scene import Workcell
 from workcell.scripted import deliver
-from workcell.skills import CONTROL_STEPS, Robot
+from workcell.skills import Robot
 
 
 class RefuseEverything:
@@ -78,7 +79,7 @@ def test_measured_motion_is_gentle(belt):
     robot = Robot(cell, on_step=record)
     for name in cell.truth_parts:
         assert deliver(robot, name, "A").result.ok
-    dt = CONTROL_STEPS * cell.model.opt.timestep
+    dt = cell.control_period
     acceleration = np.abs(np.diff(speeds, axis=0)) / dt
     assert (acceleration.max(axis=0) < MAX_JOINT_ACCELERATION).all()
     assert (np.abs(torques).max(axis=0) < 0.5 * cell.model.actuator_forcerange[:7, 1]).all()

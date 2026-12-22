@@ -5,6 +5,7 @@ Nothing here moves the robot: these functions only compute joint angles and path
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import mujoco
@@ -89,13 +90,14 @@ class Kinematics:
             other = nominal.copy()
             other[6] += turn
             starts.append(other)
-        best = None
+        best: IKSolution | None = None
         for guess in starts:
             solution = self._descend(position, yaw, guess, guess if keep_posture else nominal)
             if solution.ok:
                 return solution
             if best is None or solution.position_error < best.position_error:
                 best = solution
+        assert best is not None  # there is always at least one guess
         return best
 
     def _descend(self, position, yaw, guess, nominal, iterations: int = 150) -> IKSolution:
@@ -156,7 +158,7 @@ class Trajectory:
     our joint speed and acceleration limits, stretched if `min_duration` asks for more.
     """
 
-    def __init__(self, waypoints: np.ndarray, min_duration: float = 0.0):
+    def __init__(self, waypoints: Sequence[np.ndarray] | np.ndarray, min_duration: float = 0.0):
         self.waypoints = np.atleast_2d(np.asarray(waypoints, dtype=float))
         self._slopes = np.gradient(self.waypoints, axis=0) if len(self.waypoints) > 1 else None
         # Peak speed scales with 1/T and peak acceleration with 1/T^2.
@@ -194,7 +196,7 @@ class TimedTrajectory(Trajectory):
 
     def __init__(self, waypoints: np.ndarray, duration: float):
         self.waypoints = np.asarray(waypoints, dtype=float)
-        self._slopes = np.gradient(self.waypoints, axis=0)
+        self._slopes: np.ndarray = np.asarray(np.gradient(self.waypoints, axis=0))
         self.duration = duration
 
     def _at_fraction(self, fraction: float) -> np.ndarray:
@@ -268,7 +270,7 @@ class BeltCatch:
 
     def trajectory(self, kinematics: Kinematics, start: np.ndarray) -> TimedTrajectory | None:
         """Joint motion for this catch, or None if the arm cannot follow it."""
-        path = []
+        path: list[np.ndarray] = []
         for tip in self.tip(np.linspace(0, self.duration, 104)):
             solution = kinematics.inverse(tip, start=path[-1] if path else start, keep_posture=True)
             if not solution.ok or (path and np.abs(solution.qpos - path[-1]).max() > 0.3):

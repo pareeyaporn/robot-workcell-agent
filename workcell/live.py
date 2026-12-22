@@ -128,7 +128,8 @@ class LiveCell:
     def _run(self) -> None:
         self._cell: Workcell | None = None
         self._robot: Robot | None = None
-        self._settings, self._error = self._snapshot.settings, None
+        self._settings = self._snapshot.settings
+        self._error: str | None = None
         self._doing: str | None = None
         self._log: deque[str] = deque(maxlen=20)
         self._frame_started = time.monotonic()
@@ -142,7 +143,7 @@ class LiveCell:
                     self._change_scene(pending)
                     self._answered = request
                 elif job is not None and self._cell is not None:
-                    self._do(*job)
+                    self._do(self._cell, *job)
                     continue
                 elif self.playing and self._cell is not None and self._watched():
                     self._cell.run(self.speed / FPS)
@@ -176,16 +177,17 @@ class LiveCell:
         self._shown_at = 0.0
         self._log.clear()
 
-    def _do(self, part: str, bin_name: str | None) -> None:
+    def _do(self, cell: Workcell, part: str, bin_name: str | None) -> None:
+        assert self._robot is not None  # made together with the cell
         self._doing = "going home" if bin_name is None else f"{part} → {bin_name}"
-        self._shown_at = self._cell.time
+        self._shown_at = cell.time
         try:
             if bin_name is None:
                 result = self._robot.home()
                 self._log.appendleft("arm: home" if result.ok else f"arm: failed, {result.error}")
-            elif part not in self._cell.truth_parts:
+            elif part not in cell.truth_parts:
                 self._log.appendleft(f"{part}: not in this scene")
-            elif self._cell.truth_bin_of(part) is not None:
+            elif cell.truth_bin_of(part) is not None:
                 self._log.appendleft(f"{part}: already in a bin")
             else:
                 self._log.appendleft(deliver(self._robot, part, bin_name).summary)
@@ -196,6 +198,7 @@ class LiveCell:
 
     def _during_job(self) -> None:
         """Called by the robot after every control update: keeps to real time."""
+        assert self._cell is not None
         if self._cell.time - self._shown_at < self.speed / FPS:
             return
         self._shown_at = self._cell.time

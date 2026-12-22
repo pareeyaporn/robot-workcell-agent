@@ -16,11 +16,13 @@ import imageio.v2 as imageio
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from workcell.agent import OfflinePlanner, run_job
+from workcell.inspection import Inspector, check_close_up
 from workcell.log import EventLog
+from workcell.offline_planner import OfflinePlanner
 from workcell.scene import Workcell
 from workcell.scripted import deliver, visible_from
 from workcell.skills import Robot
+from workcell.tools import Planner, run_job
 
 VIDEO_FPS = 30
 GIF_FPS = 8
@@ -44,7 +46,8 @@ class Recorder:
         if self._cell.time >= self._next:
             image = self._draw()
             if self._size != VIDEO_SIZE:
-                image = np.asarray(Image.fromarray(image).resize(self._size, Image.LANCZOS))
+                small = Image.fromarray(image).resize(self._size, Image.Resampling.LANCZOS)
+                image = np.asarray(small)
             self._writer.append_data(image)
             self._next += self._interval
 
@@ -155,20 +158,19 @@ def follow_instruction(
     video: Path | None = None, speed: float = 2.0,
 ) -> dict:
     """Carry out an instruction using only the cameras. Returns a report."""
-    inspector = {}
+    planner: Planner = OfflinePlanner()
+    inspector: Inspector = check_close_up
     if ai:
-        from workcell.agent import AIPlanner
         from workcell.ai import AIInspector
-        planner, inspector = AIPlanner(), {"inspector": AIInspector()}
-    else:
-        planner = OfflinePlanner()
+        from workcell.ai_planner import AIPlanner
+        planner, inspector = AIPlanner(), AIInspector()
     cell = Workcell(seed, n_parts, varied=True)
     page = Dashboard(cell, instruction)
     recorder = None
     if video:
         recorder = Recorder(cell, video, speed / VIDEO_FPS, VIDEO_SIZE, draw=page.draw,
                             fps=VIDEO_FPS, macro_block_size=8)
-    robot = page.robot = Robot(cell, on_step=recorder, **inspector)
+    robot = page.robot = Robot(cell, on_step=recorder, inspector=inspector)
     log = EventLog(video.with_suffix(".jsonl") if video else None, page.on_event)
     try:
         result = run_job(planner, instruction, robot, log)
@@ -193,7 +195,8 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--parts", type=int, default=8, choices=range(1, 9), metavar="1-8",
                         help="bin A is tested with up to 8 parts")
     parser.add_argument("--out", type=Path,
-                        help="video file; a report with the seed is saved beside it as .json (default: in outputs/)")
+                        help="video file; a report with the seed is saved beside it as .json "
+                        "(default: in outputs/)")
     parser.add_argument("--gif", type=Path, help="also save a small, faster GIF")
     args = parser.parse_args(arguments)
     if args.week1 == bool(args.instruction):

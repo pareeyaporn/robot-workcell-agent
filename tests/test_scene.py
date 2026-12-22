@@ -2,8 +2,9 @@ import mujoco
 import numpy as np
 import pytest
 
-from workcell import scene
-from workcell.scene import BELT_X, BINS, PART_HALF_HEIGHT, Workcell
+from workcell import layout
+from workcell.layout import BELT_X, BINS, PART_HALF_HEIGHT
+from workcell.scene import Workcell
 
 
 @pytest.fixture
@@ -70,9 +71,9 @@ def test_part_mix(cell):
     for seed in range(100):
         c.reset(seed, 8)
         parts += c.truth_parts.values()
-    assert {p.color for p in parts} == set(scene.COLORS)
-    assert {p.shape for p in parts} == set(scene.SHAPES)
-    assert {p.defect for p in parts} == {None, *scene.DEFECTS}
+    assert {p.color for p in parts} == set(layout.COLORS)
+    assert {p.shape for p in parts} == set(layout.SHAPES)
+    assert {p.defect for p in parts} == {None, *layout.DEFECTS}
     assert 0.20 < np.mean([p.defect is not None for p in parts]) < 0.30
 
 
@@ -84,7 +85,7 @@ def test_scene_is_stable(cell):
         c.run(2)
         for name, start in before.items():
             assert np.linalg.norm(c.truth_position(name) - start) < 0.001
-        np.testing.assert_allclose(c.data.qpos[:7], scene.HOME_QPOS, atol=0.005)
+        np.testing.assert_allclose(c.data.qpos[:7], layout.HOME_QPOS, atol=0.005)
         part_bodies = {c.model.body(n).id for n in c.truth_parts}
         for contact in c.data.contact[: c.data.ncon]:
             assert part_bodies & {int(b) for b in c.model.geom_bodyid[contact.geom]}
@@ -100,7 +101,7 @@ def test_belt_delivers_parts_on_schedule(cell):
     for name in names:
         travelled = 0.05 * (9 - c.truth_parts[name].spawn_time)
         x, y, z = c.truth_position(name)
-        assert y == pytest.approx(scene.BELT_SPAWN_Y + travelled, abs=0.003)
+        assert y == pytest.approx(layout.BELT_SPAWN_Y + travelled, abs=0.003)
         assert abs(x - BELT_X) < 0.03 and z > 0
 
 
@@ -111,7 +112,7 @@ def test_parts_stop_at_the_end_of_the_belt(cell):
         x, y, z = c.truth_position(name)
         assert z > 0.015, f"{name} fell off"
         if part.on_belt:
-            assert abs(x - BELT_X) < scene.BELT_HALF_WIDTH and y < scene.BELT_Y[1]
+            assert abs(x - BELT_X) < layout.BELT_HALF_WIDTH and y < layout.BELT_Y[1]
 
 
 def test_overhead_camera_sees_every_part_position(cell):
@@ -119,8 +120,8 @@ def test_overhead_camera_sees_every_part_position(cell):
     geom = c.model.geom("part_0_body").id
     with mujoco.Renderer(c.model, 480, 640) as renderer:
         renderer.enable_segmentation_rendering()
-        for x in [*np.linspace(*scene.PARTS_X, 4), BELT_X]:
-            for y in np.linspace(*scene.PARTS_Y, 5):
+        for x in [*np.linspace(*layout.PARTS_X, 4), BELT_X]:
+            for y in np.linspace(*layout.PARTS_Y, 5):
                 place(c, "part_0", (x, y, PART_HALF_HEIGHT))
                 renderer.update_scene(c.data, "overhead")
                 assert (renderer.render()[..., 0] == geom).sum() > 200
@@ -165,7 +166,8 @@ def test_dropped_part_lands_in_bin(cell, name):
 
 
 @pytest.mark.parametrize(
-    "kwargs", [{"n_parts": -1}, {"n_parts": 60, "belt": False}, {"belt_speed": 0.05, "spawn_interval": 1.0}]
+    "kwargs", [{"n_parts": -1}, {"n_parts": 60, "belt": False},
+               {"belt_speed": 0.05, "spawn_interval": 1.0}]
 )
 def test_impossible_scenes_are_rejected(kwargs):
     with pytest.raises(ValueError):

@@ -16,14 +16,16 @@ from collections import Counter
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
-from workcell.agent import JobResult, OfflinePlanner, run_job
+from workcell.inspection import InspectionError, Verdict, check_close_up
 from workcell.log import EventLog
-from workcell.perception import InspectionError, Verdict, check_close_up
+from workcell.offline_planner import OfflinePlanner
 from workcell.scene import Part, Workcell
 from workcell.skills import Robot
+from workcell.tools import JobResult, run_job
 
 # US dollars per million tokens: input, output, cache read, cache write.
 PRICES = {
@@ -67,9 +69,10 @@ def take_close_ups(seeds, belt: bool = False) -> list[CloseUp]:
                 done.add(part["id"])
                 if not robot.inspect(part["id"]).ok:
                     continue
-                x, y = robot._tracker.parts[part["id"]].position_at(cell.time)
+                x, y = robot.position_of(part["id"])
                 name = min(cell.truth_parts, key=lambda n: np.hypot(
                     cell.truth_position(n)[0] - x, cell.truth_position(n)[1] - y))
+                assert robot.close_up is not None
                 taken.append(CloseUp(robot.close_up, cell.truth_parts[name], seed, belt))
         cell.close()
     return taken
@@ -88,7 +91,8 @@ def score_inspector(inspector, close_ups: list[CloseUp], stop: Callable[[], bool
             verdict = inspector(close_up.image)
         except InspectionError as error:
             count["no_verdict"] += 1
-            mistakes.append({"seed": close_up.seed, "part": close_up.part.name, "error": str(error)})
+            mistakes.append({"seed": close_up.seed, "part": close_up.part.name,
+                             "error": str(error)})
             continue
         count["checked"] += 1
         count["found" if true and verdict.defect else "missed" if true else
@@ -185,10 +189,10 @@ def main(arguments: list[str] | None = None) -> int:
     args = parser.parse_args(arguments)
     args.out.mkdir(parents=True, exist_ok=True)
     kind = "ai" if args.ai else "offline"
-    report = {"what": args.what, "kind": kind, "first_seed": args.seed}
+    report: dict = {"what": args.what, "kind": kind, "first_seed": args.seed}
 
     if args.what == "inspection":
-        inspector = check_close_up
+        inspector: Any = check_close_up
         if args.ai:
             from workcell.ai import AIInspector
             inspector = AIInspector()
@@ -205,9 +209,9 @@ def main(arguments: list[str] | None = None) -> int:
               f"{report['type_right']} of {report['found']}")
         passed = True
     else:
-        planner = OfflinePlanner()
+        planner: Any = OfflinePlanner()
         if args.ai:
-            from workcell.agent import AIPlanner
+            from workcell.ai_planner import AIPlanner
             planner = AIPlanner()
         jobs, total = [], 0.0
 

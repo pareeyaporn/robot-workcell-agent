@@ -1,6 +1,7 @@
 """Robot skills the agent can call: look, inspect, pick, place, home, report (TASKS.md 1.4).
 
-They work on the table and on the moving belt. Skills use only what a real robot could sense: its cameras, its joints, the cup's vacuum, and a part counter in each bin.
+They work on the table and on the moving belt. Skills use only what a real robot could sense:
+its cameras, its joints, the cup's vacuum, and a part counter in each bin (see cell.py).
 """
 
 from __future__ import annotations
@@ -12,13 +13,19 @@ from dataclasses import asdict, dataclass, field
 
 import numpy as np
 
-from workcell.kinematics import N_JOINTS, BeltCatch, Kinematics, Trajectory
-from workcell.perception import (
-    CLOSE_UP_SIZE, InspectionError, IMAGE_SIZE, BELT_END, Camera, SeenPart, Tracker, check_close_up, crop_close_up,
-    detect_parts, shows_part,
+from workcell.cell import Cell
+from workcell.inspection import (
+    CLOSE_UP_SIZE,
+    InspectionError,
+    Inspector,
+    check_close_up,
+    crop_close_up,
+    shows_part,
 )
+from workcell.kinematics import BeltCatch, Kinematics, Trajectory
+from workcell.layout import BELT_TOP, BINS, HOME_QPOS, PART_HALF_HEIGHT
+from workcell.perception import BELT_END, IMAGE_SIZE, Camera, SeenPart, Tracker, detect_parts
 from workcell.safety import Shield
-from workcell.scene import BELT_TOP, BINS, HOME_QPOS, PART_HALF_HEIGHT, Workcell
 
 TRAVEL_HEIGHT = 0.22  # cup tip height when moving across the table
 APPROACH_HEIGHT = 0.07  # where the slow final approach to a part begins
@@ -34,7 +41,6 @@ LOOK_FRAMES = 5  # images per look, to measure how fast parts move
 LOOK_INTERVAL = 0.15  # seconds between them
 INSPECT_HEIGHT = 0.15  # cup tip height while the wrist camera looks at a part
 QUEUE_Y = 0.20  # beyond this, parts may be waiting at the end of the belt
-CONTROL_STEPS = 2  # physics steps per control update
 SERVO_LAG = 0.1  # seconds; the arm's damping gain divided by its stiffness gain
 
 
@@ -59,8 +65,8 @@ class Robot:
     """
 
     def __init__(
-        self, cell: Workcell, shield: Shield = Shield(),
-        on_step: Callable[[], None] | None = None, inspector=check_close_up,
+        self, cell: Cell, shield: Shield = Shield(),
+        on_step: Callable[[], None] | None = None, inspector: Inspector = check_close_up,
     ):
         self.cell = cell
         self.shield = shield
@@ -114,6 +120,10 @@ class Robot:
     def place(self, bin_name: str) -> SkillResult:
         """Put the held part into a bin: "A", "B" or "reject"."""
         return self._run(self._place, bin_name)
+
+    def position_of(self, part_id: str) -> tuple[float, float]:
+        """Where a part found by `look` should be now."""
+        return self._tracker.parts[part_id].position_at(self.cell.time)
 
     def wait(self, seconds: float) -> None:
         """Hold still while the simulation runs."""
@@ -249,7 +259,7 @@ class Robot:
         motion = ride.trajectory(self._kinematics, self._qpos)
         if motion is None:
             raise _Failed("unreachable", message="the arm cannot follow the part")
-        images = []
+        images: list[np.ndarray] = []
 
         def shoot():
             if not images and self.cell.time >= taken_at + ride.DWELL / 2:
@@ -399,7 +409,7 @@ class Robot:
 
     @property
     def _qpos(self) -> np.ndarray:
-        return self.cell.data.qpos[:N_JOINTS].copy()
+        return self.cell.joint_positions()
 
     def _move_above(self, x: float, y: float) -> None:
         """Rise, then cross the table at travel height."""
@@ -441,17 +451,18 @@ class Robot:
     ) -> None:
         """Check a motion with the safety shield, then do it. The only code that moves the arm.
 
-        Eases to a stop early once `until` returns True. `each` is called after every control update.
+        Eases to a stop early once `until` returns True. `each` is called after every control
+        update.
         """
         problem = self._problem(trajectory, load)
         if problem:
             raise _Failed("unsafe", message=problem)
-        ctrl = self.cell.data.ctrl
-        steps = int(np.ceil(trajectory.duration / (CONTROL_STEPS * self.cell.model.opt.timestep)))
+        steps = int(np.ceil(trajectory.duration / self.cell.control_period))
         for i in range(1, steps + 1):
             moment = trajectory.duration * i / steps
             # Leading by the servo's lag keeps the arm on the planned path.
-            ctrl[:N_JOINTS] = trajectory.qpos(moment) + SERVO_LAG * trajectory.qvel(moment)
+            self.cell.command_joints(
+                trajectory.qpos(moment) + SERVO_LAG * trajectory.qvel(moment))
             self._tick()
             if each is not None:
                 each()
@@ -462,21 +473,20 @@ class Robot:
 
     def _ease_off(self, trajectory: Trajectory, moment: float) -> None:
         """Slow down along the same (already checked) path until at rest."""
-        dt = CONTROL_STEPS * self.cell.model.opt.timestep
+        dt = self.cell.control_period
         steps = round(STOP_TIME / dt)
         for i in range(1, steps + 1):
             rate = 1 - i / steps
             moment = min(moment + rate * dt, trajectory.duration)
-            self.cell.data.ctrl[:N_JOINTS] = (
-                trajectory.qpos(moment) + SERVO_LAG * rate * trajectory.qvel(moment)
-            )
+            self.cell.command_joints(
+                trajectory.qpos(moment) + SERVO_LAG * rate * trajectory.qvel(moment))
             self._tick()
 
     def _wait(self, seconds: float) -> None:
-        for _ in range(round(seconds / (CONTROL_STEPS * self.cell.model.opt.timestep))):
+        for _ in range(round(seconds / self.cell.control_period)):
             self._tick()
 
     def _tick(self) -> None:
-        self.cell.step(CONTROL_STEPS)
+        self.cell.tick()
         if self.on_step is not None:
             self.on_step()
