@@ -1,0 +1,78 @@
+"""Saves how everything moved during a job, so that it can be watched again from any angle.
+
+Keeps the joint positions 15 times a second. The scene itself is made again from its seed.
+Only for people: a replay contains true positions, which the robot never gets to see.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+import numpy as np
+
+from workcell.scene import Workcell
+
+PERIOD = 1 / 15
+JUMP = 0.1  # meters: a part that moves further between two moments has just arrived
+
+
+@dataclass(frozen=True)
+class SceneSettings:
+    seed: int = 3
+    n_parts: int = 8
+    belt: bool = True
+    belt_speed: float = 0.05
+    spawn_interval: float = 15.0
+
+    def build(self) -> Workcell:
+        return Workcell(self.seed, self.n_parts, self.belt, belt_speed=self.belt_speed,
+                        spawn_interval=self.spawn_interval)
+
+
+class Recorder:
+    def __init__(self, folder: Path, settings: SceneSettings):
+        self._folder = folder
+        self._settings = settings
+        self._times: list[float] = []
+        self._joints: list[np.ndarray] = []
+
+    def add(self, cell: Workcell) -> None:
+        """Call this after every control update. Keeps only as much as needed."""
+        if not self._times or cell.time - self._times[-1] >= PERIOD - 1e-6:
+            self._keep(cell)
+
+    def _keep(self, cell: Workcell) -> None:
+        self._times.append(cell.time)
+        self._joints.append(cell.data.qpos.astype(np.float32))
+
+    def save(self, cell: Workcell) -> None:
+        """Write everything up to now. Can be called again when more has happened."""
+        if self._times:
+            if cell.time > self._times[-1]:
+                self._keep(cell)
+            self._folder.mkdir(parents=True, exist_ok=True)
+            (self._folder / "scene.json").write_text(json.dumps(asdict(self._settings)))
+            np.savez_compressed(self._folder / "motion.npz", times=np.array(self._times),
+                                joints=np.array(self._joints))
+
+
+class Recording:
+    """A saved job's motion."""
+
+    def __init__(self, folder: Path):
+        self.settings = SceneSettings(**json.loads((folder / "scene.json").read_text()))
+        with np.load(folder / "motion.npz") as saved:
+            self.times, self.joints = saved["times"], saved["joints"].astype(float)
+
+    def at(self, time: float) -> np.ndarray:
+        """The joint positions at a moment, in between two saved ones if need be."""
+        after = int(np.clip(np.searchsorted(self.times, time), 1, len(self.times) - 1))
+        if len(self.times) == 1:
+            return self.joints[0]
+        before = after - 1
+        a, b = self.joints[before], self.joints[after]
+        span = self.times[after] - self.times[before]
+        share = float(np.clip((time - self.times[before]) / span, 0, 1))
+        return np.where(np.abs(b - a) > JUMP, a if share < 1 else b, a + share * (b - a))

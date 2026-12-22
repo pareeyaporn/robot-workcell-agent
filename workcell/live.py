@@ -6,57 +6,29 @@ thread. The dashboard only sends it settings and reads the latest snapshot.
 
 from __future__ import annotations
 
-import io
 import threading
 import time
 from collections import deque
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-import mujoco
-from PIL import Image
+import numpy as np
 
 from workcell.inspection import check_close_up
 from workcell.log import EventLog
-from workcell.mission import draw_parts, follow, last_seen
+from workcell.mission import doing, draw_parts, follow, last_seen, where_now
 from workcell.offline_planner import OfflinePlanner
-from workcell.perception import Camera
+from workcell.recording import Recorder, SceneSettings
 from workcell.scene import Workcell
 from workcell.scripted import deliver
 from workcell.skills import Robot, Stopped
 from workcell.tools import Planner, run_job
+from workcell.views import Choice, Frame, Painter, drawing
 
-CAMERAS = ("front", "overhead", "wrist")
-FPS = 15
-FRAME_SIZE = (720, 540)
+FPS = 24
 IDLE_AFTER = 3.0  # seconds without a viewer before the simulation waits
-
-
-@dataclass(frozen=True)
-class SceneSettings:
-    seed: int = 3
-    n_parts: int = 8
-    belt: bool = True
-    belt_speed: float = 0.05
-    spawn_interval: float = 15.0
-
-
-@dataclass(frozen=True)
-class View:
-    """A free camera orbiting the workcell. Angles in degrees, distance in meters."""
-
-    azimuth: float = 140.0
-    elevation: float = -28.0
-    distance: float = 2.0
-
-    def camera(self) -> mujoco.MjvCamera:
-        camera = mujoco.MjvCamera()
-        camera.type = mujoco.mjtCamera.mjCAMERA_FREE
-        camera.lookat[:] = (0.32, 0.0, 0.15)
-        camera.azimuth, camera.elevation = self.azimuth, self.elevation
-        camera.distance = self.distance
-        return camera
 
 
 @dataclass(frozen=True)
@@ -65,7 +37,9 @@ class Snapshot:
 
     time: float = 0.0
     settings: SceneSettings = SceneSettings()
-    frames: dict[str, bytes] = field(default_factory=dict)  # JPEG images
+    frames: dict[str, Frame] = field(default_factory=dict)  # by the name of the view
+    main: str = "front"  # which of them is the large one
+    drawing: dict | None = None  # what the robot is thinking, for the large view
     parts: tuple[dict, ...] = ()
     error: str | None = None
     playing: bool = True  # whether time was advancing when this was taken
@@ -74,9 +48,9 @@ class Snapshot:
     log: tuple[str, ...] = ()  # finished jobs, newest first
     request: int = 0  # which scene request this answers
     events: tuple[dict, ...] = ()  # the log of the latest instruction
-    step: str | None = None  # the tool that is running now
-    close_up: bytes | None = None  # the last one taken, as JPEG
+    step: dict | None = None  # the tool that is running now, and its arguments
     holding: bool = False  # whether a part is in the cup
+    job: str | None = None  # the folder that the latest instruction is saved in
 
 
 class _Interrupted(Exception):
@@ -90,11 +64,13 @@ class LiveCell:
     showed at each step.
     """
 
-    def __init__(self, settings: SceneSettings = SceneSettings(), save_to: Path | None = None):
+    def __init__(self, settings: SceneSettings = SceneSettings(), save_to: Path | None = None,
+                 height: int = 720):
         self._save_to = save_to
+        self._height = height  # of the large view, in pixels
         self.playing = True
         self.speed = 1.0
-        self.view = View()
+        self.choice = Choice()  # which views to draw
         self._snapshot = Snapshot(settings=settings)
         self._pending: SceneSettings | None = settings
         self._requested = self._answered = 1
@@ -165,11 +141,13 @@ class LiveCell:
         self._settings = self._snapshot.settings
         self._error: str | None = None
         self._doing: str | None = None
-        self._step: str | None = None
+        self._step: dict | None = None
         self._events: list[dict] = []
         self._job_log: EventLog | None = None  # of the latest instruction in this scene
+        self._recorder: Recorder | None = None  # of the same
+        self._job: str | None = None  # the folder of the same
         self._log: deque[str] = deque(maxlen=20)
-        self._frame_started = time.monotonic()
+        self._due = time.monotonic()  # when the next frame should start
         try:
             while not self._stop.is_set():
                 with self._lock:
@@ -186,6 +164,8 @@ class LiveCell:
                     continue
                 elif self.playing and self._cell is not None and self._watched():
                     self._cell.run(self.speed / FPS)
+                    if self._recorder is not None and self._cell.attached:
+                        self._recorder.add(self._cell)  # until the held part is put down
                 self._show()
         finally:
             if self._cell is not None:
@@ -202,20 +182,25 @@ class LiveCell:
             else:
                 self._snapshot = Snapshot(settings=self._settings, error=self._error,
                                           request=self._answered)
-        self._stop.wait(max(0.0, 1 / FPS - (time.monotonic() - self._frame_started)))
-        self._frame_started = time.monotonic()
+        # Counting from when it was due makes up for waiting a little too long each time.
+        self._due = max(self._due + 1 / FPS, time.monotonic() - 1 / FPS)
+        self._stop.wait(max(0.0, self._due - time.monotonic()))
 
     def _change_scene(self, settings: SceneSettings) -> None:
         try:
-            self._cell = self._load(self._cell, settings)
+            # Built first, so that a bad request leaves the current scene untouched.
+            new = settings.build()
         except ValueError as problem:
             self._error = str(problem)  # keep showing the previous scene
             return
+        if self._cell is not None:
+            self._cell.close()
+        self._cell = new
         self._settings, self._error = settings, None
         self._robot = Robot(self._cell, on_step=self._during_job,
                             should_stop=self._stop_job.is_set)
-        self._overhead = Camera(*self._cell.camera_calibration("overhead"), FRAME_SIZE)
-        self._events, self._job_log = [], None
+        self._painter = Painter(self._cell, self._height)
+        self._events, self._job_log, self._recorder, self._job = [], None, None, None
         self._shown_at = 0.0
         self._log.clear()
 
@@ -232,11 +217,17 @@ class LiveCell:
                 line = "arm: home" if result.ok else f"arm: failed, {result.error}"
             elif kind == "put_down":
                 started = cell.time
-                result = robot.place(details[0])
+                self._step = {"tool": "place", "args": {"bin": details[0]}}
+                try:
+                    result = robot.place(details[0])
+                finally:
+                    if self._recorder is not None:
+                        self._recorder.save(cell)
                 if self._job_log is not None:  # it belongs to the job that was stopped
                     self._job_log.add("tool", started, tool="place", args={"bin": details[0]},
                                       result={"ok": result.ok, "error": result.error},
-                                      seconds=round(cell.time - started, 2))
+                                      seconds=round(cell.time - started, 2),
+                                      why="You chose this bin after stopping the job.")
                 line = (f"put the part in {details[0]}" if result.ok
                         else f"put down: failed, {result.error}")
             elif cell.attached:
@@ -248,6 +239,7 @@ class LiveCell:
             elif cell.truth_bin_of(details[0]) is not None:
                 line = f"{details[0]}: already in a bin"
             else:
+                self._job_log = self._recorder = None  # this is not part of that job
                 line = deliver(robot, *details).summary
             self._log.appendleft(line)
         except Stopped:
@@ -265,41 +257,46 @@ class LiveCell:
             from workcell.ai import AIInspector
             from workcell.ai_planner import AIPlanner
             planner, robot.inspector = AIPlanner(), AIInspector()
-        path = None
+        path = self._recorder = self._job = None
         if self._save_to:
             path = self._save_to / f"{datetime.now():%Y-%m-%d_%H-%M-%S}" / "job.jsonl"
+            self._recorder, self._job = Recorder(path.parent, self._settings), path.parent.name
         self._events = []
 
         def on_event(event: dict) -> None:
             self._step = None
             self._events.append(event)
-            if path:
-                for view in ("front", "seen"):
-                    if view in self._snapshot.frames:
-                        frame = path.with_name(f"step_{event['step']:03}_{view}.jpg")
-                        frame.write_bytes(self._snapshot.frames[view])
 
         def on_start(tool: str, arguments: dict) -> None:
-            self._step = f"{tool} {' '.join(str(v) for v in arguments.values())}".strip()
+            self._step = {"tool": tool, "args": arguments}
 
         log = self._job_log = EventLog(path, on_event, on_start)
         try:
             result = run_job(planner, instruction, robot, log)
         except Stopped:
             holding = " It still holds a part." if robot.cell.attached else ""
+            step = self._step  # a pick that was cut short may have got hold of its part
+            held = step["args"]["part_id"] if (
+                robot.cell.attached and step and step["tool"] == "pick") else None
             log.add("end", robot.cell.time, ok=False, problem="stopped", tokens={},
-                    summary=f"Stopped by the operator.{holding}")
+                    summary=f"Stopped by the operator.{holding}", held=held)
             raise
+        finally:
+            if self._recorder is not None and self._cell is not None:
+                self._recorder.save(self._cell)
         return f"{'' if result.ok or result.refused else 'failed: '}{instruction}"
 
     def _during_job(self) -> None:
         """Called by the robot after every control update: keeps to real time."""
         assert self._cell is not None
+        if self._recorder is not None:
+            self._recorder.add(self._cell)
         if self._stop_job.is_set():
             return  # the robot sees this too, and comes to rest
-        if self._cell.time - self._shown_at < self.speed / FPS:
+        moment = self.speed / FPS  # simulated time per frame
+        if self._cell.time - self._shown_at < moment:
             return
-        self._shown_at = self._cell.time
+        self._shown_at = max(self._shown_at + moment, self._cell.time - moment)
         while True:
             self._show()
             if self._stop.is_set() or self._pending is not None:
@@ -307,43 +304,36 @@ class LiveCell:
             if self._stop_job.is_set() or (self.playing and self._watched()):
                 return
 
-    @staticmethod
-    def _load(cell: Workcell | None, s: SceneSettings) -> Workcell:
-        # Built first, so that a bad request leaves the current scene untouched.
-        new = Workcell(s.seed, s.n_parts, s.belt, belt_speed=s.belt_speed,
-                       spawn_interval=s.spawn_interval)
-        if cell is not None:
-            cell.close()
-        return new
-
     def _take_snapshot(self, cell: Workcell) -> Snapshot:
-        frames = {name: _jpeg(cell.render(name, *FRAME_SIZE)) for name in CAMERAS}
-        events = tuple(self._events)
-        if events:
-            board = follow(events)
-            seen_at, seen = last_seen(events)
-            frames["seen"] = _jpeg(draw_parts(cell.render("overhead", *FRAME_SIZE), self._overhead,
-                                              seen_at, seen, board, cell.time))
-        close_up = self._robot.close_up if self._robot is not None else None
-        frames["free"] = _jpeg(cell.render(self.view.camera(), *FRAME_SIZE))
+        choice, events = self.choice, tuple(self._events)
+        board = follow(events)
+        seen_at, seen = last_seen(events)
+        frames = self._painter.draw(choice, lambda image, camera: draw_parts(
+            image, camera, seen_at, seen, board, cell.time) if events else image)
+        step = self._step
+        thoughts = None
+        camera = self._painter.camera(choice)
+        if camera is not None and step and step["tool"] in ("inspect", "pick", "place"):
+            assert self._robot is not None
+            part: Sequence[float] | np.ndarray | None = None
+            if cell.attached:
+                part = self._robot.held_at()
+            elif "part_id" in step["args"]:
+                known = next((p for p in seen if p["id"] == step["args"]["part_id"]), None)
+                part = where_now(known, seen_at, cell.time) if known else None
+            thoughts = drawing(camera, doing(board, step["tool"], step["args"]), part,
+                               self._robot.path_ahead(), step["args"].get("bin"))
         parts = []
-        for part in cell.truth_parts.values():
-            bin_ = cell.truth_bin_of(part.name)
-            if cell.time < part.spawn_time:
+        for true in cell.truth_parts.values():
+            bin_ = cell.truth_bin_of(true.name)
+            if cell.time < true.spawn_time:
                 where = "not here yet"
             elif bin_:
                 where = f"bin {bin_}"
             else:
-                where = "belt" if part.on_belt else "table"
-            parts.append({"part": part.name, "color": part.color, "shape": part.shape,
-                          "defect": part.defect or "none", "where": where})
-        return Snapshot(cell.time, self._settings, frames, tuple(parts), self._error, self.playing,
-                        self._doing, len(self._jobs), tuple(self._log), self._answered,
-                        events, self._step, None if close_up is None else _jpeg(close_up),
-                        cell.attached)
-
-
-def _jpeg(pixels) -> bytes:
-    buffer = io.BytesIO()
-    Image.fromarray(pixels).save(buffer, "JPEG", quality=85)
-    return buffer.getvalue()
+                where = "belt" if true.on_belt else "table"
+            parts.append({"part": true.name, "color": true.color, "shape": true.shape,
+                          "defect": true.defect or "none", "where": where})
+        return Snapshot(cell.time, self._settings, frames, choice.main, thoughts, tuple(parts),
+                        self._error, self.playing, self._doing, len(self._jobs),
+                        tuple(self._log), self._answered, events, step, cell.attached, self._job)

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mission control</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23101923'/><path d='M8 25V15l8-6 8 5' fill='none' stroke='%2356cce8' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-s="ready">
+<header><h1>Mission control</h1><div id="state" role="status"><i></i><span id="says">Connecting</span></div>
+<div class="seg" id="mode"><button data-m="live" aria-pressed="true">Live</button><button data-m="replay" aria-pressed="false">Replay</button></div>
+<button id="present">Big screen</button><button id="gear">Setup</button><button id="leave">Leave big screen</button><button id="stop" title="Shortcut: S">Stop</button></header>
+
+<section id="stage" aria-label="Cameras">
+<div id="cams"></div><svg id="draw" aria-hidden="true"></svg>
+<div id="turn"><span>Drag to turn, scroll to zoom</span>
+<button id="left" aria-label="Turn the view left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+<button id="right" aria-label="Turn the view right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+<button id="straighten" aria-label="Back to the usual angle" title="Back to the usual angle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2.5-5.4M5 4v4.5h4.5"/></svg></button></div>
+<div id="tools"><button id="pause">Pause</button><button id="speed" aria-label="Speed">1×</button><button id="angles" aria-expanded="false" aria-controls="picker">Cameras</button></div>
+<div id="picker" hidden></div><div id="card" role="dialog" aria-label="Job" hidden></div></section>
+
+<dl id="score"></dl>
+
+<section id="side"><div class="tabs" id="tabs"><button data-t="steps" aria-pressed="true">Steps</button><button data-t="parts" aria-pressed="false">Parts</button></div>
+<div id="msg" role="alert" hidden></div><ol id="steps"></ol><div id="parts" hidden></div></section>
+
+<footer><div id="ask"><div class="chips" id="chips"></div>
+<form id="form"><input id="text" aria-label="What should the robot do?" placeholder="Tell the robot what to do" autocomplete="off" maxlength="500">
+<div class="seg" id="brain"><button type="button" data-ai="" aria-pressed="true" title="Understands common wording">Offline, free</button><button type="button" data-ai="1" aria-pressed="false" title="Understands freer wording. Billed to your Claude developer account">AI, about 4¢</button></div>
+<button class="go">Run</button></form></div>
+<div id="transport" hidden><select id="job" aria-label="Saved job"></select><button id="play">Pause</button>
+<label><span id="ticks"></span><input id="seek" type="range" min="0" step="0.05" aria-label="Position in the job"></label><span id="clock"></span></div></footer>
+
+<dialog id="drawer"><h2>Setup</h2>
+<h3>Scene</h3><p>The same number always gives the same parts.</p>
+<label>Scene number <input id="seed" type="number" min="0" max="9999"></label>
+<label>Parts <span><input id="n_parts" type="range" min="1" max="10"><output></output></span></label>
+<label>Conveyor <span><input id="belt" type="checkbox"></span></label>
+<label>Belt speed <span><input id="belt_speed" type="range" min="2" max="15"><output data-unit=" cm/s"></output></span></label>
+<label>Time between belt parts <span><input id="spawn_interval" type="range" min="4" max="30"><output data-unit=" s"></output></span></label>
+<div class="do"><button id="new" class="go">New scene</button><button id="random">Random scene</button></div>
+<h3>Move parts by hand</h3><p>The robot does not use its cameras here: the simulator tells it where the part is.</p>
+<label>Part <select id="part"></select></label>
+<label>Bin <select id="bin"><option>A</option><option>B</option><option value="reject">Reject</option></select></label>
+<div class="do"><button id="send">Pick and place</button><button id="all">Do all parts</button><button id="home">Fold the arm back</button><button id="clear">Clear the line</button></div>
+<h3>Answer key</h3><p>The true parts and damage. The robot never gets to see this.</p>
+<label>Show it <span><input id="answers" type="checkbox"></span></label><div id="truth" hidden></div>
+<div class="do"><button id="shut">Close</button></div></dialog>
+
+<script src="app.js"></script></body></html>

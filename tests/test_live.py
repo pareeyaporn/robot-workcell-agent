@@ -6,11 +6,12 @@ import pytest
 from workcell import ai, ai_planner
 from workcell.live import LiveCell, SceneSettings
 from workcell.mission import follow, read_log
+from workcell.recording import Recording
 
 
 @pytest.fixture
 def live():
-    cell = LiveCell(SceneSettings(seed=3, n_parts=4))
+    cell = LiveCell(SceneSettings(seed=3, n_parts=4), height=180)
     yield cell
     cell.stop()
 
@@ -25,11 +26,14 @@ def wait_for(live, condition, timeout=20):
     raise AssertionError("timed out")
 
 
-def test_plays_and_shows_every_camera(live):
+def test_plays_and_shows_the_chosen_views(live):
     shot = wait_for(live, lambda s: s.time > 0.3)
-    assert set(shot.frames) == {"front", "overhead", "wrist", "free"}
-    assert all(image.startswith(b"\xff\xd8") for image in shot.frames.values())  # JPEG
+    assert set(shot.frames) == {"front", "overhead", "wrist"}
+    assert all(frame.jpeg.startswith(b"\xff\xd8") for frame in shot.frames.values())  # JPEG
     assert len(shot.parts) == 4
+    live.choice = live.choice.showing("belt", ["bins"])
+    shot = wait_for(live, lambda s: s.main == "belt")
+    assert set(shot.frames) == {"belt", "bins"}
 
 
 def test_pause_stops_time_and_play_resumes_it(live):
@@ -95,16 +99,19 @@ def test_pause_holds_the_arm(live):
 
 
 def test_an_instruction_is_carried_out_and_saved(tmp_path):
-    live = LiveCell(SceneSettings(seed=3, n_parts=2, belt=False), save_to=tmp_path)
+    live = LiveCell(SceneSettings(seed=3, n_parts=2, belt=False), save_to=tmp_path, height=180)
     try:
         live.speed = 8.0
         live.instruct("put all parts in B")
         shot = wait_for(live, lambda s: follow(s.events).state == "done", timeout=180)
         assert [p["where"] for p in shot.parts] == ["bin B", "bin B"]
-        assert "seen" in shot.frames
         (log,) = tmp_path.glob("*/job.jsonl")
         assert follow(read_log(log)) == follow(shot.events)
-        assert list(log.parent.glob("step_*_front.jpg"))
+        assert shot.job == log.parent.name
+        recording = Recording(log.parent)
+        assert recording.settings == shot.settings
+        assert recording.times[-1] - recording.times[0] == pytest.approx(
+            follow(shot.events).seconds, abs=0.3)
     finally:
         live.stop()
 
@@ -113,7 +120,7 @@ def test_stop_halts_the_arm_and_clears_the_line(live):
     wait_for(live, lambda s: s.frames)
     live.instruct("put all parts in A")
     live.home()
-    wait_for(live, lambda s: s.step and s.step.startswith("pick"))
+    wait_for(live, lambda s: s.step and s.step["tool"] == "pick")
     live.stop_job()
     asked = time.monotonic()
     shot = wait_for(live, lambda s: s.doing is None)
@@ -166,3 +173,23 @@ def test_a_new_job_waits_for_the_held_part(live):
     live.put_down("reject")
     shot = wait_for(live, lambda s: not s.holding and s.doing is None, timeout=60)
     assert "in the cup" not in {p["now"] for p in follow(shot.events).parts.values()}
+
+
+def test_shows_what_the_robot_is_after(live):
+    wait_for(live, lambda s: s.frames)
+    live.instruct("put all parts in A")
+    shot = wait_for(live, lambda s: s.step and s.step["tool"] == "pick" and s.drawing
+                    and "path" in s.drawing)
+    assert shot.drawing["label"].startswith("Picking up p") and "box" in shot.drawing
+    live.speed = 4.0
+    shot = wait_for(live, lambda s: s.step and s.step["tool"] == "place" and s.drawing, 90)
+    assert shot.drawing["label"] == "Placing in A" and len(shot.drawing["bin"]) == 4
+
+
+def test_stopping_as_the_cup_grabs_a_part_remembers_which(live):
+    wait_for(live, lambda s: s.frames)
+    live.instruct("put all parts in A")
+    wait_for(live, lambda s: s.holding and s.step["tool"] == "pick", timeout=60)
+    live.stop_job()
+    board = follow(wait_for(live, lambda s: s.doing is None).events)
+    assert board.held and board.parts[board.held]["now"] == "in the cup"
