@@ -1,8 +1,8 @@
 """Safety shield: checks every action before the arm moves (TASKS.md 3.1).
 
 This first version checks the planned path: joint limits, speed, workspace, height above
-the table, and no sideways motion near the table or bins, except along the belt. Collision prediction, the
-operator area and the action budget come in Week 3.
+the table, and no sideways motion near the table or bins, except along the belt. Collision
+prediction, the operator area and the action budget come in Week 3.
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from workcell.kinematics import MAX_JOINT_SPEED, SPEED_FRACTION, Kinematics, Trajectory
-from workcell.scene import BELT_X
+from workcell.layout import BELT_X
 
 
 @dataclass(frozen=True)

@@ -4,8 +4,9 @@ import numpy as np
 import pytest
 
 from workcell.kinematics import BeltCatch, Kinematics
+from workcell.layout import BELT_X, BINS
 from workcell.safety import Shield
-from workcell.scene import BELT_X, BINS, Workcell
+from workcell.scene import Workcell
 from workcell.skills import CATCH_Y, Robot
 
 IN_VIEW = -0.45  # parts are out of the feeder from here

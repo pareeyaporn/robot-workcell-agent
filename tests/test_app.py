@@ -36,7 +36,8 @@ def wait_for(page, condition, timeout=30):
 
 def page_cell():
     """The simulation behind the page."""
-    return next(c for c in gc.get_objects() if type(c).__name__ == "LiveCell" and not c._stop.is_set())
+    return next(c for c in gc.get_objects()
+                if type(c).__name__ == "LiveCell" and not c._stop.is_set())
 
 
 def answer_key(page):

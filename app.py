@@ -4,8 +4,8 @@ import random
 
 import streamlit as st
 
+from workcell.layout import BINS
 from workcell.live import LiveCell, SceneSettings, View
-from workcell.scene import BINS
 
 VIEWS = {
     "Front": "front",

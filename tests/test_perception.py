@@ -6,8 +6,9 @@ True positions are used here only to score what the camera pipeline reports.
 import numpy as np
 import pytest
 
+from workcell.layout import BELT_X
 from workcell.perception import IMAGE_SIZE, Camera, Detection, Tracker, detect_parts
-from workcell.scene import BELT_X, Workcell
+from workcell.scene import Workcell
 from workcell.skills import Robot
 
 IN_VIEW = -0.42  # belt parts are fully out of the feeder from here

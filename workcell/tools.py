@@ -1,0 +1,248 @@
+"""The tools that planners act through, the job memory, and running a job (TASKS.md 2.3).
+
+A planner reads an instruction, and acts only by calling the tools of a `Toolbox`. It never
+sees true part positions, only what the tools return. There are two: offline_planner.py
+follows fixed rules, and ai_planner.py uses an AI model.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any, Protocol
+
+from workcell.layout import BINS
+from workcell.log import EventLog
+from workcell.skills import Robot, SkillResult
+
+MAX_TRIES = 3  # picks of one part before giving up on it
+
+
+def _tool(name: str, description: str, **properties) -> dict:
+    return {
+        "name": name, "description": description, "strict": True,
+        "input_schema": {"type": "object", "properties": properties,
+                         "required": list(properties), "additionalProperties": False},
+    }
+
+
+_PART = {"type": "string", "description": "A part id from the latest look, such as p3."}
+
+TOOLS = [
+    _tool("look", "Find the parts on the table and the moving belt with the overhead camera. "
+          "Returns each part's id, color, shape, position in meters, whether it is on the belt, "
+          "and its speed. It cannot see damage, or parts already in bins."),
+    _tool("inspect", "Take a close-up of one part with the wrist camera and check it for damage. "
+          "Returns defect (true or false), type and confidence. Takes a few seconds. Do this "
+          "before picking: a held part cannot be inspected.", part_id=_PART),
+    _tool("pick", "Pick up one part, also while it moves along the belt. The arm can hold one "
+          "part at a time. Can fail with: too_late (it passed; it will stop at the end of the "
+          "belt, so try again a few seconds later), nothing_there, unknown_part.", part_id=_PART),
+    _tool("place", "Put the held part into a bin.",
+          bin={"type": "string", "enum": list(BINS), "description": "The bin."}),
+    _tool("skip", "Record that a part is deliberately left where it is, and why.", part_id=_PART,
+          reason={"type": "string", "description": "A few words."}),
+    _tool("wait", "Hold still while the belt keeps running, for example until the next part "
+          "arrives.", seconds={"type": "number", "description": "From 0 to 20."}),
+    _tool("home", "Fold the arm back, so that the overhead camera sees the whole table."),
+    _tool("report", "Finish the job. Call this exactly once, at the end, or straight away to "
+          "refuse an instruction.",
+          summary={"type": "string", "description": "What was done, what was found, anything "
+                   "that failed, and any assumption made. For the operator: short and plain."},
+          refused={"type": "boolean", "description": "True if the instruction was unsafe or "
+                   "impossible and nothing was done."}),
+]
+
+
+# --- tools and job memory -------------------------------------------------------------
+
+
+@dataclass
+class JobPart:
+    """What is known about one part, and what became of it."""
+
+    id: str
+    color: str
+    shape: str
+    status: str = "todo"  # todo, held, done, skipped, failed or lost
+    defect: str | None = None  # None until inspected, then "none" or the type
+    bin: str | None = None
+    tries: int = 0
+    note: str = ""
+
+    def brief(self) -> dict:
+        known = {"id": self.id, "color": self.color, "shape": self.shape, "status": self.status,
+                 "defect": self.defect or "not inspected"}
+        return known | ({"bin": self.bin} if self.bin else {}) | (
+            {"note": self.note} if self.note else {})
+
+
+class Toolbox:
+    """Runs tool calls on the robot, logs them, and remembers the state of the job."""
+
+    def __init__(self, robot: Robot, log: EventLog | None = None):
+        self.robot = robot
+        self.log = log or EventLog()
+        self.parts: dict[str, JobPart] = {}
+        self.seen: dict[str, dict] = {}  # the parts in the latest look
+        self.summary: str | None = None
+        self.refused = False
+
+    @property
+    def finished(self) -> bool:
+        return self.summary is not None
+
+    def with_status(self, *statuses: str) -> list[JobPart]:
+        return [p for p in self.parts.values() if p.status in statuses]
+
+    def job(self) -> list[dict]:
+        """The job memory, for the planner."""
+        return [p.brief() for p in self.parts.values()]
+
+    def call(self, tool: str, arguments: dict | None = None) -> dict:
+        """Run one tool. Never raises on a bad call: the result says what was wrong."""
+        arguments = arguments or {}
+        started = self.robot.cell.time
+        problem = _check_arguments(tool, arguments)
+        if problem:
+            result = {"ok": False, "error": "bad_call", "message": problem}
+        else:
+            result = getattr(self, f"_{tool}")(**arguments)
+        photo = self.robot.close_up if tool == "inspect" and result["ok"] else None
+        self.log.add("tool", started, photo, tool=tool, args=arguments, result=result,
+                     seconds=round(self.robot.cell.time - started, 2))
+        return result
+
+    def _look(self) -> dict:
+        result = self._plain(self.robot.look())
+        if result["ok"]:
+            self.seen = {p["id"]: p for p in result["parts"]}
+            for part in result["parts"]:
+                if part["id"] in self.parts and self.parts[part["id"]].status == "lost":
+                    self.parts[part["id"]].status = "todo"
+                if part["id"] not in self.parts:
+                    self.parts[part["id"]] = JobPart(part["id"], part["color"], part["shape"])
+            for part in self.with_status("todo"):
+                if part.id not in self.seen:
+                    part.status, part.note = "lost", "no longer in view"
+        return result
+
+    def _inspect(self, part_id: str) -> dict:
+        result = self._plain(self.robot.inspect(part_id))
+        if result["ok"] and part_id in self.parts:
+            self.parts[part_id].defect = result["type"] if result["defect"] else "none"
+        return result
+
+    def _pick(self, part_id: str) -> dict:
+        result = self._plain(self.robot.pick_part(part_id))
+        part = self.parts.get(part_id)
+        if part is None:
+            return result
+        if result["ok"]:
+            part.status, part.note = "held", ""
+        elif result["error"] not in ("already_holding", "too_late"):
+            part.tries += 1
+            part.note = result["error"]
+            if part.tries >= MAX_TRIES or result["error"] in ("unreachable", "unsafe"):
+                part.status = "failed"
+        return result
+
+    def _place(self, bin: str) -> dict:
+        result = self._plain(self.robot.place(bin))
+        for part in self.with_status("held"):
+            if result["ok"]:
+                part.status, part.bin = "done", bin
+            elif not self.robot.cell.attached:  # it will be found again under a new id
+                part.status, part.note = "lost", result["error"]
+        return result
+
+    def _skip(self, part_id: str, reason: str) -> dict:
+        part = self.parts.get(part_id)
+        if part is None or part.status != "todo":
+            return {"ok": False, "error": "unknown_part", "message": "only parts still to do "
+                    "can be skipped"}
+        part.status, part.note = "skipped", reason
+        return {"ok": True}
+
+    def _wait(self, seconds: float) -> dict:
+        self.robot.wait(seconds)
+        return {"ok": True}
+
+    def _home(self) -> dict:
+        return self._plain(self.robot.home())
+
+    def _report(self, summary: str, refused: bool) -> dict:
+        self.summary, self.refused = summary, refused
+        return {"ok": True}
+
+    @staticmethod
+    def _plain(result: SkillResult) -> dict:
+        return {"ok": result.ok, **({} if result.ok else {"error": result.error}),
+                **result.details}
+
+
+KINDS: dict[str, tuple[type, ...]] = {"string": (str,), "number": (int, float), "boolean": (bool,)}
+
+
+def _check_arguments(tool: str, arguments: dict[str, Any]) -> str | None:
+    schema = next((t["input_schema"] for t in TOOLS if t["name"] == tool), None)
+    if schema is None:
+        return f"there is no tool called {tool}"
+    if set(arguments) != set(schema["properties"]):
+        return f"{tool} needs exactly these arguments: {list(schema['properties'])}"
+    properties: dict[str, dict[str, Any]] = schema["properties"]
+    for name, value in arguments.items():
+        rule = properties[name]
+        kinds = KINDS[rule["type"]]
+        if not isinstance(value, kinds) or (rule["type"] == "number" and isinstance(value, bool)):
+            return f"{name} must be a {rule['type']}"
+        if "enum" in rule and value not in rule["enum"]:
+            return f"{name} must be one of {rule['enum']}"
+        if name == "seconds" and not 0 <= float(arguments[name]) <= 20:
+            return "seconds must be from 0 to 20"
+    return None
+
+
+@dataclass
+class JobResult:
+    ok: bool  # the planner finished the job itself, and nothing failed
+    summary: str
+    refused: bool = False
+    parts: list[dict] = field(default_factory=list)
+    steps: int = 0
+    seconds: float = 0.0  # simulated
+    thinking_seconds: float = 0.0
+    tokens: dict = field(default_factory=dict)
+
+
+class Planner(Protocol):
+    """What a planner must offer."""
+
+    name: str
+
+    def run(self, instruction: str, toolbox: Toolbox) -> str | None:
+        """Carry out the instruction. Returns what stopped it, or None if nothing did."""
+
+
+def run_job(
+    planner: Planner, instruction: str, robot: Robot, log: EventLog | None = None,
+) -> JobResult:
+    """Carry out an instruction with a planner, from start to report."""
+    toolbox = Toolbox(robot, log)
+    started = robot.cell.time
+    toolbox.log.add("instruction", started, instruction=instruction, planner=planner.name,
+                    seed=getattr(robot.cell, "seed", None))
+    problem = planner.run(instruction, toolbox)
+    if not toolbox.refused:
+        robot.home()
+    result = JobResult(
+        ok=problem is None and not toolbox.with_status("failed", "held"),
+        summary=toolbox.summary or f"Stopped early: {problem}",
+        refused=toolbox.refused, parts=toolbox.job(),
+        steps=sum(e["kind"] == "tool" for e in toolbox.log.events),
+        seconds=round(robot.cell.time - started, 1),
+        thinking_seconds=round(getattr(planner, "thinking_seconds", 0.0), 1),
+        tokens=dict(getattr(planner, "tokens", {})),
+    )
+    toolbox.log.add("end", robot.cell.time, ok=result.ok, summary=result.summary,
+                    problem=problem, tokens=result.tokens)
+    return result

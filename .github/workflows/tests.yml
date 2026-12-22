@@ -16,7 +16,7 @@ jobs:
       matrix:  # drawing without a graphics card is slow, so the tests run side by side
         tests:
           - test_kinematics test_safety test_skills test_belt_picking
-          - test_smoke test_scene test_demo test_live test_app
+          - test_smoke test_scene test_cell test_demo test_live test_app
           - test_perception
           - test_inspection
           - test_agent
@@ -30,11 +30,23 @@ jobs:
       - name: Install dependencies
         run: |
           uv venv --python 3.12
-          uv pip install -r requirements.txt
+          uv pip install -r requirements.txt -r requirements-dev.txt
       - name: Run tests
         run: |
           for name in ${{ matrix.tests }}; do files="$files tests/$name.py"; done
           .venv/bin/pytest $files
+  style-and-types:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Install dependencies
+        run: |
+          uv venv --python 3.12
+          uv pip install -r requirements.txt -r requirements-dev.txt
+      - run: .venv/bin/ruff check .
+      - run: .venv/bin/mypy
   every-test-file-is-listed:
     runs-on: ubuntu-latest
     steps:

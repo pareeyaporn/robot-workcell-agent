@@ -1,7 +1,6 @@
 """The MuJoCo workcell: arm, table, bins, conveyor, parts and cameras (TASKS.md 1.2).
 
-World frame: the origin is the robot base, z = 0 is the table top, +x points away
-from the robot and +y points along the belt's direction of travel. Units are SI.
+The simulated version of a `Cell` (cell.py). Its measurements are in layout.py.
 """
 
 from __future__ import annotations
@@ -14,57 +13,36 @@ import mujoco
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+from workcell.layout import (
+    BELT_HALF_WIDTH,
+    BELT_SPAWN_Y,
+    BELT_TOP,
+    BELT_X,
+    BELT_Y,
+    BIN_HALF_WIDTH,
+    BIN_WALL,
+    BIN_WALL_HEIGHT,
+    BINS,
+    COLORS,
+    CUBE_HALF_WIDTH,
+    CYLINDER_RADIUS,
+    DEFECT_RATE,
+    DEFECTS,
+    FEEDER_Y,
+    HOME_QPOS,
+    MIN_PART_SPACING,
+    PART_HALF_HEIGHT,
+    PART_MASS,
+    PARTS_X,
+    PARTS_Y,
+    SHAPES,
+    Bin,
+)
+
 ARM_XML = Path(__file__).parent / "assets" / "franka_emika_panda" / "panda_nohand.xml"
-
-COLORS = {
-    "red": (0.85, 0.10, 0.10, 1.0),
-    "blue": (0.10, 0.25, 0.85, 1.0),
-    "green": (0.10, 0.60, 0.20, 1.0),
-}
-SHAPES = ("cube", "cylinder")
-DEFECTS = ("scratch", "chip", "crack")
-DEFECT_RATE = 0.25
 DEFECT_THICKNESS = 0.0003
-
-PART_HALF_HEIGHT = 0.02
-CUBE_HALF_WIDTH = 0.02
-CYLINDER_RADIUS = 0.022
-PART_MASS = 0.05
-MIN_PART_SPACING = 0.075
-
-# Where table parts are generated: (min, max) of part centers.
-PARTS_X = (0.36, 0.52)
-PARTS_Y = (-0.20, 0.20)
-
-# Belt: a strip along y whose top sits slightly above the table.
-BELT_X = 0.66
-BELT_HALF_WIDTH = 0.06
-BELT_Y = (-0.62, 0.38)  # ends where the arm can still reach parts that pile up
-BELT_TOP = 0.012
-BELT_SPAWN_Y = -0.56  # inside the feeder, out of sight of the cameras
-FEEDER_Y = (-0.66, -0.48)
-
-BIN_HALF_WIDTH = 0.085
-BIN_WALL_HEIGHT = 0.07
-BIN_WALL = 0.004
-
-# Arm folded back so that the overhead camera sees the parts, bins and belt.
-HOME_QPOS = np.array([0.0, -1.6, 0.0, -2.9, 0.0, 1.6, -0.7853])
-
-
-@dataclass(frozen=True)
-class Bin:
-    name: str
-    label: str
-    center: tuple[float, float]
-    rgba: tuple[float, float, float, float]
-
-
-BINS = {
-    "A": Bin("A", "A", (0.08, 0.40), COLORS["blue"]),
-    "B": Bin("B", "B", (0.27, 0.40), COLORS["green"]),
-    "reject": Bin("reject", "REJECT", (0.46, 0.40), COLORS["red"]),
-}
+CONTROL_STEPS = 2  # physics steps per control update
+N_JOINTS = 7
 
 
 @dataclass(frozen=True)
@@ -142,7 +120,7 @@ class Workcell:
                 x = BELT_X + rng.uniform(-0.02, 0.02)
                 start = [x, BELT_SPAWN_Y, BELT_TOP + PART_HALF_HEIGHT]
             else:
-                start = [*table_xy[i], PART_HALF_HEIGHT]
+                start = [*map(float, table_xy[i]), PART_HALF_HEIGHT]
             yaw = rng.uniform(-np.pi, np.pi)
             starts[part.name] = np.array([*start, np.cos(yaw / 2), 0, 0, np.sin(yaw / 2)])
             _add_part(spec, part, rng)
@@ -163,8 +141,8 @@ class Workcell:
 
         self.data.qpos[:7] = HOME_QPOS
         self.data.ctrl[:7] = HOME_QPOS
-        for name, start in starts.items():
-            self.data.joint(f"{name}_free").qpos = start
+        for name, pose in starts.items():
+            self.data.joint(f"{name}_free").qpos = pose
         self._update_belt()
         mujoco.mj_forward(self.model, self.data)
 
@@ -207,6 +185,22 @@ class Workcell:
             joint.qpos = self._starts[name]
             joint.qpos[2] = -0.2 - 0.1 * i
             joint.qvel = 0.0
+
+    # --- arm ------------------------------------------------------------------------
+
+    @property
+    def control_period(self) -> float:
+        return CONTROL_STEPS * self.model.opt.timestep
+
+    def tick(self) -> None:
+        """Advance the simulation by one control period."""
+        self.step(CONTROL_STEPS)
+
+    def joint_positions(self) -> np.ndarray:
+        return self.data.qpos[:N_JOINTS].copy()
+
+    def command_joints(self, target: np.ndarray) -> None:
+        self.data.ctrl[:N_JOINTS] = target
 
     # --- suction --------------------------------------------------------------------
 

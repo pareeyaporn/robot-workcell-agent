@@ -3,7 +3,8 @@ import pytest
 
 from workcell import kinematics
 from workcell.kinematics import Kinematics, Trajectory
-from workcell.scene import HOME_QPOS, Workcell
+from workcell.layout import HOME_QPOS
+from workcell.scene import Workcell
 
 
 @pytest.fixture(scope="module")

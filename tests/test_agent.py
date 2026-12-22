@@ -5,16 +5,16 @@ from types import SimpleNamespace as Fake
 
 import pytest
 
-from workcell import agent
-from workcell.agent import (
-    TOOLS, AIPlanner, NotUnderstood, OfflinePlanner, Toolbox, parse_instruction, run_job,
-)
+from workcell import ai_planner, offline_planner, tools
 from workcell.ai import AIInspector
+from workcell.ai_planner import AIPlanner
 from workcell.bench import INSTRUCTIONS, run_instruction
+from workcell.inspection import InspectionError
 from workcell.log import EventLog
-from workcell.perception import InspectionError
+from workcell.offline_planner import NotUnderstood, OfflinePlanner, parse_instruction
 from workcell.scene import Workcell
 from workcell.skills import Robot
+from workcell.tools import TOOLS, Toolbox, run_job
 
 
 def robot(seed=0, parts=3, **kwargs):
@@ -92,8 +92,9 @@ def test_job_memory_and_event_log(tmp_path):
 
 
 def test_planners_never_read_the_truth():
-    source = open(agent.__file__).read()
-    assert "truth_" not in source and "scripted" not in source
+    for module in (tools, offline_planner, ai_planner):
+        source = open(module.__file__).read()
+        assert "truth_" not in source and "scripted" not in source
 
 
 # --- offline planner ------------------------------------------------------------------
@@ -134,12 +135,12 @@ class FakeModel:
 REPORT = ("report", {"summary": "Done.", "refused": False})
 
 
-def ai_planner(*turns, **kwargs):
+def fake_planner(*turns, **kwargs):
     return AIPlanner(FakeModel(*turns), model="test-model", effort="low", **kwargs)
 
 
 def test_ai_planner_runs_tools_and_gets_the_job_memory():
-    planner = ai_planner([("look", {})], [("pick", {"part_id": "p1"}), ("place", {"bin": "A"})],
+    planner = fake_planner([("look", {})], [("pick", {"part_id": "p1"}), ("place", {"bin": "A"})],
                          [REPORT])
     result = run_job(planner, "one part to A", robot())
     assert result.ok and result.summary == "Done."
@@ -153,7 +154,7 @@ def test_ai_planner_runs_tools_and_gets_the_job_memory():
 
 
 def test_ai_planner_only_adds_to_the_conversation():
-    planner = ai_planner([("look", {})], [("home", {})], [REPORT])
+    planner = fake_planner([("look", {})], [("home", {})], [REPORT])
     run_job(planner, "look around", robot())
     sent = [r["messages"] for r in planner._client.requests]
     for earlier, later in zip(sent, sent[1:]):
@@ -161,9 +162,9 @@ def test_ai_planner_only_adds_to_the_conversation():
 
 
 def test_ai_planner_stops():
-    result = run_job(ai_planner(*[[("look", {})]] * 9, max_steps=3), "loop", robot())
+    result = run_job(fake_planner(*[[("look", {})]] * 9, max_steps=3), "loop", robot())
     assert not result.ok and "limit of 3 steps" in result.summary and result.steps == 3
-    result = run_job(ai_planner([]), "stop", robot())
+    result = run_job(fake_planner([]), "stop", robot())
     assert not result.ok and "refusal" in result.summary
 
 

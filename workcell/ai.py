@@ -15,7 +15,7 @@ import cv2
 import numpy as np
 from dotenv import load_dotenv
 
-from workcell.perception import InspectionError, Verdict
+from workcell.inspection import InspectionError, Verdict
 
 DEFAULT_MODEL = "claude-sonnet-5-5"
 FALLBACK_BETA = "server-side-fallback-2026-07-01"

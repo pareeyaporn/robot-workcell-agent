@@ -2,8 +2,9 @@ import numpy as np
 import pytest
 
 from workcell.kinematics import Kinematics, Trajectory
+from workcell.layout import HOME_QPOS
 from workcell.safety import Shield
-from workcell.scene import HOME_QPOS, Workcell
+from workcell.scene import Workcell
 
 
 @pytest.fixture(scope="module")
