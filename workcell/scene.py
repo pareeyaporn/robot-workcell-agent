@@ -6,6 +6,7 @@ from the robot and +y points along the belt's direction of travel. Units are SI.
 
 from __future__ import annotations
 
+import colorsys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -23,6 +24,7 @@ COLORS = {
 SHAPES = ("cube", "cylinder")
 DEFECTS = ("scratch", "chip", "crack")
 DEFECT_RATE = 0.25
+DEFECT_THICKNESS = 0.0003
 
 PART_HALF_HEIGHT = 0.02
 CUBE_HALF_WIDTH = 0.02
@@ -95,11 +97,16 @@ class Workcell:
         belt: bool = True,
         belt_speed: float = 0.05,
         spawn_interval: float = 15.0,
+        varied: bool = False,
     ) -> None:
         """Generate a new scene. The same arguments always give the same scene.
 
         With `belt=True`, half of the parts (rounded up) arrive on the belt, one every
         `spawn_interval` seconds. Otherwise all parts start on the table.
+
+        `varied=True` makes the scene harder to see: random light strength, direction and
+        warmth, a random shade for each part, and fainter, smaller defects. Which parts
+        there are, and which are damaged, stays the same.
         """
         if n_parts < 0:
             raise ValueError("n_parts must not be negative")
@@ -141,6 +148,9 @@ class Workcell:
             _add_part(spec, part, rng)
             self.truth_parts[part.name] = part
 
+        if varied:
+            _vary_appearance(spec, list(self.truth_parts), np.random.default_rng([seed, 1]))
+            _fade_defects(spec, list(self.truth_parts), np.random.default_rng([seed, 2]))
         self.model = spec.compile()
         self.data = mujoco.MjData(self.model)
         self._starts = starts
@@ -266,6 +276,15 @@ class Workcell:
             self._renderer = mujoco.Renderer(self.model, height=height, width=width)
         self._renderer.update_scene(self.data, camera=camera)
         return self._renderer.render()
+
+    def camera_calibration(self, camera: str) -> tuple[np.ndarray, np.ndarray, float]:
+        """Position, rotation matrix and vertical field of view (radians) of a camera.
+
+        A real cell knows these from calibrating its cameras once.
+        """
+        view = self.data.camera(camera)
+        fovy = np.radians(self.model.camera(camera).fovy[0])
+        return view.xpos.copy(), view.xmat.reshape(3, 3).copy(), float(fovy)
 
     def close(self) -> None:
         """Free the renderer. Rendering again creates a new one."""
@@ -510,6 +529,39 @@ def _add_part(spec, part: Part, rng) -> None:
     )
 
 
+def _vary_appearance(spec, parts: list[str], rng) -> None:
+    warmth = rng.uniform(-0.08, 0.08)
+    tint = np.array([1 + warmth, 1.0, 1 - warmth])
+    key, fill = spec.light("key"), spec.light("fill")
+    key.diffuse = np.array(key.diffuse) * rng.uniform(0.6, 1.3) * tint
+    key.pos = np.array(key.pos) + [*rng.uniform(-0.6, 0.6, 2), rng.uniform(-0.3, 0.3)]
+    aim = np.array([0.4, 0.0, 0.0]) - key.pos
+    key.dir = aim / np.linalg.norm(aim)
+    fill.diffuse = np.array(fill.diffuse) * rng.uniform(0.4, 1.6)
+    ambient = rng.uniform(0.22, 0.42)
+    spec.visual.headlight.ambient = ambient * tint
+    for name in parts:
+        paint = spec.material(f"{name}_paint")
+        hue, saturation, value = colorsys.rgb_to_hsv(*paint.rgba[:3])
+        shade = colorsys.hsv_to_rgb(
+            (hue + rng.uniform(-0.025, 0.025)) % 1.0,
+            np.clip(saturation * rng.uniform(0.75, 1.05), 0, 1),
+            np.clip(value * rng.uniform(0.65, 1.15), 0, 1),
+        )
+        paint.rgba = [*shade, 1.0]
+
+
+def _fade_defects(spec, parts: list[str], rng) -> None:
+    """Shrink each part's defect and blend it into the paint, by a random amount."""
+    for name in parts:
+        strength, scale = rng.uniform(0.35, 1.0), rng.uniform(0.7, 1.0)
+        paint = np.array(spec.material(f"{name}_paint").rgba[:3])
+        for geom in spec.body(name).geoms:
+            if geom.size[2] == DEFECT_THICKNESS:
+                geom.rgba[:3] = paint + strength * (geom.rgba[:3] - paint)
+                geom.size[:2] = geom.size[:2] * [1.0, scale]
+
+
 def _add_defect(body, defect: str, rng) -> None:
     """Draw a defect on the top face: thin marks that do not affect contacts."""
     top = PART_HALF_HEIGHT
@@ -518,7 +570,7 @@ def _add_defect(body, defect: str, rng) -> None:
     def mark(start, end, width, rgba):
         middle, delta = (start + end) / 2, end - start
         yaw = np.arctan2(delta[1], delta[0])
-        _visual(body, type=_BOX, size=[np.linalg.norm(delta) / 2, width / 2, 0.0003],
+        _visual(body, type=_BOX, size=[np.linalg.norm(delta) / 2, width / 2, DEFECT_THICKNESS],
                 pos=[*middle, top], quat=[np.cos(yaw / 2), 0, 0, np.sin(yaw / 2)], rgba=rgba)
 
     direction = np.array([np.cos(angle), np.sin(angle)])

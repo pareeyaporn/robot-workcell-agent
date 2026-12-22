@@ -1,0 +1,160 @@
+"""Finding and tracking parts from the overhead camera (TASKS.md 2.1).
+
+True positions are used here only to score what the camera pipeline reports.
+"""
+
+import numpy as np
+import pytest
+
+from workcell.perception import IMAGE_SIZE, Camera, Detection, Tracker, detect_parts
+from workcell.scene import BELT_X, Workcell
+from workcell.skills import Robot
+
+IN_VIEW = -0.42  # belt parts are fully out of the feeder from here
+BIN_FOR = {"red": "reject", "green": "B", "blue": "A"}
+
+
+def visible_truth(cell):
+    truth = {n: cell.truth_position(n) for n in cell.truth_parts}
+    return {n: p for n, p in truth.items() if p[2] > 0 and p[1] > IN_VIEW}
+
+
+def compare(cell, found):
+    """Pair every visible part with the nearest thing found. Returns pairs, missed, extra."""
+    left, pairs, missed = list(found), [], []
+    for name, position in visible_truth(cell).items():
+        near = [f for f in left if np.hypot(f["x"] - position[0], f["y"] - position[1]) < 0.03]
+        if not near:
+            missed.append(name)
+            continue
+        best = min(near, key=lambda f: np.hypot(f["x"] - position[0], f["y"] - position[1]))
+        left.remove(best)
+        pairs.append((name, best, np.hypot(best["x"] - position[0], best["y"] - position[1])))
+    return pairs, missed, [f for f in left if f["y"] > IN_VIEW]
+
+
+@pytest.mark.parametrize("varied", [False, True], ids=["plain", "varied"])
+def test_look_over_50_seeds(varied):
+    """TASKS.md 2.1: under 1 cm, 98%+ color and shape, belt speed within 5%."""
+    parts = right = missed = extra = 0
+    errors, speed_errors = [], []
+    for seed in range(50):
+        cell = Workcell(seed, 8, varied=varied, spawn_interval=4.0)
+        cell.run(9.5 + seed % 3)
+        pairs, lost, more = compare(cell, Robot(cell).look().details["parts"])
+        parts += len(pairs) + len(lost)
+        missed += len(lost)
+        extra += len(more)
+        for name, seen, error in pairs:
+            true = cell.truth_parts[name]
+            right += (seen["color"], seen["shape"]) == (true.color, true.shape)
+            errors.append(error)
+            if true.on_belt and cell.truth_position(name)[1] < 0.28:
+                speed_errors.append(abs(seen["speed"] / cell.belt_speed - 1))
+        cell.close()
+    print(f"\n{'varied' if varied else 'plain'} light: color and shape right for {right} of "
+          f"{parts} parts, {missed} missed, {extra} false; position error "
+          f"{np.mean(errors) * 1000:.1f} mm average, {max(errors) * 1000:.1f} mm worst; "
+          f"belt speed error {max(speed_errors):.1%} worst")
+    assert right >= 0.98 * parts and extra == 0
+    assert max(errors) < 0.01
+    assert max(speed_errors) < 0.05
+
+
+def test_grainy_images():
+    right = parts = extra = 0
+    for seed in range(10):
+        cell = Workcell(seed, 8, varied=True, spawn_interval=4.0)
+        cell.run(10)
+        noise = np.random.default_rng(seed).normal(0, 12, (IMAGE_SIZE[1], IMAGE_SIZE[0], 3))
+        image = np.clip(cell.render("overhead", *IMAGE_SIZE) + noise, 0, 255).astype(np.uint8)
+        found = [vars(d) for d in detect_parts(image, Camera(*cell.camera_calibration("overhead")))]
+        pairs, lost, more = compare(cell, found)
+        parts += len(pairs) + len(lost)
+        extra += len(more)
+        right += sum((s["color"], s["shape"]) ==
+                     (cell.truth_parts[n].color, cell.truth_parts[n].shape) for n, s, _ in pairs)
+        cell.close()
+    assert right >= 0.95 * parts and extra == 0
+
+
+def test_bins_and_labels_are_not_parts():
+    cell = Workcell(0, 1, belt=False)
+    robot = Robot(cell)
+    (part,) = robot.look().details["parts"]
+    assert robot.pick_part(part["id"]).ok and robot.place("A").ok
+    assert robot.look().details["parts"] == []  # the part in the bin is done, not waiting
+
+
+def test_pixels_and_positions_agree():
+    cell = Workcell(0, 1, belt=False)
+    camera = Camera(*cell.camera_calibration("overhead"))
+    for point in [(0.4, 0.1, 0.02), (0.6, -0.3, 0.0), (BELT_X, 0.2, 0.03)]:
+        pixel = camera.to_pixels(np.array(point))[0]
+        assert camera.to_plane(pixel, point[2]) == pytest.approx(point[:2], abs=1e-6)
+
+
+def frames(time, *parts):
+    return [(time, [Detection(c, "cube", x, y, belt, 0.95) for c, x, y, belt in parts])]
+
+
+def test_ids_survive_being_hidden_but_not_being_gone():
+    tracker = Tracker()
+    tracker.update(frames(0, ("red", 0.4, 0.0, False), ("red", 0.5, 0.1, False)))
+    first, second = tracker.parts
+    for t in range(1, 6):  # the arm covers the first part
+        tracker.update(frames(t, ("red", 0.5, 0.1, False)), hidden=lambda x, y: x < 0.45)
+    assert set(tracker.parts) == {first, second}
+    tracker.update(frames(6, ("red", 0.401, 0.0, False), ("red", 0.5, 0.1, False)))
+    assert set(tracker.parts) == {first, second}
+    for t in range(7, 7 + Tracker.FORGET_AFTER):  # in plain view, and not there
+        tracker.update(frames(t, ("red", 0.5, 0.1, False)))
+    assert set(tracker.parts) == {second}
+
+
+def test_ids_follow_moving_parts():
+    cell = Workcell(3, 6, spawn_interval=6.0)
+    robot = Robot(cell)
+    cell.run(9)
+    before = {p["id"]: p for p in robot.look().details["parts"]}
+    moving = [p for p in before.values() if p["speed"] > 0]
+    cell.run(2)
+    after = {p["id"]: p for p in robot.look().details["parts"]}
+    assert moving
+    for part in moving:
+        assert after[part["id"]]["color"] == part["color"]
+        assert after[part["id"]]["y"] > part["y"] + 0.05
+
+
+def test_unknown_part():
+    result = Robot(Workcell(0, 1, belt=False)).pick_part("p99")
+    assert not result.ok and result.error == "unknown_part"
+
+
+@pytest.mark.parametrize("piled_up", [False, True], ids=["usual pace", "piled up"])
+def test_sorts_by_color_using_only_the_camera(piled_up):
+    correct = total = 0
+    for seed in range(4):
+        cell = Workcell(seed, 8, varied=True, spawn_interval=4.0 if piled_up else 15.0)
+        robot = Robot(cell)
+        if piled_up:
+            robot.wait(45)
+        last_seen = cell.time
+        while cell.time - last_seen < 20 and cell.time < 300:
+            parts = robot.look().details["parts"]
+            if not parts:
+                robot.wait(0.5)
+                continue
+            last_seen = cell.time
+            part = max(parts, key=lambda p: (p["speed"] > 0, p["on_belt"], p["y"]))
+            if robot.pick_part(part["id"]).ok:
+                robot.place(BIN_FOR[part["color"]])
+            else:
+                robot.wait(1.0)
+        total += len(cell.truth_parts)
+        correct += sum(cell.truth_bin_of(n) == BIN_FOR[p.color]
+                       for n, p in cell.truth_parts.items())
+        cell.close()
+    print(f"\nsorted by color using only the camera, {'piled up' if piled_up else 'usual pace'}: "
+          f"{correct} of {total}")
+    assert correct >= 0.95 * total

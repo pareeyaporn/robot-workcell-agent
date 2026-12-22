@@ -57,6 +57,18 @@ class Kinematics:
         self.forward(qpos)
         return self._data.xpos[self._links, 2].copy()
 
+    def arm_points(self, qpos: np.ndarray) -> np.ndarray:
+        """Points along the arm from its shoulder to the cup tip, for knowing what it hides."""
+        tip, _ = self.forward(qpos)
+        return np.vstack([self._data.xpos[self._links], tip])
+
+    def camera_pose(self, camera: str, qpos: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Position of a camera, and the direction it looks in, for given joint angles."""
+        self.forward(qpos)
+        mujoco.mj_camlight(self.model, self._data)
+        view = self._data.camera(camera)
+        return view.xpos.copy(), -view.xmat.reshape(3, 3)[:, 2]
+
     def inverse(
         self, position, yaw: float | None = None, start: np.ndarray | None = None,
         keep_posture: bool = False,
@@ -220,6 +232,7 @@ class BeltCatch:
     contact_z: float
     hover_z: float
     lift_z: float
+    part_y: float | None = None  # where the part is at that moment, if not under the cup
 
     DESCENT = 1.0  # seconds
     DWELL = 0.15
