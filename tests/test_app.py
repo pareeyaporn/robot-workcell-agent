@@ -43,6 +43,13 @@ def answer_key(page):
     return page.dataframe[0].value if page.dataframe else None
 
 
+def test_page_is_ready_on_the_first_load():
+    st.cache_resource.clear()
+    page = AppTest.from_file(APP, default_timeout=30).run()
+    assert not page.exception
+    assert page.selectbox(key="part").value == "part_0" and images(page)
+
+
 def test_page_shows_the_simulation(app):
     assert not app.info  # no longer starting
     assert len(images(app)) == 3
@@ -67,6 +74,11 @@ def test_conveyor_can_be_turned_off(app):
     assert app.slider(key="belt_speed").disabled
 
 
+def test_part_list_follows_the_scene(app):
+    app.slider(key="n_parts").set_value(3).run()
+    assert len(app.selectbox(key="part").options) == 3
+
+
 def test_random_scene_changes_the_seed(app):
     before = app.number_input(key="seed").value
     seeds = set()
@@ -83,3 +95,16 @@ def test_free_camera_and_speed(app):
     wait_for(app, lambda page: len(images(page)) == 3)
     cell = page_cell()
     assert cell.view.azimuth == 200 and cell.speed == 4.0
+
+
+def test_sending_the_arm(app):
+    assert app.selectbox(key="part").value == "part_0"
+    cell = page_cell()
+    cell.speed = 0.5  # slow, to catch it working
+    app.segmented_control(key="bin").set_value("reject")
+    app.button(key="send").click()
+    wait_for(app, lambda page: cell.snapshot().doing == "part_0 → reject")
+    app.button(key="send_all").click()
+    wait_for(app, lambda page: cell.snapshot().waiting >= 1)
+    app.button(key="cancel").click()
+    wait_for(app, lambda page: cell.snapshot().waiting == 0)

@@ -57,3 +57,35 @@ def test_impossible_scene_keeps_the_current_one(live):
     assert shot.settings == before.settings and shot.frames
     live.reset(SceneSettings(seed=1))
     wait_for(live, lambda s: s.error is None and s.settings.seed == 1)
+
+
+def test_arm_delivers_on_request(live):
+    live.speed = 8.0
+    wait_for(live, lambda s: s.frames)
+    live.deliver("part_0", "B")
+    live.home()
+    wait_for(live, lambda s: s.doing == "part_0 → B")
+    shot = wait_for(live, lambda s: len(s.log) == 2, timeout=90)
+    assert shot.log == ("arm: home", "part_0: picked from the table, placed in B")
+    assert next(p for p in shot.parts if p["part"] == "part_0")["where"] == "bin B"
+
+
+def test_new_scene_interrupts_the_arm(live):
+    wait_for(live, lambda s: s.frames)
+    live.deliver("part_0", "A")
+    live.deliver("part_1", "A")
+    wait_for(live, lambda s: s.doing)
+    wanted = SceneSettings(seed=9, n_parts=2)
+    live.reset(wanted)
+    shot = wait_for(live, lambda s: s.settings == wanted)
+    assert shot.doing is None and shot.waiting == 0 and shot.log == ()
+
+
+def test_pause_holds_the_arm(live):
+    wait_for(live, lambda s: s.frames)
+    live.deliver("part_0", "A")
+    wait_for(live, lambda s: s.doing)
+    live.playing = False
+    paused = wait_for(live, lambda s: not s.playing)
+    later = wait_for(live, lambda s: s is not paused)
+    assert later.time == paused.time and later.doing
