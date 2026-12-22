@@ -5,9 +5,11 @@ import pytest
 
 from workcell.kinematics import MAX_JOINT_ACCELERATION, MAX_JOINT_SPEED
 from workcell.layout import BINS, HOME_QPOS
+from workcell.offline_planner import OfflinePlanner
 from workcell.scene import Workcell
 from workcell.scripted import deliver
-from workcell.skills import Robot
+from workcell.skills import Robot, Stopped
+from workcell.tools import run_job
 
 
 class RefuseEverything:
@@ -139,3 +141,20 @@ def test_robot_follows_a_scene_reset():
     robot = Robot(Workcell(1, 1, belt=False))
     robot.cell.reset(2, 3, belt=False)
     assert pick_part(robot, "part_2").ok and robot.place("A").ok
+
+
+@pytest.mark.parametrize("moment", [0.3, 2.0, 3.7, 5.4, 7.1, 14.0, 22.5, 28.0, 33.1])
+def test_stops_at_any_moment_and_can_go_on(moment):
+    """While looking, inspecting, picking, carrying and placing."""
+    cell = Workcell(3, 8, varied=True)
+    robot = Robot(cell, should_stop=lambda: cell.time >= moment)
+    with pytest.raises(Stopped):
+        run_job(OfflinePlanner(), "good blue parts to B, damaged to reject", robot)
+    assert cell.time - moment < 0.1
+    held, stopped_at = cell.attached, cell.joint_positions()
+    cell.run(0.5)
+    assert np.abs(cell.joint_positions() - stopped_at).max() < 0.01  # radians
+    assert cell.attached == held
+    robot.should_stop = lambda: False
+    assert (robot.place("A") if held else robot.home()).ok
+    cell.close()

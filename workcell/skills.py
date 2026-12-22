@@ -57,21 +57,28 @@ class _Failed(Exception):
         self.result = SkillResult(False, error, details)
 
 
+class Stopped(Exception):
+    """The operator stopped the robot. It holds still, with whatever is in its cup."""
+
+
 class Robot:
     """The arm, controlled through skills. Each skill runs until it finishes or fails.
 
     `on_step` is called after every control update, for example to record video. `inspector`
-    judges close-ups; the default is a simple image check that needs no AI.
+    judges close-ups; the default is a simple image check that needs no AI. Once `should_stop`
+    returns True, the arm comes to rest and the skill raises `Stopped`.
     """
 
     def __init__(
         self, cell: Cell, shield: Shield = Shield(),
         on_step: Callable[[], None] | None = None, inspector: Inspector = check_close_up,
+        should_stop: Callable[[], bool] = lambda: False,
     ):
         self.cell = cell
         self.shield = shield
         self.on_step = on_step
         self.inspector = inspector  # turns a close-up image into a Verdict
+        self.should_stop = should_stop
         self.close_up: np.ndarray | None = None  # the last one taken
         self._start_scene()
 
@@ -136,7 +143,8 @@ class Robot:
         time does.
         """
         self.thinking_seconds = 0.0
-        with ThreadPoolExecutor(1) as pool:
+        pool = ThreadPoolExecutor(1)
+        try:
             started = time.monotonic()
             answer = pool.submit(think)
             simulated = 0.0
@@ -149,6 +157,8 @@ class Robot:
                     time.sleep(0.005)
             self.thinking_seconds = time.monotonic() - started
             return answer.result()
+        finally:
+            pool.shutdown(wait=False)  # when stopped, do not wait for the answer
 
     def _run(self, skill, *args) -> SkillResult:
         if self._kinematics.model is not self.cell.model:  # the scene was reset
@@ -464,6 +474,9 @@ class Robot:
             self.cell.command_joints(
                 trajectory.qpos(moment) + SERVO_LAG * trajectory.qvel(moment))
             self._tick()
+            if self.should_stop():
+                self._ease_off(trajectory, moment)
+                raise Stopped
             if each is not None:
                 each()
             if until is not None and until():
@@ -484,6 +497,8 @@ class Robot:
 
     def _wait(self, seconds: float) -> None:
         for _ in range(round(seconds / self.cell.control_period)):
+            if self.should_stop():
+                raise Stopped
             self._tick()
 
     def _tick(self) -> None:
