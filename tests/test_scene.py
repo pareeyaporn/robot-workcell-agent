@@ -66,7 +66,10 @@ def test_different_seeds_differ(cell):
 
 
 def test_part_mix(cell):
-    parts = [p for seed in range(100) for p in cell(seed, 8).truth_parts.values()]
+    c, parts = cell(0, 8), []  # one cell, reset: keeping 100 of them takes over 2 GB
+    for seed in range(100):
+        c.reset(seed, 8)
+        parts += c.truth_parts.values()
     assert {p.color for p in parts} == set(scene.COLORS)
     assert {p.shape for p in parts} == set(scene.SHAPES)
     assert {p.defect for p in parts} == {None, *scene.DEFECTS}
