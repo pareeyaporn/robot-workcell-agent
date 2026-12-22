@@ -17,13 +17,18 @@ from PIL import Image
 class EventLog:
     """Keeps every event in `events`, and writes them to a file if given a path."""
 
-    def __init__(self, path: Path | None = None, on_event=None):
+    def __init__(self, path: Path | None = None, on_event=None, on_start=None):
         self.events: list[dict] = []
         self.path = path
         self._on_event = on_event
+        self._on_start = on_start  # called with a tool and its arguments before it runs
         if path:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("")
+
+    def starting(self, tool: str, arguments: dict) -> None:
+        if self._on_start:
+            self._on_start(tool, arguments)
 
     def add(self, kind: str, time: float, image: np.ndarray | None = None, **details) -> dict:
         event = {"step": len(self.events) + 1, "time": round(time, 2), "kind": kind, **details}

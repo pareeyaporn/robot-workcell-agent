@@ -9,6 +9,13 @@ from streamlit.testing.v1 import AppTest
 APP = str(Path(__file__).parent.parent / "app.py")
 
 
+@pytest.fixture(autouse=True)
+def jobs(tmp_path, monkeypatch):
+    """Keep the jobs that tests run out of the project's own folder."""
+    monkeypatch.setenv("WORKCELL_JOBS", str(tmp_path / "jobs"))
+    return tmp_path / "jobs"
+
+
 @pytest.fixture
 def app():
     st.cache_resource.clear()
@@ -109,3 +116,65 @@ def test_sending_the_arm(app):
     wait_for(app, lambda page: cell.snapshot().waiting >= 1)
     app.button(key="cancel").click()
     wait_for(app, lambda page: cell.snapshot().waiting == 0)
+
+
+def score(page, label):
+    return next(m.value for m in page.metric if m.label == label)
+
+
+def test_an_instruction_runs_and_can_be_replayed(app, jobs):
+    cell = page_cell()
+    app.segmented_control(key="speed").set_value(4.0)
+    app.slider(key="n_parts").set_value(2)
+    app.toggle(key="belt").set_value(False).run()
+    cell.wait_until_ready()
+    app.pills(key="example").set_value("good blue parts to B, damaged to reject").run()
+    assert app.text_input(key="instruction").value == "good blue parts to B, damaged to reject"
+    app.text_input(key="instruction").set_value("put all parts in A").run()
+    app.button(key="run").click()
+    wait_for(app, lambda page: score(page, "Job") == "Done", timeout=180)
+    assert score(app, "Parts sorted") == "2"
+    assert [p["where"] for p in cell.snapshot().parts] == ["bin A", "bin A"]
+
+    app.segmented_control(key="page").set_value("Replay").run()
+    assert not app.exception and score(app, "Parts sorted") == "0"  # from the first step
+    app.slider(key="replay_step").set_value(app.slider(key="replay_step").max).run()
+    assert not app.exception
+    assert score(app, "Job") == "Done" and score(app, "Parts sorted") == "2"
+
+
+def test_replay_without_saved_jobs(app):
+    app.segmented_control(key="page").set_value("Replay").run()
+    assert "No saved jobs" in app.info[0].value
+
+
+def test_stopping_and_putting_the_held_part_down(app):
+    cell = page_cell()
+    app.text_input(key="instruction").set_value("put all parts in A").run()
+    app.button(key="run").click()
+    wait_for(app, lambda page: cell.snapshot().holding, timeout=90)
+    app.button(key="stop").click()
+    wait_for(app, lambda page: page.warning)
+    assert score(app, "Job") == "Stopped"
+    app.button(key="put_B").click()
+    wait_for(app, lambda page: not cell.snapshot().holding and not cell.snapshot().doing, 90)
+    assert sum(p["where"] == "bin B" for p in cell.snapshot().parts) == 1
+
+
+def test_stop_wins_when_clicked_together_with_run(app):
+    app.text_input(key="instruction").set_value("put all parts in A").run()
+    app.button(key="run").click()
+    app.button(key="stop").click().run()
+    shot = page_cell().snapshot()
+    assert shot.doing is None and shot.waiting == 0 and not shot.events
+
+
+def test_typing_stop_stops_the_arm(app):
+    cell = page_cell()
+    app.text_input(key="instruction").set_value("put all parts in A").run()
+    app.button(key="run").click()
+    wait_for(app, lambda page: cell.snapshot().doing)
+    app.text_input(key="instruction").set_value("Stop!").run()
+    app.button(key="run").click()
+    wait_for(app, lambda page: score(page, "Job") == "Stopped")
+    assert cell.snapshot().waiting == 0

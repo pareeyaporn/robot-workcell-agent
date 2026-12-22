@@ -106,6 +106,7 @@ class Toolbox:
         if problem:
             result = {"ok": False, "error": "bad_call", "message": problem}
         else:
+            self.log.starting(tool, arguments)
             result = getattr(self, f"_{tool}")(**arguments)
         photo = self.robot.close_up if tool == "inspect" and result["ok"] else None
         self.log.add("tool", started, photo, tool=tool, args=arguments, result=result,

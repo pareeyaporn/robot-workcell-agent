@@ -13,7 +13,7 @@
 | 🏭 | Workcell: arm, bins, conveyor, parts with defects, three cameras | ✅ Works |
 | 🦾 | Skills: home, pick (still and moving parts), place | ✅ Works |
 | 🛡️ | Safety shield: joint limits, speed, workspace, clearance | 🟡 First version |
-| 🖥️ | Dashboard: live cameras, scene controls, send the arm to a part | 🟡 First version |
+| 🖥️ | Mission control: type an instruction, watch the job live, stop it, replay it | ✅ Works, without voice |
 | 👀 | Finding parts with the overhead camera: color, shape, position, belt speed | ✅ Works |
 | 🔍 | Defect inspection with the wrist camera, also on the moving belt | ✅ Works, with a simple image check or an AI vision model |
 | 🧠 | Planner: plain-English instructions to finished jobs | ✅ Works, with an AI model or offline rules |
@@ -54,7 +54,7 @@ How the code fits together. Dashed boxes are planned. The Claude API is used onl
 flowchart TB
     subgraph UI["1 · Interfaces"]
         DEMO["Demo command<br/>demo.py"]
-        DASH["Dashboard<br/>app.py, live.py"]
+        DASH["Mission control<br/>app.py, live.py, mission.py"]
         VOICE["Voice<br/>voice.py"]:::planned
     end
     subgraph PLAN["2 · Planning: what to do next"]
@@ -86,7 +86,9 @@ flowchart TB
 
     DEMO -->|instruction| PLANNERS
     BENCH -->|test instructions| PLANNERS
-    DASH -->|buttons| SCRIPT
+    DASH -->|instruction, stop| PLANNERS
+    DASH -->|manual buttons| SCRIPT
+    LOG -->|steps, replay| DASH
     VOICE -.-> PLANNERS
     PLANNERS <-->|tool calls, results| TOOLS
     PLANNERS <-.->|AI only| CLAUDE
@@ -136,8 +138,10 @@ Below, each component says what is built (✅), partly built (🟡) or planned (
   - ⬜ predicted collisions, forbidden zones (for example "never pass over the operator area"), a maximum number of actions
 - ⬜ **Chaos mode:** configurable failure injection (pick slips, blocked bins, camera noise, a part knocked off the table) to measure recovery.
 - 🟡 **Mission control (Streamlit):**
-  - ✅ live camera feeds, playback and scene controls, and sending the arm to a chosen part and bin
-  - ⬜ voice or text input, the plan as a timeline, a full step log, and KPIs
+  - ✅ type an instruction and watch it happen: live cameras, the parts the robot has found, close-ups, every step, and scores
+  - ✅ a Stop that works at any moment, also while the AI is thinking. The arm comes to rest along its checked path and keeps hold of a part it carries
+  - ✅ replay of any saved job, step by step
+  - ⬜ voice input, the plan before the first move, and accuracy (which needs the benchmark's checkers)
 
 ---
 
@@ -224,7 +228,7 @@ pip install -r requirements.txt
 export MUJOCO_GL=egl                                  # headless Linux only; skip this on macOS
 python -m workcell.demo --week1                       # scripted run, saved to outputs/week1.mp4
 python -m workcell.demo "good blue parts to B, damaged to reject"   # offline planner, no key; saves a video
-streamlit run app.py                                  # dashboard: watch, and send the arm yourself
+streamlit run app.py                                  # mission control: type an instruction and watch
 ```
 
 **To work on the code**, install the test tools too. GitHub runs the same checks on every push:
@@ -261,7 +265,7 @@ See [TASKS.md](TASKS.md). Next after v1: a real low-cost arm (SO-101 with LeRobo
 
 ## ⚠️ Limitations
 - It is a simulation. Suction currently holds any part it touches, while a real cup can leak or slip.
-- The Week 1 demo and the dashboard buttons are told where the parts are; they do not use the camera yet.
+- The Week 1 demo and the dashboard's "Move parts by hand" are told where the parts are. Typed instructions use only the cameras.
 
 ## 📄 License
 [MIT](LICENSE). The Franka Panda model in `workcell/assets/franka_emika_panda/` comes from Google DeepMind's [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie) and keeps its own [Apache-2.0 license](workcell/assets/franka_emika_panda/LICENSE).

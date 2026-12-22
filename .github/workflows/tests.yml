@@ -16,7 +16,8 @@ jobs:
       matrix:  # drawing without a graphics card is slow, so the tests run side by side
         tests:
           - test_kinematics test_safety test_skills test_belt_picking
-          - test_smoke test_scene test_cell test_demo test_live test_app
+          - test_smoke test_scene test_cell test_demo test_mission
+          - test_live test_app
           - test_perception
           - test_inspection
           - test_agent
