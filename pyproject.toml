@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "robot-workcell-agent"
+version = "0.2.0"
+description = "Talk to a robot: an AI agent that runs a simulated robot workcell"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+dynamic = ["dependencies", "optional-dependencies"]
+
+[tool.setuptools]
+packages = ["workcell"]
+
+[tool.setuptools.package-data]
+workcell = ["assets/**/*"]
+
+[tool.setuptools.dynamic]
+dependencies = { file = ["requirements.txt"] }
+optional-dependencies.dev = { file = ["requirements-dev.txt"] }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
+ignore = ["B008", "B905"]  # frozen defaults such as Shield() are safe; zip of equal lengths
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["B023"]  # lambdas in loops that are called at once
+
+[tool.mypy]
+files = ["workcell", "app.py"]
+check_untyped_defs = true
+
+[[tool.mypy.overrides]]
+module = ["mujoco.*", "imageio.*", "cv2.*"]
+ignore_missing_imports = true

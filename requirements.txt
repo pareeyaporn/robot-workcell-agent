@@ -8,4 +8,3 @@ imageio-ffmpeg==0.8.2
 anthropic==2.24.0
 python-dotenv==1.2.4
 streamlit==1.69.0
-pytest==9.2.0
