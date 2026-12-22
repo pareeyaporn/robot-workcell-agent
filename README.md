@@ -48,36 +48,70 @@ The conveyor and perception work today, and the safety shield and mission contro
 
 ## 🏗️ Architecture
 
-The full design. Below it, each component says what is built (✅), partly built (🟡) or planned (⬜).
+How the code fits together. Dashed boxes are planned. The Claude API is used only with `--ai`.
 
+```mermaid
+flowchart TB
+    subgraph UI["1 · Interfaces"]
+        DEMO["Demo command<br/>demo.py"]
+        DASH["Dashboard<br/>app.py, live.py"]
+        VOICE["Voice<br/>voice.py"]:::planned
+    end
+    subgraph PLAN["2 · Planning: what to do next"]
+        PLANNERS["AI planner or offline planner<br/>agent.py"]
+        TOOLS["Toolbox and job memory<br/>agent.py"]
+    end
+    subgraph SKILL["3 · Skills: how to do it"]
+        SCRIPT["Manual control<br/>scripted.py"]
+        ROBOT["look · inspect · pick · place · home<br/>skills.py"]
+    end
+    subgraph SEE["4 · Perception"]
+        FIND["Find and track parts<br/>perception.py"]
+        INSPECT["Check for damage<br/>perception.py or ai.py"]
+    end
+    subgraph MOVE["5 · Motion and safety"]
+        KIN["Plan the path<br/>kinematics.py"]
+        SHIELD{{"Safety shield<br/>safety.py"}}
+    end
+    subgraph SIM["6 · Simulated workcell (MuJoCo)"]
+        CAMS["Cameras<br/>scene.py"]
+        ARM["Arm, belt, bins, parts<br/>scene.py"]
+        CHAOS["Injected failures<br/>chaos.py"]:::planned
+    end
+    subgraph EVAL["7 · Records and scoring"]
+        BENCH["Scoring<br/>bench.py"]
+        LOG[("Event log<br/>log.py")]
+    end
+    CLAUDE(["8 · External: Claude API"]):::external
+
+    DEMO -->|instruction| PLANNERS
+    BENCH -->|test instructions| PLANNERS
+    DASH -->|buttons| SCRIPT
+    VOICE -.-> PLANNERS
+    PLANNERS <-->|tool calls, results| TOOLS
+    PLANNERS <-.->|AI only| CLAUDE
+    TOOLS -->|every step| LOG
+    TOOLS <-->|skill, success or error| ROBOT
+    SCRIPT --> ROBOT
+    ROBOT <-->|parts seen| FIND
+    ROBOT <-->|verdict| INSPECT
+    INSPECT <-.->|AI only| CLAUDE
+    ROBOT -->|target| KIN
+    KIN --> SHIELD
+    SHIELD ==>|approved paths only| ARM
+    FIND <-->|overhead image| CAMS
+    INSPECT <-->|wrist close-up| CAMS
+    CHAOS -.-> ARM
+
+    classDef planned stroke-dasharray:5 5,opacity:0.6
+    classDef external stroke-width:2px
 ```
- 🎙️ voice / ⌨️ text
-        │  Whisper (local speech-to-text)
-        ▼
- ┌────────────────────┐        tool calls         ┌───────────────────────┐
- │   Planner agent    │ ─────────────────────────▶│   🛡️ Safety shield     │
- │  (LLM + tools,     │                           │ checks every action:  │
- │   memory of the    │ ◀── results, errors, ──── │ limits, collisions,   │
- │   current job)     │     observations          │ forbidden zones, rate │
- └────────────────────┘                           └──────────┬────────────┘
-        ▲                                                    │ approved
-        │ observations                                       ▼
- ┌────────────────────┐                           ┌───────────────────────┐
- │   👀 Perception     │◀── camera images ───────── │   🦾 Skills            │
- │ 1. color + shape    │                           │ look · inspect · pick │
- │    detection (CV)   │                           │ place · track_belt ·  │
- │ 2. close-up defect  │                           │ home · report         │
- │    check (VLM)      │                           └──────────┬────────────┘
- └────────────────────┘                                      │ joint commands
-        ▲                                                    ▼
-        │                                         ┌───────────────────────┐
-        └────────────── renders ───────────────── │  🏭 MuJoCo workcell    │
-                                                  │ 7-joint arm + suction │
-                                                  │ conveyor · bins ·     │
-                                                  │ parts · 3 cameras     │
-                                                  └───────────────────────┘
-                     every step ──▶ 📒 event log ──▶ 🖥️ mission control + 📊 benchmark
-```
+
+- **One way to the arm:** every motion passes the safety shield, whoever asked for it.
+- **Two planners, same tools:** the AI and offline planners can be swapped, and so can the two damage checks.
+- **No peeking:** the planners know only what the cameras see. The simulator's true positions go only to scoring and to the manual controls (not drawn).
+
+Below, each component says what is built (✅), partly built (🟡) or planned (⬜).
 
 ### Components
 - ✅ **Workcell simulation (MuJoCo):** a 7-joint robot arm (Franka Panda model from MuJoCo Menagerie) with a suction gripper, a conveyor belt, three bins (A, B, Reject), and randomly generated parts in three colors and two shapes. Some parts carry visible defects (scratches, chips, cracks). Three cameras: overhead, wrist, and a cinematic front view.
