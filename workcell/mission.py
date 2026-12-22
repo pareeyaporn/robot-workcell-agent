@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import cv2
@@ -27,6 +27,11 @@ class Step:
     mark: str  # "ok", "failed", "recovered", "blocked", "thinking" or "stopped"
     text: str
     image: str | None = None  # a close-up, relative to the log's folder
+    detail: str = ""
+    why: str = ""  # the planner's reason, and what an inspection saw
+    kind: str = ""  # the tool, or the kind of event
+    damaged: bool = False
+    tries: int = 1  # how often this failed in a row
 
 
 @dataclass
@@ -37,13 +42,15 @@ class Board:
     planner: str = ""
     state: str = "running"  # running, done, unfinished, refused or stopped
     summary: str = ""
-    seconds: float = 0.0  # simulated
+    started: float = 0.0  # simulated time
+    seconds: float = 0.0  # simulated, since then
     steps: list[Step] = field(default_factory=list)
     parts: dict[str, dict] = field(default_factory=dict)
     placed: int = 0
     damaged: int = 0
     recovered: int = 0
     blocked: int = 0  # motions that the safety shield refused
+    held: str | None = None  # the part in the cup
 
     @property
     def per_minute(self) -> float | None:
@@ -64,14 +71,12 @@ def read_log(path: Path) -> list[dict]:
 def follow(events: Iterable[dict]) -> Board:
     """Work out the state of a job from its events."""
     board = Board()
-    started = 0.0
-    held: str | None = None
     failed: set[tuple[str, str | None]] = set()  # (tool, part) that went wrong before
     for event in events:
         kind = event["kind"]
-        board.seconds = round(event["time"] + event.get("seconds", 0.0) - started, 2)
+        board.seconds = round(event["time"] + event.get("seconds", 0.0) - board.started, 2)
         if kind == "instruction":
-            started, board.seconds = event["time"], 0.0
+            board.started, board.seconds = event["time"], 0.0
             board.instruction, board.planner = event["instruction"], event["planner"]
             continue
         if kind == "end":
@@ -79,13 +84,19 @@ def follow(events: Iterable[dict]) -> Board:
                            "stopped" if event.get("problem") == "stopped" else
                            "done" if event["ok"] else "unfinished")
             board.summary = event["summary"]
+            if event.get("held"):
+                board.held = event["held"]
+                if board.held in board.parts:
+                    board.parts[board.held]["now"] = "in the cup"
             if board.state == "stopped":
-                board.steps.append(Step(event["step"], event["time"], "stopped", event["summary"]))
+                board.steps.append(Step(event["step"], event["time"], "stopped", "Stopped",
+                                        detail=event["summary"], why="Someone pressed Stop.",
+                                        kind="end"))
             continue
         mark = "thinking"
         if kind == "tool":
             tool, given, result = event["tool"], event["args"], event["result"]
-            part = given.get("part_id", held if tool == "place" else None)
+            part = given.get("part_id", board.held if tool == "place" else None)
             mark = "ok" if result["ok"] else "failed"
             if result.get("error") == "unsafe":
                 mark = "blocked"
@@ -96,18 +107,31 @@ def follow(events: Iterable[dict]) -> Board:
                 failed.discard((tool, part))
                 board.recovered += 1
                 mark = "recovered"
-            held = _update_parts(board, tool, given, result, part, held)
+            _update_parts(board, tool, given, result, part)
             if tool == "report" and given.get("refused"):
                 board.state = "refused"
-        text = describe(event)
-        if text:
-            board.steps.append(Step(event["step"], event["time"], mark, text, event.get("image")))
+            if tool == "wait" or tool == "look" and any(s.kind == "look" for s in board.steps):
+                continue  # it looks all the time: only the first is worth a line
+            text, detail = _tell(event, board, part)
+            seen = result.get("reason", "") if tool == "inspect" else ""
+            why = " ".join(filter(None, [event.get("why"), seen and "The wrist camera saw: "
+                                         f"{seen.replace('mm2', 'mm²')}."]))
+            step = Step(event["step"], event["time"], mark, text, event.get("image"),
+                        detail, why, tool, bool(result.get("defect")))
+            last = board.steps[-1] if board.steps else None
+            if last and mark == "failed" and (last.mark, last.text, last.detail) == (
+                    mark, text, detail):  # one line for the same failure again
+                step = replace(step, number=last.number, time=last.time, tries=last.tries + 1)
+                board.steps.pop()
+            board.steps.append(step)
+        elif event["seconds"] >= 0.1:
+            board.steps.append(Step(event["step"], event["time"], mark,
+                                    f"Thought for {event['seconds']:.1f} s", kind=kind))
     return board
 
 
-def _update_parts(board: Board, tool: str, given: dict, result: dict, part: str | None,
-                  held: str | None) -> str | None:
-    """Note what a tool did to the parts. Returns the part that is held now."""
+def _update_parts(board: Board, tool: str, given: dict, result: dict, part: str | None) -> None:
+    """Note what a tool did to the parts."""
     if tool == "look" and result["ok"]:
         for seen in result["parts"]:
             board.parts.setdefault(seen["id"], {
@@ -118,7 +142,7 @@ def _update_parts(board: Board, tool: str, given: dict, result: dict, part: str 
         row["damage"] = result["type"] if result["defect"] else "none"
         board.damaged += bool(result["defect"])
     if tool == "pick" and result["ok"]:
-        held = part
+        board.held = part
         if row:
             row["now"] = "in the cup"
     if tool == "place":
@@ -126,10 +150,58 @@ def _update_parts(board: Board, tool: str, given: dict, result: dict, part: str 
             board.placed += 1
         if row:
             row["now"] = f"bin {given['bin']}" if result["ok"] else "lost"
-        held = None
+        board.held = None
     if tool == "skip" and result["ok"] and row:
         row["now"] = f"left ({given['reason']})"
-    return held
+
+
+ERRORS = {
+    "unsafe": "The safety shield refused this motion.",
+    "too_late": "It had already passed. It will stop at the end of the belt.",
+    "nothing_there": "The cup did not touch a part.",
+    "unknown_part": "The robot does not know this part.",
+    "not_seen": "The part had moved.",
+    "unreachable": "The arm cannot reach that spot.",
+}
+DOING = {"look": "Looking over the cell", "inspect": "Checking {part}",
+         "pick": "Picking up {part}", "place": "Placing in {bin}", "skip": "Leaving {part}",
+         "wait": "Waiting for the belt", "home": "Moving the arm aside", "report": "Finishing"}
+DONE = {"look": "Looked over the cell", "inspect": "Checked {part}", "pick": "Picked up {part}",
+        "place": "Placed in {bin}", "skip": "Left {part}", "wait": "Waited",
+        "home": "Moved the arm aside", "report": "Finished"}
+FAILED = {"look": "Could not look", "inspect": "Could not check {part}",
+          "pick": "Could not pick up {part}", "place": "Could not place it in {bin}",
+          "skip": "Could not leave {part}", "home": "Could not move aside"}
+
+
+def _fill(phrase: str, board: Board, given: dict, part: str | None) -> str:
+    row = board.parts.get(part or "")
+    name = f"{part}, {row['color']} {row['shape']}" if row else part or "a part"
+    bin_name = "Reject" if given.get("bin") == "reject" else given.get("bin", "a bin")
+    return phrase.format(part=name, bin=bin_name)
+
+
+def doing(board: Board, tool: str, given: dict) -> str:
+    """What the robot is doing now, in words."""
+    return _fill(DOING.get(tool, tool), board, given, given.get("part_id"))
+
+
+def _tell(event: dict, board: Board, part: str | None) -> tuple[str, str]:
+    """A finished step in words, and a detail about it."""
+    tool, given, result = event["tool"], event["args"], event["result"]
+    if not result["ok"]:
+        return (_fill(FAILED.get(tool, f"{tool} failed"), board, given, part),
+                ERRORS.get(result["error"], result.get("message", result["error"])))
+    if tool == "report":
+        return "Refused" if given.get("refused") else "Finished", given.get("summary", "")
+    if tool == "inspect":
+        sure = f"{result['confidence']:.0%} sure"
+        if result["defect"]:
+            found = f"{result['type'].capitalize()} found on {{part}}"
+            return _fill(found, board, given, part), f"Damaged, {sure}"
+        return _fill(DONE[tool], board, given, part), f"No damage, {sure}"
+    return (_fill(DONE.get(tool, tool), board, given, part),
+            given["reason"].capitalize() if tool == "skip" else "")
 
 
 def describe(event: dict) -> str | None:
@@ -152,6 +224,14 @@ def describe(event: dict) -> str | None:
     return text
 
 
+def where_now(part: dict, seen_at: float, now: float) -> tuple[float, float, float]:
+    """The center of a part from the latest look, if it kept moving with the belt."""
+    y = part["y"]
+    if part["speed"]:
+        y = min(y + part["speed"] * (now - seen_at), max(y, BELT_END))
+    return part["x"], y, (BELT_TOP if part["on_belt"] else 0.0) + PART_HALF_HEIGHT
+
+
 def last_seen(events: Iterable[dict]) -> tuple[float, list[dict]]:
     """The time and parts of the latest look, without the parts picked up since."""
     time, parts = 0.0, []
@@ -170,12 +250,9 @@ def draw_parts(image: np.ndarray, camera: Camera, seen_at: float, parts: list[di
     """Outline what the robot believes is there on an overhead image."""
     image = image.copy()
     for part in parts:
-        y = part["y"]
-        if part["speed"]:
-            y = min(y + part["speed"] * (now - seen_at), max(y, BELT_END))
-        z = (BELT_TOP if part["on_belt"] else 0.0) + PART_HALF_HEIGHT
+        x, y, z = where_now(part, seen_at, now)
         half = 0.032
-        corners = [(part["x"] + dx, y + dy, z) for dx in (-half, half) for dy in (-half, half)]
+        corners = [(x + dx, y + dy, z) for dx in (-half, half) for dy in (-half, half)]
         pixels = camera.to_pixels(np.array(corners))
         (left, top), (right, bottom) = pixels.min(axis=0), pixels.max(axis=0)
         damage = board.parts.get(part["id"], {}).get("damage", "not checked")

@@ -51,6 +51,10 @@ class Camera:
         return np.stack([self.size[0] / 2 + local[:, 0] * scale - 0.5,
                          self.size[1] / 2 - local[:, 1] * scale - 0.5], axis=1)
 
+    def depth(self, points: np.ndarray) -> np.ndarray:
+        """How far in front of the camera points are. Negative if behind it."""
+        return -((np.atleast_2d(points) - self.position) @ self._rotation)[:, 2]
+
     def to_plane(self, pixel, height: float) -> np.ndarray:
         """The (x, y) where the line of sight through a pixel crosses a height."""
         local = np.array([(pixel[0] + 0.5 - self.size[0] / 2) / self._focal,

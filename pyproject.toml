@@ -16,7 +16,7 @@ dynamic = ["dependencies", "optional-dependencies"]
 packages = ["workcell"]
 
 [tool.setuptools.package-data]
-workcell = ["assets/**/*"]
+workcell = ["assets/**/*", "web/*"]
 
 [tool.setuptools.dynamic]
 dependencies = { file = ["requirements.txt"] }
@@ -38,7 +38,7 @@ ignore = ["B008", "B905"]  # frozen defaults such as Shield() are safe; zip of e
 "tests/*" = ["B023"]  # lambdas in loops that are called at once
 
 [tool.mypy]
-files = ["workcell", "app.py"]
+files = ["workcell"]
 check_untyped_defs = true
 
 [[tool.mypy.overrides]]

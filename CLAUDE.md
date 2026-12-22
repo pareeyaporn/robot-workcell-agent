@@ -17,10 +17,10 @@ Read TASKS.md first: it is the build plan, and its checkboxes are the source of 
   - cell: `layout` (all measurements), `cell` (the interface the skills use), `scene` (the MuJoCo version of it)
   - robot: `kinematics`, `safety`, `skills`, `perception` (find and track parts), `inspection` (check for damage)
   - planning: `tools` (toolbox, job memory, `run_job`), `offline_planner`, `ai_planner`, `ai` (model requests)
-  - running it: `demo`, `live` (dashboard runner), `mission` (turns the event log into steps and scores), `scripted`, `bench`, `log`; `chaos` and `voice` are still to do
+  - running it: `demo`, `server` and `web/` (the dashboard and its page), `live` (runs the cell for it), `replay` and `recording` (saved jobs), `views` (its cameras and drawings), `mission` (turns the event log into steps, reasons and scores), `scripted`, `bench`, `log`; `chaos` and `voice` are still to do
 - `tests/` pytest
 - `docs/` images, GIFs, notes
-- `app.py` mission-control dashboard. Each live section (`st.fragment`) needs its own container, made at the top of every run: otherwise the page can go blank. Check changes in a real browser; the page tests cannot see that
+- Mission control: `python -m workcell.server`. Plain HTML, CSS and JavaScript, with no build step and nothing loaded from the internet. Stop must be reachable at all times, so nothing may cover it. The server listens on this computer only and refuses other websites, because a request can move the robot and spend money on AI. Check changes in a real browser; the tests cannot see the page
 - `docs/results/` benchmark outputs and charts (Week 4)
 
 ## Rendering
