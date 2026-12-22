@@ -148,8 +148,8 @@ Found when reviewing Week 2. All the AI runs together have a spending limit, agr
   - *Done when:* 10 spoken test instructions transcribed and executed correctly
 
 ### 3.4 Staying in control (build this first)
-- [ ] Type an instruction in the dashboard and watch the job run (moved up from 4.2)
-- [ ] Stop button and "stop": the arm eases to a halt at once, without waiting for the AI or for the current step
+- [x] Type an instruction in the dashboard and watch the job run (moved up from 4.2)
+- [x] Stop button and "stop": the arm eases to a halt at once, without waiting for the AI or for the current step
 - [ ] Change the instruction during a job ("actually, put those in B"): keep the job memory, and plan again
 - [ ] Ask one short question when the request is unclear and a wrong guess would matter; otherwise state the assumption
 - [ ] Show the plan before the first move
@@ -176,11 +176,13 @@ Found when reviewing Week 2. All the AI runs together have a spending limit, agr
 
 ### 4.2 Mission control (Streamlit)
 - [x] Early version: live cameras, play, pause, speed and new scenes (`app.py`)
-- [ ] Input: microphone button and example tasks (the text box comes in 3.4)
-- [ ] Live panels: overhead camera with detection boxes, wrist close-ups with inspection verdicts, front cinematic view
-- [ ] Plan timeline and step log (✓ success, ✗ failure, 🔁 recovered, 🛡️ blocked by the shield)
-- [ ] KPI tiles: parts sorted, accuracy, throughput, recoveries, safety blocks
-- [ ] Replay mode: load any event log and replay a run
+- [x] Input: example tasks (the text box is in 3.4)
+- [ ] Input: microphone button (needs 3.3)
+- [x] Live panels: overhead camera with detection boxes, wrist close-ups with inspection verdicts, front cinematic view
+- [x] Step log (✓ success, ✗ failure, 🔁 recovered, 🛡️ blocked by the shield)
+- [x] KPI tiles: parts sorted, throughput, damaged parts found, recoveries, safety blocks
+- [ ] KPI tile: accuracy (needs the checkers from 4.1, as the robot cannot know whether it was right)
+- [x] Replay mode: load any event log and replay a run
   - *Done when:* a full job runs live in the dashboard without errors
 
 ### 4.3 Launch

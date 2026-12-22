@@ -17,10 +17,10 @@ Read TASKS.md first: it is the build plan, and its checkboxes are the source of 
   - cell: `layout` (all measurements), `cell` (the interface the skills use), `scene` (the MuJoCo version of it)
   - robot: `kinematics`, `safety`, `skills`, `perception` (find and track parts), `inspection` (check for damage)
   - planning: `tools` (toolbox, job memory, `run_job`), `offline_planner`, `ai_planner`, `ai` (model requests)
-  - running it: `demo`, `live` (dashboard runner), `scripted`, `bench`, `log`; `chaos` and `voice` are still to do
+  - running it: `demo`, `live` (dashboard runner), `mission` (turns the event log into steps and scores), `scripted`, `bench`, `log`; `chaos` and `voice` are still to do
 - `tests/` pytest
 - `docs/` images, GIFs, notes
-- `app.py` mission-control dashboard (Week 4)
+- `app.py` mission-control dashboard. Each live section (`st.fragment`) needs its own container, made at the top of every run: otherwise the page can go blank. Check changes in a real browser; the page tests cannot see that
 - `docs/results/` benchmark outputs and charts (Week 4)
 
 ## Rendering
