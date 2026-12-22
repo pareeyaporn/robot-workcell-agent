@@ -18,6 +18,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from workcell.inspection import Inspector, check_close_up
 from workcell.log import EventLog
+from workcell.mission import describe
 from workcell.offline_planner import OfflinePlanner
 from workcell.scene import Workcell
 from workcell.scripted import deliver, visible_from
@@ -131,26 +132,6 @@ class Dashboard:
         for i, line in enumerate(self._lines[-self.LINES:]):
             pen.text((20, 530 + 20 * i), line, font=self._fonts[15], fill=(214, 220, 228))
         return np.asarray(page)
-
-
-def describe(event: dict) -> str | None:
-    """One line about a step, or None for steps not worth showing."""
-    if event["kind"] == "thinking":
-        return f"(thought for {event['seconds']:.1f} s)" if event["seconds"] >= 0.1 else None
-    if event["kind"] != "tool" or event["tool"] in ("look", "wait"):
-        return None
-    tool, given, result = event["tool"], event["args"], event["result"]
-    if tool == "report":
-        return result.get("message") or f"report: {given.get('summary', '')}"
-    text = f"{tool} {' '.join(str(v) for v in given.values())}".strip()
-    if not result["ok"]:
-        return f"{text}: failed, {result['error']}"
-    if tool == "inspect":
-        found = f"{result['type']} ({result['confidence']:.0%})" if result["defect"] else "good"
-        return f"{text}, {result['color']} {result['shape']}: {found}"
-    if tool == "pick":
-        return f"{text}, {result['color']} {result['shape']}"
-    return text
 
 
 def follow_instruction(

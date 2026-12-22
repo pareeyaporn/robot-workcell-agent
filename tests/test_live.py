@@ -1,8 +1,11 @@
+import threading
 import time
 
 import pytest
 
+from workcell import ai, ai_planner
 from workcell.live import LiveCell, SceneSettings
+from workcell.mission import follow, read_log
 
 
 @pytest.fixture
@@ -89,3 +92,77 @@ def test_pause_holds_the_arm(live):
     paused = wait_for(live, lambda s: not s.playing)
     later = wait_for(live, lambda s: s is not paused)
     assert later.time == paused.time and later.doing
+
+
+def test_an_instruction_is_carried_out_and_saved(tmp_path):
+    live = LiveCell(SceneSettings(seed=3, n_parts=2, belt=False), save_to=tmp_path)
+    try:
+        live.speed = 8.0
+        live.instruct("put all parts in B")
+        shot = wait_for(live, lambda s: follow(s.events).state == "done", timeout=180)
+        assert [p["where"] for p in shot.parts] == ["bin B", "bin B"]
+        assert "seen" in shot.frames
+        (log,) = tmp_path.glob("*/job.jsonl")
+        assert follow(read_log(log)) == follow(shot.events)
+        assert list(log.parent.glob("step_*_front.jpg"))
+    finally:
+        live.stop()
+
+
+def test_stop_halts_the_arm_and_clears_the_line(live):
+    wait_for(live, lambda s: s.frames)
+    live.instruct("put all parts in A")
+    live.home()
+    wait_for(live, lambda s: s.step and s.step.startswith("pick"))
+    live.stop_job()
+    asked = time.monotonic()
+    shot = wait_for(live, lambda s: s.doing is None)
+    assert time.monotonic() - asked < 2
+    assert shot.waiting == 0 and follow(shot.events).state == "stopped"
+    live.home()  # it can go on afterwards
+    wait_for(live, lambda s: s.log[0] == "arm: home", timeout=60)
+
+
+def test_stop_works_while_paused(live):
+    wait_for(live, lambda s: s.frames)
+    live.instruct("put all parts in A")
+    wait_for(live, lambda s: s.doing)
+    live.playing = False
+    wait_for(live, lambda s: not s.playing)
+    live.stop_job()
+    wait_for(live, lambda s: s.doing is None)
+
+
+def test_stop_does_not_wait_for_the_ai(live, monkeypatch):
+    answer = threading.Event()
+    asked = threading.Event()
+
+    def slow(*args, **kwargs):
+        asked.set()
+        answer.wait(30)
+        raise ai.AIError("too late")
+
+    monkeypatch.setattr(ai, "make_client", lambda: object())
+    monkeypatch.setattr(ai_planner.ai, "ask", slow)
+    wait_for(live, lambda s: s.frames)
+    live.instruct("clean up", ai=True)
+    assert asked.wait(10)
+    live.stop_job()
+    shot = wait_for(live, lambda s: s.doing is None and s.events, timeout=5)
+    answer.set()
+    assert follow(shot.events).state == "stopped"
+
+
+def test_a_new_job_waits_for_the_held_part(live):
+    live.speed = 8.0
+    wait_for(live, lambda s: s.frames)
+    live.instruct("put all parts in A")
+    wait_for(live, lambda s: s.holding, timeout=90)
+    live.stop_job()
+    wait_for(live, lambda s: s.doing is None)
+    live.instruct("put all parts in B")
+    shot = wait_for(live, lambda s: "still holds" in s.log[0])
+    assert shot.holding
+    live.put_down("reject")
+    shot = wait_for(live, lambda s: not s.holding and s.doing is None, timeout=60)
+    assert "in the cup" not in {p["now"] for p in follow(shot.events).parts.values()}

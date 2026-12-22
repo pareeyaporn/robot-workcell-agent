@@ -6,7 +6,7 @@ import pytest
 
 MODULES = [
     "layout", "cell", "scene", "kinematics", "skills", "perception", "inspection", "tools",
-    "offline_planner", "ai_planner", "ai", "live", "scripted", "demo",
+    "offline_planner", "ai_planner", "ai", "live", "mission", "scripted", "demo",
     "safety", "chaos", "bench", "voice", "log",
 ]
 
