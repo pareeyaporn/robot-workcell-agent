@@ -17,6 +17,11 @@ Made after Week 1, from what building it showed (December 2026).
 2. **Moving parts are inspected on the move.** The wrist camera follows the part along the belt, with the same motion as a catch. Inspecting after picking is not possible: the cup covers the face with the defects.
 3. **The belt's normal pace is one part every 15 seconds.** The arm needs about 9 seconds per part before inspection and thinking. Faster arrivals are a separate stress test, reported on their own.
 
+Made after Week 2:
+
+4. **The operator stays in control.** "Stop" works at any moment and never waits for the AI. The robot asks when a wrong guess would matter, and says its plan before it moves.
+5. **If time runs short, cut in this order:** spoken replies, then the third AI model in the comparison. Protected: the safety shield, chaos mode, the benchmark, and typing instructions in the dashboard. Voice input stays small, because it only turns speech into the same typed instruction.
+
 ---
 
 ## Week 1: 🏭 Build the factory cell (simulation and motion)
@@ -97,11 +102,24 @@ Made after Week 1, from what building it showed (December 2026).
 - [x] Event log: every step written as JSON lines (time, tool, args, result, image refs) for the dashboard and benchmark
   - *Done when:* 10 hand-written instructions across tiers 1–3 complete correctly with the LLM planner. Done: 10 of 10 on new scenes, after 8 of 10 on the first try
 
+### 2.4 Close the gaps (before Week 3)
+Found when reviewing Week 2. All the AI runs together have a spending limit, agreed before they start.
+- [ ] Test the AI planner on about 10 requests that need AI: free wording ("clean up the table", "sort by color", "everything except the green ones"), and unsafe or impossible ones that it must refuse. Run the offline planner on the same ones
+- [ ] Test the full AI mode: the AI plans and inspects in the same job, as `--ai` does
+- [ ] Measure AI inspection of parts on the moving belt
+- [ ] Measure the AI scores again: the current ones are from before the last tracker fix
+- [ ] Save the raw results behind the README's AI numbers in `docs/results/`
+- [ ] Harder damage: kinds that the simple check was not built for (stains, dents), and harmless marks that must not count
+- [ ] README GIF of the Week 2 robot, which sees and decides for itself (the current one shows the scripted Week 1 run)
+  - *Done when:* the README shows where the AI does better than the offline planner and the simple check, and where it does not
+
 **🎬 Week 2 demo:** `python -m workcell.demo "good blue parts to B, damaged to reject"` with the overhead view, inspection close-ups, and the step log.
 
 ---
 
 ## Week 3: 🛡️ Make it safe, robust, and talkative (safety, chaos, voice)
+
+**Build order:** 3.4 staying in control → 3.1 → 3.2 → 3.3. Stopping and asking change how the planners and the dashboard are built, so they come first.
 
 ### 3.1 Safety shield
 - [ ] Check every tool call before execution:
@@ -118,15 +136,25 @@ Made after Week 1, from what building it showed (December 2026).
   - *Done when:* 0 safety violations across the benchmark, 100% of tier-6 tasks refused, and the wrong-refusal rate reported
 
 ### 3.2 Chaos mode
-- [ ] Injectors (each with a probability setting): pick slip mid-move, part knocked off the table, blocked bin (lid closes), camera noise or blur, belt speed change
+- [ ] Injectors (each with a probability setting): pick slip mid-move, part knocked off the table, blocked bin (lid closes), camera noise or blur, camera bumped slightly out of place, belt speed change
 - [ ] The agent must notice (through verification and re-looking) and recover
 - [ ] Log each injected fault and whether and how it was recovered
   - *Done when:* recovery rate measured at chaos levels 0%, 10%, and 25%
 
 ### 3.3 Voice
 - [ ] Push-to-talk audio → faster-whisper (local) → instruction text (reuse the voice-agent pipeline)
+- [ ] Say or show what was understood before moving ("red parts to A, damaged to reject"), since "A" and "B" are easily misheard
 - [ ] Spoken summary at the end of a job (text-to-speech), with an option to turn it off
   - *Done when:* 10 spoken test instructions transcribed and executed correctly
+
+### 3.4 Staying in control (build this first)
+- [ ] Type an instruction in the dashboard and watch the job run (moved up from 4.2)
+- [ ] Stop button and "stop": the arm eases to a halt at once, without waiting for the AI or for the current step
+- [ ] Change the instruction during a job ("actually, put those in B"): keep the job memory, and plan again
+- [ ] Ask one short question when the request is unclear and a wrong guess would matter; otherwise state the assumption
+- [ ] Show the plan before the first move
+- [ ] If the AI cannot be reached during a job: put down a held part safely, go home, and report what is left
+  - *Done when:* tests stop a job in every phase (look, inspect, pick, carry, place) and while the AI is thinking, and cut off the AI while a part is held
 
 **🎬 Week 3 demo:** speak "sort everything on the belt"; chaos knocks a part off; the robot notices, finds it, and finishes; the shield blocks one unsafe move on screen.
 
@@ -142,12 +170,13 @@ Made after Week 1, from what building it showed (December 2026).
 - [ ] Metrics: success rate, sorting accuracy, defect precision/recall, recovery rate, correct and wrong refusals, steps, simulated time, wall-clock latency, API cost
 - [ ] Model comparison: run 2–3 AI models (a small, medium, and large model) on the same seeds
 - [ ] Belt stress test: success at normal and fast arrival rates (decision 3)
+- [ ] Repeat some of the AI tasks several times on the same seeds, and report the spread: the AI can answer differently each time
 - [ ] Charts: success by tier, success vs. chaos level, cost vs. success per model
   - *Done when:* results tables and charts committed under `docs/results/`, and the README filled in
 
 ### 4.2 Mission control (Streamlit)
 - [x] Early version: live cameras, play, pause, speed and new scenes (`app.py`)
-- [ ] Input: microphone button and text box, plus example tasks
+- [ ] Input: microphone button and example tasks (the text box comes in 3.4)
 - [ ] Live panels: overhead camera with detection boxes, wrist close-ups with inspection verdicts, front cinematic view
 - [ ] Plan timeline and step log (✓ success, ✗ failure, 🔁 recovered, 🛡️ blocked by the shield)
 - [ ] KPI tiles: parts sorted, accuracy, throughput, recoveries, safety blocks
@@ -155,6 +184,7 @@ Made after Week 1, from what building it showed (December 2026).
   - *Done when:* a full job runs live in the dashboard without errors
 
 ### 4.3 Launch
+- [ ] A web page that replays saved jobs, so that anyone can explore the robot without installing it, and without an API key or any cost
 - [ ] Record the demo: 15-second GIF (README) and 60–90-second video (LinkedIn), with the voice command, belt, inspection, a recovery, and a shield block
 - [ ] README: results, charts, architecture, how to run, limitations (it's a simulation; the suction gripper simplifies grasping)
 - [ ] Code quality: type hints, docstrings, tests passing, CI green
