@@ -3,8 +3,10 @@
 import numpy as np
 import pytest
 
+from workcell.kinematics import MAX_JOINT_ACCELERATION, MAX_JOINT_SPEED
 from workcell.scene import BINS, HOME_QPOS, Workcell
-from workcell.skills import Robot
+from workcell.scripted import deliver
+from workcell.skills import CONTROL_STEPS, Robot
 
 
 class RefuseEverything:
@@ -32,6 +34,7 @@ def test_pick_and_place_over_50_seeds():
             assert result.ok == landed  # skills never misreport the outcome
             tried += 1
             succeeded += landed
+    print(f"\nStill parts picked and placed: {succeeded} of {tried}")
     assert tried == 100
     assert succeeded / tried >= 0.95
 
@@ -60,6 +63,26 @@ def test_only_the_cup_touches_anything():
         for other, start in waiting.items():
             assert np.linalg.norm(cell.truth_position(other) - start) < 0.002
     assert not problems
+
+
+@pytest.mark.parametrize("belt", [False, True])
+def test_measured_motion_is_gentle(belt):
+    """The arm's real motion, not only the plan, stays within the Panda's limits."""
+    cell = Workcell(3, 4 if not belt else 2, belt=belt)
+    speeds, torques = [], []
+
+    def record():
+        speeds.append(cell.data.qvel[:7].copy())
+        torques.append(cell.data.actuator_force[:7].copy())
+
+    robot = Robot(cell, on_step=record)
+    for name in cell.truth_parts:
+        assert deliver(robot, name, "A").result.ok
+    dt = CONTROL_STEPS * cell.model.opt.timestep
+    acceleration = np.abs(np.diff(speeds, axis=0)) / dt
+    assert (acceleration.max(axis=0) < MAX_JOINT_ACCELERATION).all()
+    assert (np.abs(torques).max(axis=0) < 0.5 * cell.model.actuator_forcerange[:7, 1]).all()
+    assert (np.abs(speeds).max(axis=0) < 0.6 * MAX_JOINT_SPEED).all()
 
 
 def test_one_bin_holds_eight_parts():

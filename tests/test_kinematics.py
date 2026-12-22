@@ -28,6 +28,7 @@ def test_reaches_random_targets(kin, with_yaw):
             good = good and rotation[:2, 0] @ [np.cos(yaw), np.sin(yaw)] > 0.999
         assert good or not solution.ok  # never claims a success that is not one
         hits += good
+    print(f"\nTargets reached within 5 mm: {hits} of 200")
     assert hits / 200 >= 0.95
 
 

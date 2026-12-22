@@ -105,7 +105,7 @@ def test_belt_delivers_parts_on_schedule(cell):
 
 
 def test_parts_stop_at_the_end_of_the_belt(cell):
-    c = cell(seed=3, n_parts=6)
+    c = cell(seed=3, n_parts=6, spawn_interval=4.0)
     c.run(45)
     for name, part in c.truth_parts.items():
         x, y, z = c.truth_position(name)
@@ -165,7 +165,7 @@ def test_dropped_part_lands_in_bin(cell, name):
 
 
 @pytest.mark.parametrize(
-    "kwargs", [{"n_parts": -1}, {"n_parts": 60, "belt": False}, {"belt_speed": 0.01}]
+    "kwargs", [{"n_parts": -1}, {"n_parts": 60, "belt": False}, {"belt_speed": 0.05, "spawn_interval": 1.0}]
 )
 def test_impossible_scenes_are_rejected(kwargs):
     with pytest.raises(ValueError):

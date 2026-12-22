@@ -94,7 +94,7 @@ class Workcell:
         n_parts: int = 6,
         belt: bool = True,
         belt_speed: float = 0.05,
-        spawn_interval: float = 4.0,
+        spawn_interval: float = 15.0,
     ) -> None:
         """Generate a new scene. The same arguments always give the same scene.
 

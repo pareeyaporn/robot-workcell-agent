@@ -20,10 +20,12 @@ TRAVEL_HEIGHT = 0.22  # cup tip height when moving across the table
 APPROACH_HEIGHT = 0.07  # where the slow final approach to a part begins
 LOWEST_PICK = 0.028  # lower than any part's top: reaching it means nothing is there
 APPROACH_SPEED = 0.06  # m/s, on average
+SEARCH_SPEED = 0.015  # m/s, when no part was where its top should be
+PRESS = 0.001  # aim slightly below the part's top, to be sure of touching it
+STOP_TIME = 0.06  # seconds to ease to a stop after touching something
 PART_HEIGHT = 2 * PART_HALF_HEIGHT
 CATCH_Y = (-0.34, 0.34)  # the stretch of belt where moving parts are caught
 CATCH_HOVER = 0.16  # cup tip height while waiting for a moving part
-CATCH_PRESS = 0.002  # aim slightly below the part's top, to be sure of touching it
 CONTROL_STEPS = 2  # physics steps per control update
 SERVO_LAG = 0.1  # seconds; the arm's damping gain divided by its stiffness gain
 
@@ -78,6 +80,10 @@ class Robot:
         """Put the held part into a bin: "A", "B" or "reject"."""
         return self._run(self._place, bin_name)
 
+    def wait(self, seconds: float) -> None:
+        """Hold still while the simulation runs."""
+        self._wait(seconds)
+
     def _run(self, skill, *args) -> SkillResult:
         if self._kinematics.model is not self.cell.model:  # the scene was reset
             self._kinematics = Kinematics(self.cell.model)
@@ -100,11 +106,17 @@ class Robot:
             raise _Failed("unreachable", message="the position is not a number", x=x, y=y)
         self._move_above(x, y)
         self._move_straight((x, y, APPROACH_HEIGHT))
-        distance = APPROACH_HEIGHT - LOWEST_PICK
-        self._move_straight(
-            (x, y, LOWEST_PICK), min_duration=distance / APPROACH_SPEED,
-            until=self.cell.suction_on,
-        )
+        # Come to rest right at the top of the part, so that touching it is gentle. If
+        # nothing is there, feel for it slowly a little further down.
+        on_belt = (self.cell.belt_speed > 0
+                   and self.shield.belt_x[0] <= x <= self.shield.belt_x[1])
+        top = (BELT_TOP if on_belt else 0.0) + PART_HEIGHT - PRESS
+        height = APPROACH_HEIGHT
+        for target, speed in ((top, APPROACH_SPEED), (LOWEST_PICK, SEARCH_SPEED)):
+            if not self.cell.attached:
+                self._move_straight((x, y, target), min_duration=(height - target) / speed,
+                                    until=self.cell.suction_on)
+            height = target
         found = self.cell.attached
         self._rise()
         if not found:
@@ -144,7 +156,7 @@ class Robot:
         """The earliest meeting point that the arm can get to before the part."""
         for contact_y in np.arange(CATCH_Y[0], CATCH_Y[1], 0.02):
             catch = BeltCatch(
-                x, float(contact_y), speed, contact_z=BELT_TOP + PART_HEIGHT - CATCH_PRESS,
+                x, float(contact_y), speed, contact_z=BELT_TOP + PART_HEIGHT - PRESS,
                 hover_z=CATCH_HOVER, lift_z=TRAVEL_HEIGHT,
             )
             spare = arrival(contact_y) - catch.DESCENT - self.cell.time - 0.15
@@ -228,7 +240,7 @@ class Robot:
     ) -> None:
         """Check a motion with the safety shield, then do it. The only code that moves the arm.
 
-        Stops early once `until` returns True. `each` is called after every control update.
+        Eases to a stop early once `until` returns True. `each` is called after every control update.
         """
         problem = self._problem(trajectory, load)
         if problem:
@@ -243,9 +255,21 @@ class Robot:
             if each is not None:
                 each()
             if until is not None and until():
-                ctrl[:N_JOINTS] = self._qpos
+                self._ease_off(trajectory, time)
                 break
         self._wait(0.06)
+
+    def _ease_off(self, trajectory: Trajectory, time: float) -> None:
+        """Slow down along the same (already checked) path until at rest."""
+        dt = CONTROL_STEPS * self.cell.model.opt.timestep
+        steps = round(STOP_TIME / dt)
+        for i in range(1, steps + 1):
+            rate = 1 - i / steps
+            time = min(time + rate * dt, trajectory.duration)
+            self.cell.data.ctrl[:N_JOINTS] = (
+                trajectory.qpos(time) + SERVO_LAG * rate * trajectory.qvel(time)
+            )
+            self._tick()
 
     def _wait(self, seconds: float) -> None:
         for _ in range(round(seconds / (CONTROL_STEPS * self.cell.model.opt.timestep))):
