@@ -57,7 +57,7 @@ Made after Week 1, from what building it showed (December 2026).
 - [x] Put a first GIF in the README now; replace it at launch
 - [x] Dashboard: choose a part and a bin, and send the arm
 - [x] README shows what works today, with the measured Week 1 results; MIT license; credit for the Panda model
-- [ ] Merge into `main`
+- [x] Merge into `main`
   - *Done when:* the demo command works from a fresh clone, and a test checks the arm's measured acceleration and torque
 
 **🎬 Week 1 demo:** a scripted run picks every part (including from the moving belt) and drops it into bin A, rendered from the front camera as a video.

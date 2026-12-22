@@ -18,15 +18,19 @@
 | 🧠 | AI agent and offline planner | ⬜ Planned |
 | 💥🎙️📊 | Chaos mode, voice, benchmark | ⬜ Planned |
 
-The rest of this README describes the full design. See [TASKS.md](TASKS.md) for progress.
+Week 1 of 4 is done; see [TASKS.md](TASKS.md) for the plan. To try it now, go to [Run it](#-run-it).
+
+## 🎯 The goal
 
 > 🎙️ *"Inspect everything on the belt. Good red parts go to bin A, anything damaged goes to reject, and tell me what you found."*
 
-A robot arm works a small simulated factory cell: parts arrive on a moving conveyor, an AI agent turns spoken or typed instructions into a plan, the robot's cameras find and inspect each part, a safety layer checks every move before it happens, and the arm picks and places parts in a physics simulation. When something fails (a part slips, a bin is blocked, a part was mis-sorted), the agent notices and fixes it. A mission-control dashboard shows the cameras, the plan, and live factory metrics.
+When finished, a robot arm will work a small simulated factory cell: parts arrive on a moving conveyor, an AI agent turns spoken or typed instructions into a plan, the robot's cameras find and inspect each part, a safety layer checks every move before it happens, and the arm picks and places parts in a physics simulation. When something fails (a part slips, a bin is blocked, a part was mis-sorted), the agent notices and fixes it. A mission-control dashboard shows the cameras, the plan, and live factory metrics.
 
 ---
 
-## ✨ Highlights
+## ✨ Highlights of the full design
+
+The conveyor works today, and the safety shield and mission control have first versions. The rest is planned.
 
 | | Feature | What it shows |
 |---|---|---|
@@ -42,6 +46,8 @@ A robot arm works a small simulated factory cell: parts arrive on a moving conve
 ---
 
 ## 🏗️ Architecture
+
+The full design. Below it, each component says what is built (✅), partly built (🟡) or planned (⬜).
 
 ```
  🎙️ voice / ⌨️ text
@@ -73,19 +79,24 @@ A robot arm works a small simulated factory cell: parts arrive on a moving conve
 ```
 
 ### Components
-- **Workcell simulation (MuJoCo):** a 7-joint robot arm (Franka Panda model from MuJoCo Menagerie) with a suction gripper, a conveyor belt, three bins (A, B, Reject), and randomly generated parts in three colors and two shapes. Some parts carry visible defects (scratches, chips, cracks). Three cameras: overhead, wrist, and a cinematic front view.
-- **Skills:** robot code the agent can call. Each returns success or a specific error.
-  - `look()` → parts on the table and belt, with id, color, shape, position
-  - `inspect(part_id)` → wrist-camera close-up and a defect verdict with confidence
-  - `pick(part_id)` → approach, align, suction, lift, verify attachment; times the grasp for parts on the moving belt
-  - `place(bin)` → move, lower, release, verify the part landed in the bin
-  - `home()`, `report(summary)`
-- **Motion:** damped-least-squares inverse kinematics, smooth trajectories, and grasp timing that predicts where a moving part will be.
-- **Perception, two stages:** (1) OpenCV color and shape detection on the overhead image, converted to table coordinates through the camera model; (2) a vision-language model reviews wrist-camera close-ups and returns `{defect, type, confidence}`. The agent works only from what the cameras see.
-- **Planner agent:** an LLM with tool calling, a job memory (what's done, what's left), and re-planning after failures. An offline rule-based planner uses the same tools, so everything runs without an API key.
-- **Safety shield:** validates each tool call before execution: workspace bounds, speed limits, predicted self-collision, forbidden zones (for example "never pass over the operator area"), and a maximum number of actions. Unsafe or impossible requests are refused, with a reason.
-- **Chaos mode:** configurable failure injection (pick slips, blocked bins, camera noise, a part knocked off the table) to measure recovery.
-- **Mission control (Streamlit):** voice or text input, live camera feeds, the plan as a timeline, the step log with ✓ / ✗ / 🔁, and KPIs.
+- ✅ **Workcell simulation (MuJoCo):** a 7-joint robot arm (Franka Panda model from MuJoCo Menagerie) with a suction gripper, a conveyor belt, three bins (A, B, Reject), and randomly generated parts in three colors and two shapes. Some parts carry visible defects (scratches, chips, cracks). Three cameras: overhead, wrist, and a cinematic front view.
+- 🟡 **Skills:** robot code the agent can call. Each returns success or a specific error, such as `nothing_there` or `too_late`.
+  - ✅ `pick(x, y, speed)` → approach, touch gently, suction, lift, verify; meets moving parts further along the belt at belt speed
+  - ✅ `place(bin)` → move, lower, release, verify the part landed in the bin
+  - ✅ `home()` → fold the arm out of the overhead camera's view
+  - ⬜ `look()` → parts on the table and belt, with id, color, shape, position
+  - ⬜ `inspect(part_id)` → wrist-camera close-up and a defect verdict with confidence
+  - ⬜ `report(summary)`
+- ✅ **Motion:** damped-least-squares inverse kinematics, smooth trajectories, and grasp timing that predicts where a moving part will be. The arm's measured acceleration and torque stay within the real Panda's limits.
+- ⬜ **Perception, two stages:** (1) OpenCV color and shape detection on the overhead image, converted to table coordinates through the camera model; (2) a vision-language model reviews wrist-camera close-ups and returns `{defect, type, confidence}`. The agent works only from what the cameras see.
+- ⬜ **Planner agent:** an LLM with tool calling, a job memory (what's done, what's left), and re-planning after failures. An offline rule-based planner uses the same tools, so everything runs without an API key.
+- 🟡 **Safety shield:** checks every motion before the arm moves, and refuses unsafe ones with a reason.
+  - ✅ joint limits, speed, workspace bounds, table clearance, and no low sideways motion except along the belt
+  - ⬜ predicted collisions, forbidden zones (for example "never pass over the operator area"), a maximum number of actions, and refusing unsafe requests
+- ⬜ **Chaos mode:** configurable failure injection (pick slips, blocked bins, camera noise, a part knocked off the table) to measure recovery.
+- 🟡 **Mission control (Streamlit):**
+  - ✅ live camera feeds, playback and scene controls, and sending the arm to a chosen part and bin
+  - ⬜ voice or text input, the plan as a timeline, a full step log, and KPIs
 
 ---
 
@@ -101,6 +112,8 @@ Every number comes from a real run, never an estimate.
 | Still parts picked and placed in the chosen bin, 50 seeds | 100 of 100 |
 | Moving belt parts caught and placed, 50 seeds, belt at 3–12 cm/s | 46 of 50 |
 
+The Week 1 demo in the GIF delivers 8 of 8 parts, with all 4 belt parts caught on the move (seed 3).
+
 The four missed belt parts passed before the arm could reach them, and it said so. In these tests the skills are given exact part positions; expect lower numbers once positions come from the cameras. To reproduce: `pytest -s tests/test_kinematics.py tests/test_skills.py tests/test_belt_picking.py`
 
 ### Full system (coming soon)
@@ -114,6 +127,7 @@ The four missed belt parts passed before the arm could reach them, and it said s
 | Defect detection: precision / recall | _TBD_ | _TBD_ |
 | Recovery rate under chaos mode | _TBD_ | _TBD_ |
 | Unsafe requests correctly refused | _TBD_ | _TBD_ |
+| Safe requests wrongly refused | _TBD_ | _TBD_ |
 | Throughput (parts per simulated minute) | _TBD_ | _TBD_ |
 
 **Model comparison:** success rate, average steps, average latency, and cost per task for each AI model tested. _TBD._
@@ -133,6 +147,7 @@ The four missed belt parts passed before the arm could reach them, and it said s
 **Works today:**
 
 ```bash
+git clone https://github.com/pareeyaporn/robot-workcell-agent && cd robot-workcell-agent
 python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 export MUJOCO_GL=egl                                  # headless Linux only; skip this on macOS
@@ -158,7 +173,7 @@ Python · MuJoCo · NumPy · OpenCV · LLM tool calling · vision-language model
 See [TASKS.md](TASKS.md). Next after v1: a real low-cost arm (SO-101 with LeRobot) running the same skills interface, two-arm handoffs, and learning-based grasping.
 
 ## ⚠️ Limitations
-- It is a simulation. Suction holds any part it touches, while a real cup can leak or slip.
+- It is a simulation. Suction currently holds any part it touches, while a real cup can leak or slip.
 - The demo and dashboard are told where the parts are until perception is built.
 
 ## 📄 License
