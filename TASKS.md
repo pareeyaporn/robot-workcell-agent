@@ -33,15 +33,15 @@
   - *Done when:* the same seed renders identical images twice
 
 ### 1.3 Motion
-- [ ] Forward kinematics helpers: gripper pose from joint angles
-- [ ] Inverse kinematics: damped least squares to an (x, y, z, yaw) target, with joint limits
-- [ ] Trajectories: smooth joint interpolation (minimum-jerk), capped speed
-- [ ] Moving-part interception: predict where a belt part will be at grasp time and meet it there
+- [x] Forward kinematics helpers: gripper pose from joint angles
+- [x] Inverse kinematics: damped least squares to an (x, y, z, yaw) target, with joint limits
+- [x] Trajectories: smooth joint interpolation (minimum-jerk), capped speed
+- [x] Moving-part interception: predict where a belt part will be at grasp time and meet it there
   - *Done when:* IK reaches 95%+ of random reachable targets within 5 mm (test over 200 targets)
 
 ### 1.4 First skills
-- [ ] `home()`, `pick(x, y)`, `place(bin)`, each returning `{ok, error, details}`
-- [ ] Verification from the simulation: part attached after pick; part inside bin after place
+- [x] `home()`, `pick(x, y)`, `place(bin)`, each returning `{ok, error, details}`
+- [x] Verification from the simulation: part attached after pick; part inside bin after place
   - *Done when:* pick-and-place succeeds on 50 random seeds (static parts) at 95%+, and on belt parts at 80%+
 
 **🎬 Week 1 demo:** a scripted run picks every part (including from the moving belt) and drops it into bin A, rendered from the front camera as a video.
