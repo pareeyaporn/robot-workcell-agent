@@ -2,7 +2,7 @@
 
 import json
 
-from workcell.mission import follow, last_seen, read_log
+from workcell.mission import doing, follow, last_seen, read_log
 
 
 def tool(step, time, name, args=None, result=None, **more):
@@ -33,11 +33,11 @@ JOB = [
 def test_counts_what_happened():
     board = follow(JOB)
     assert (board.placed, board.damaged, board.recovered, board.blocked) == (1, 1, 1, 1)
-    assert [s.mark for s in board.steps] == ["ok", "blocked", "recovered", "ok", "ok"]
+    assert [s.mark for s in board.steps] == ["ok", "ok", "blocked", "recovered", "ok", "ok"]
     assert board.parts["p1"] == {"part": "p1", **RED, "damage": "chip", "now": "bin A"}
     assert board.parts["p2"]["now"] == "in the cup"
     assert board.seconds == 6.0 and board.per_minute == 10.0  # from the start of the job
-    assert board.steps[0].image == "job/step_003.png"
+    assert board.steps[1].image == "job/step_003.png"
     assert board.state == "running"
 
 
@@ -64,3 +64,23 @@ def test_reads_a_log_that_was_cut_off(tmp_path):
     path = tmp_path / "job.jsonl"
     path.write_text(json.dumps(START) + "\n" + '{"step": 2, "ti')
     assert read_log(path) == [START]
+
+
+def test_says_what_happened_and_why():
+    looked, checked, blocked, *_, placed, _ = follow(JOB).steps
+    assert looked.text == "Looked over the cell"
+    assert (checked.text, checked.detail) == ("Chip found on p1, red cube", "Damaged, 90% sure")
+    assert checked.damaged and "safety shield" in blocked.detail
+    assert placed.text == "Placed in A"
+    said = tool(8, 16.0, "place", {"bin": "reject"}, why="It is damaged, so it goes to Reject.")
+    assert follow([*JOB, said]).steps[-1].why == "It is damaged, so it goes to Reject."
+    assert follow(JOB).held == "p2" and follow([*JOB, said]).held is None
+    assert doing(follow(JOB), "pick", {"part_id": "p1"}) == "Picking up p1, red cube"
+    assert doing(follow(JOB), "place", {"bin": "reject"}) == "Placing in Reject"
+
+
+def test_the_same_failure_again_is_one_line():
+    late = {"ok": False, "error": "too_late"}
+    steps = follow([*JOB[:2], *(tool(n, float(n), "inspect", {"part_id": "p2"}, late)
+                                for n in (3, 4, 5))]).steps
+    assert [(s.time, s.tries) for s in steps] == [(10.0, 1), (3.0, 3)]

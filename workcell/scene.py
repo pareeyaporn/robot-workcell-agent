@@ -43,6 +43,7 @@ ARM_XML = Path(__file__).parent / "assets" / "franka_emika_panda" / "panda_nohan
 DEFECT_THICKNESS = 0.0003
 CONTROL_STEPS = 2  # physics steps per control update
 N_JOINTS = 7
+MAX_RENDERERS = 6  # one per image size: making one takes far longer than using it
 
 
 @dataclass(frozen=True)
@@ -65,7 +66,7 @@ class Workcell:
     """
 
     def __init__(self, seed: int = 0, n_parts: int = 6, belt: bool = True, **kwargs):
-        self._renderer: mujoco.Renderer | None = None
+        self._renderers: dict[tuple[int, int], mujoco.Renderer] = {}
         self.reset(seed, n_parts, belt, **kwargs)
 
     def reset(
@@ -186,6 +187,14 @@ class Workcell:
             joint.qpos[2] = -0.2 - 0.1 * i
             joint.qvel = 0.0
 
+    def show(self, time: float, qpos: np.ndarray) -> None:
+        """Put everything where it was at a moment, to watch a recording. Nothing moves."""
+        self.data.qpos[:], self.data.time = qpos, time
+        if self.belt_speed:
+            slats = self.data.mocap_pos[self.model.body("belt_slats").mocapid[0]]
+            slats[1] = (self.belt_speed * time) % SLAT_SPACING
+        mujoco.mj_forward(self.model, self.data)
+
     # --- arm ------------------------------------------------------------------------
 
     @property
@@ -262,14 +271,14 @@ class Workcell:
         self, camera: str | mujoco.MjvCamera = "front", width: int = 640, height: int = 480
     ) -> np.ndarray:
         """RGB image from the `overhead`, `wrist` or `front` camera, or from a free camera."""
-        if self._renderer is None or (self._renderer.width, self._renderer.height) != (
-            width,
-            height,
-        ):
-            self.close()
-            self._renderer = mujoco.Renderer(self.model, height=height, width=width)
-        self._renderer.update_scene(self.data, camera=camera)
-        return self._renderer.render()
+        renderer = self._renderers.pop((width, height), None)
+        if renderer is None:
+            while len(self._renderers) >= MAX_RENDERERS:
+                self._renderers.pop(next(iter(self._renderers))).close()
+            renderer = mujoco.Renderer(self.model, height=height, width=width)
+        self._renderers[width, height] = renderer  # the last one used goes to the end
+        renderer.update_scene(self.data, camera=camera)
+        return renderer.render()
 
     def camera_calibration(self, camera: str) -> tuple[np.ndarray, np.ndarray, float]:
         """Position, rotation matrix and vertical field of view (radians) of a camera.
@@ -281,10 +290,9 @@ class Workcell:
         return view.xpos.copy(), view.xmat.reshape(3, 3).copy(), float(fovy)
 
     def close(self) -> None:
-        """Free the renderer. Rendering again creates a new one."""
-        if self._renderer is not None:
-            self._renderer.close()
-            self._renderer = None
+        """Free the renderers. Rendering again creates new ones."""
+        while self._renderers:
+            self._renderers.popitem()[1].close()
 
     # --- ground truth, for tests and benchmark checkers only ------------------------
 

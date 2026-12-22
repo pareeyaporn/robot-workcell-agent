@@ -98,8 +98,11 @@ class Toolbox:
         """The job memory, for the planner."""
         return [p.brief() for p in self.parts.values()]
 
-    def call(self, tool: str, arguments: dict | None = None) -> dict:
-        """Run one tool. Never raises on a bad call: the result says what was wrong."""
+    def call(self, tool: str, arguments: dict | None = None, why: str | None = None) -> dict:
+        """Run one tool. Never raises on a bad call: the result says what was wrong.
+
+        `why` is the planner's reason, for the log.
+        """
         arguments = arguments or {}
         started = self.robot.cell.time
         problem = _check_arguments(tool, arguments)
@@ -110,7 +113,8 @@ class Toolbox:
             result = getattr(self, f"_{tool}")(**arguments)
         photo = self.robot.close_up if tool == "inspect" and result["ok"] else None
         self.log.add("tool", started, photo, tool=tool, args=arguments, result=result,
-                     seconds=round(self.robot.cell.time - started, 2))
+                     seconds=round(self.robot.cell.time - started, 2),
+                     **({"why": why} if why else {}))
         return result
 
     def _look(self) -> dict:

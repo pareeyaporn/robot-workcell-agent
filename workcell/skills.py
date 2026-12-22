@@ -80,12 +80,25 @@ class Robot:
         self.inspector = inspector  # turns a close-up image into a Verdict
         self.should_stop = should_stop
         self.close_up: np.ndarray | None = None  # the last one taken
+        self._motion: tuple[Trajectory, float] | None = None  # being followed, and how far
         self._start_scene()
 
     def _start_scene(self) -> None:
         self._kinematics = Kinematics(self.cell.model)
         self._camera = Camera(*self.cell.camera_calibration("overhead"))
         self._tracker = Tracker()
+
+    def path_ahead(self, points: int = 24) -> np.ndarray:
+        """Where the cup will go in the motion that is under way, for showing to people."""
+        if self._motion is None:
+            return np.empty((0, 3))
+        trajectory, moment = self._motion
+        return np.array([self._kinematics.forward(trajectory.qpos(t))[0]
+                         for t in np.linspace(moment, trajectory.duration, points)])
+
+    def held_at(self) -> np.ndarray:
+        """The center of a part in the cup, for showing to people."""
+        return self._kinematics.forward(self._qpos)[0] - (0, 0, PART_HEIGHT / 2)
 
     # --- skills ---------------------------------------------------------------------
 
@@ -473,6 +486,7 @@ class Robot:
             # Leading by the servo's lag keeps the arm on the planned path.
             self.cell.command_joints(
                 trajectory.qpos(moment) + SERVO_LAG * trajectory.qvel(moment))
+            self._motion = trajectory, moment
             self._tick()
             if self.should_stop():
                 self._ease_off(trajectory, moment)
@@ -482,10 +496,12 @@ class Robot:
             if until is not None and until():
                 self._ease_off(trajectory, moment)
                 break
+        self._motion = None
         self._wait(0.06)
 
     def _ease_off(self, trajectory: Trajectory, moment: float) -> None:
         """Slow down along the same (already checked) path until at rest."""
+        self._motion = None
         dt = self.cell.control_period
         steps = round(STOP_TIME / dt)
         for i in range(1, steps + 1):
