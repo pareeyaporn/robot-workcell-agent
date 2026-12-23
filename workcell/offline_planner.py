@@ -215,9 +215,9 @@ def _read_rule(words: set[str], piece: str) -> Rule | None:
         raise NotUnderstood("I can only follow one number per group of parts")
     if "conveyor" in singular:
         where = "belt"
-    quality = "damaged" if singular & _DAMAGED else "good" if singular & _GOOD else None
     if singular & _DAMAGED and singular & _GOOD:
-        quality = None
+        raise NotUnderstood("the same parts cannot be both good and damaged")
+    quality = "damaged" if singular & _DAMAGED else "good" if singular & _GOOD else None
     action = ("leave" if singular & _LEAVE else "inspect" if singular & _INSPECT else "move")
     rest = bool(singular & _REST)
     about_parts = bool(colors or shapes or quality or where or numbers or rest

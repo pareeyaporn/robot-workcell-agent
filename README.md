@@ -23,7 +23,7 @@
 | 🎙️ | Voice: press a button and speak, check what it heard, hear the answer | ✅ Works; scored with one real voice so far |
 | 📊 | Benchmark | ⬜ Planned |
 
-Weeks 1 and 2 of 4 are done. Everything planned for Week 3 (safety, chaos mode, voice) is built and scored, with one small point still open. Week 4 is the full benchmark. See [TASKS.md](TASKS.md) for the plan. To try it now, go to [Run it](#-run-it).
+Weeks 1 and 2 of 4 are done. Everything planned for Week 3 (safety, chaos mode, voice) is built and scored. Voice was tested with one person only. Week 4 is the full benchmark. See [TASKS.md](TASKS.md) for the plan. To try it now, go to [Run it](#-run-it).
 
 ## 🎯 The goal
 
@@ -327,21 +327,22 @@ python -m workcell.bench chaos --level 0.5 --seed 20000 --fault slip      # also
 ```
 
 ### Week 3: speaking instead of typing
-One person said the ten benchmark instructions once, with a normal computer microphone. The robot then carried out what it heard, with the offline planner.
+One person said the ten benchmark instructions twice, with a normal computer microphone: first in a normal setting, and later again with background noise. The robot then carried out what it heard, with the offline planner.
 
-| | Result |
-|---|---|
-| Words heard correctly, before corrections | 98 of 102 |
-| Instructions carried out correctly, first try | 7 of 10 |
-| The same recordings, after two new corrections | 9 of 10 |
-| Longest wait for the text | 2.7 s |
+| | First recordings | New recordings, with noise |
+|---|---|---|
+| Words heard correctly, before corrections | 98 of 102 | 98 of 102 |
+| Instructions carried out correctly, first try | 7 of 10 | **9 of 10** |
+| The same recordings, after two new corrections | 9 of 10 | |
+| Longest wait for the text | 2.7 s | 0.9 s |
 
 - **What went wrong at first:** "damaged" was heard as "damage" twice, and the robot did nothing because it did not know the word. "Good red parts" was written as "Good, red parts", and the robot moved all good parts.
 - **The one that is still wrong:** "then" was heard as "and", so the robot did not keep the order. All parts ended up in the right bins, and it counted as right until the score also checked the order.
 - **Found in real use:** "reject the defects" was refused, because the free planner did not know the word. It now knows defects, scratches, cracks and similar words, and still refuses what it cannot tell apart, such as "scratched parts to A, chipped parts to B".
-- **How to read the 9 of 10:** the corrections were made from these same recordings, so it is not a fair test of new sentences or other voices. In mission control, you see what was heard before anything moves.
+- **In the new recordings,** "to B, damaged anything to reject" was heard as "to be damaged anything to reject", and a good part went to the reject bin. That is corrected since. The robot also refuses now if the same parts are called both good and damaged. The score is from before these fixes.
+- **How to read the two 9 of 10:** the first came from corrections made from the same recordings. The second is the fairer one, because the robot had not heard those recordings before. But it is the same person and the same ten sentences: no second voice was tested. In mission control, you see what was heard before anything moves.
 
-Raw results: [before](docs/results/voice_before_fixes.json) and [after](docs/results/voice_after_fixes.json) the corrections, and [with the order checked](docs/results/voice_order_checked.json).
+Raw results: [before](docs/results/voice_before_fixes.json) and [after](docs/results/voice_after_fixes.json) the corrections, [with the order checked](docs/results/voice_order_checked.json), and [the new recordings](docs/results/voice_noise.json).
 
 ### Full system (coming soon)
 
