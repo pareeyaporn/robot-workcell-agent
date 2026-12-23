@@ -1,0 +1,513 @@
+{
+ "what": "inspection",
+ "kind": "ai_belt",
+ "first_seed": 5000,
+ "close_ups": 48,
+ "damaged": 14,
+ "found": 14,
+ "missed": 0,
+ "false_alarms": 0,
+ "no_verdict": 0,
+ "type_right": 14,
+ "precision": 1.0,
+ "recall": 1.0,
+ "mistakes": [],
+ "called": {
+  "chip": {
+   "damaged": 5
+  },
+  "crack": {
+   "damaged": 5
+  },
+  "nothing": {
+   "good": 34
+  },
+  "scratch": {
+   "damaged": 4
+  }
+ },
+ "verdicts": [
+  {
+   "seed": 5000,
+   "part": "part_4",
+   "true": "crack",
+   "mark": "crack",
+   "defect": true,
+   "type": "crack",
+   "confidence": 0.95,
+   "reason": "A dark, jagged zigzag line runs across the center of the green top face, consistent with a crack."
+  },
+  {
+   "seed": 5000,
+   "part": "part_5",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.8,
+   "reason": "The green top face is flat and evenly painted; the darker lower area has a clear, stepped border consistent with the robot arm's shadow, not a stain or dent."
+  },
+  {
+   "seed": 5000,
+   "part": "part_6",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.8,
+   "reason": "The top face is evenly painted light blue; the darker blue region at the lower right has a jagged, clearly bordered edge consistent with the robot arm's shadow, not a stain or crack."
+  },
+  {
+   "seed": 5000,
+   "part": "part_7",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.8,
+   "reason": "The round orange top face is evenly painted, and the darker patch at the lower right has a clear, stepped border typical of a robot arm shadow, not a stain or dent."
+  },
+  {
+   "seed": 5000,
+   "part": "part_6",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.9,
+   "reason": "The blue circular top face is smooth and evenly painted, and the darker band at its upper edge is just the side of the part."
+  },
+  {
+   "seed": 5001,
+   "part": "part_4",
+   "true": "crack",
+   "mark": "crack",
+   "defect": true,
+   "type": "crack",
+   "confidence": 0.95,
+   "reason": "A dark, jagged zigzag line runs across the green top face, which is characteristic of a crack."
+  },
+  {
+   "seed": 5001,
+   "part": "part_5",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The green top face is flat and evenly painted with no scratches, chips, cracks, stains or dents; the dark edge and shadow are just the side of the part and its shadow."
+  },
+  {
+   "seed": 5001,
+   "part": "part_6",
+   "true": "chip",
+   "mark": "chip",
+   "defect": true,
+   "type": "chip",
+   "confidence": 0.6,
+   "reason": "A small pale, plain patch near the bottom edge of the green face looks like missing paint, though it has faint marks that could be a label."
+  },
+  {
+   "seed": 5001,
+   "part": "part_5",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.85,
+   "reason": "The green top face is flat and evenly painted, with only a darker side edge and a neighboring part below that are not defects."
+  },
+  {
+   "seed": 5002,
+   "part": "part_4",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The green top face is flat and evenly painted with no scratches, chips, cracks, stains or dents; the dark areas are just the part's side and its shadow."
+  },
+  {
+   "seed": 5002,
+   "part": "part_5",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.9,
+   "reason": "The green top face is flat and evenly painted, with only a shadow and darker side edges outside it and no scratches, chips, cracks, stains or dents."
+  },
+  {
+   "seed": 5002,
+   "part": "part_6",
+   "true": "scratch",
+   "mark": "scratch",
+   "defect": true,
+   "type": "scratch",
+   "confidence": 0.9,
+   "reason": "Two thin, pale, parallel lines run across the center of the green top face, consistent with a scratch."
+  },
+  {
+   "seed": 5002,
+   "part": "part_7",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.95,
+   "reason": "The top face is a uniformly painted, flat blue square with no scratches, chips, cracks, stains or dents; the dark areas around it are only its side and shadow."
+  },
+  {
+   "seed": 5003,
+   "part": "part_4",
+   "true": "crack",
+   "mark": "crack",
+   "defect": true,
+   "type": "crack",
+   "confidence": 0.97,
+   "reason": "A dark, jagged zigzag line runs across the top face of the red part."
+  },
+  {
+   "seed": 5003,
+   "part": "part_5",
+   "true": "chip",
+   "mark": "chip",
+   "defect": true,
+   "type": "chip",
+   "confidence": 0.8,
+   "reason": "A small pale grayish-white patch near the bottom edge of the blue face shows missing paint, while the darker blue band around it is a robot-arm shadow."
+  },
+  {
+   "seed": 5003,
+   "part": "part_6",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.85,
+   "reason": "The round blue top face is flat and evenly painted; the darker jagged-edged band at the bottom is a robot arm shadow with a clear border, and the dark top rim is just the part's side."
+  },
+  {
+   "seed": 5003,
+   "part": "part_7",
+   "true": "crack",
+   "mark": "crack",
+   "defect": true,
+   "type": "crack",
+   "confidence": 0.95,
+   "reason": "A dark, jagged zigzag line runs across the center of the red top face; the darker band at the bottom is a shadow with a clear border and is not a defect."
+  },
+  {
+   "seed": 5004,
+   "part": "part_4",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The green top face is flat and evenly painted with no scratches, chips, cracks, stains or dents; the dark edges are just the part's sides and shadow."
+  },
+  {
+   "seed": 5004,
+   "part": "part_5",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The green circular top face is flat and evenly painted, with only a darker side edge and no scratches, chips, cracks, stains or dents."
+  },
+  {
+   "seed": 5004,
+   "part": "part_6",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The blue top face is flat and evenly painted, with no scratches, chips, cracks, stains or dents; the dark edges and the shadow are not defects."
+  },
+  {
+   "seed": 5004,
+   "part": "part_7",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The green top face is flat and evenly painted with no scratches, chips, cracks, stains or dents visible."
+  },
+  {
+   "seed": 5005,
+   "part": "part_4",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.8,
+   "reason": "The blue round face is evenly painted; the darker lower area has a clear stepped border consistent with a robot arm shadow, not a stain or damage."
+  },
+  {
+   "seed": 5005,
+   "part": "part_5",
+   "true": "scratch",
+   "mark": "scratch",
+   "defect": true,
+   "type": "scratch",
+   "confidence": 0.96,
+   "reason": "Three thin, pale, parallel lines run across the center of the red top face, which is characteristic of a scratch."
+  },
+  {
+   "seed": 5005,
+   "part": "part_6",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.9,
+   "reason": "The red top face is flat and evenly painted with no scratches, chips, cracks, stains or dents; the darker strip along the top edge is just a side face."
+  },
+  {
+   "seed": 5006,
+   "part": "part_4",
+   "true": "scratch",
+   "mark": "scratch",
+   "defect": true,
+   "type": "scratch",
+   "confidence": 0.95,
+   "reason": "Two thin, pale, parallel lines run diagonally across the center of the green top face."
+  },
+  {
+   "seed": 5006,
+   "part": "part_5",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The green circular top face is flat and evenly painted, and the dark areas around it are just shadow and the darker side of the part."
+  },
+  {
+   "seed": 5006,
+   "part": "part_6",
+   "true": "chip",
+   "mark": "chip",
+   "defect": true,
+   "type": "chip",
+   "confidence": 0.9,
+   "reason": "A small pale square patch near the left edge of the green face shows where the paint is missing."
+  },
+  {
+   "seed": 5006,
+   "part": "part_7",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.85,
+   "reason": "The blue circular top face is flat and evenly painted; the darker band at the bottom has a clear border and looks like a robot arm shadow, and the dark upper rim is the part's side."
+  },
+  {
+   "seed": 5007,
+   "part": "part_4",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is a smooth, evenly painted blue disc with no scratches, chips, cracks, stains or dents; the dark rim and shadow are just side and lighting."
+  },
+  {
+   "seed": 5007,
+   "part": "part_5",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is a flat, evenly painted blue circle with no scratches, chips, cracks, stains or dents; the dark area beside it is just a cast shadow."
+  },
+  {
+   "seed": 5007,
+   "part": "part_6",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is a flat, evenly painted blue square with no scratches, chips, cracks, stains or dents; the dark areas around it are only shadow and the darker side."
+  },
+  {
+   "seed": 5007,
+   "part": "part_7",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.9,
+   "reason": "The green top face is flat and evenly painted with no scratches, chips, cracks, stains or dents; the dark areas nearby are only the part's side and a cast shadow."
+  },
+  {
+   "seed": 5008,
+   "part": "part_4",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The blue top face is flat and evenly painted with no scratches, chips, cracks, stains or dents; the dark areas are only side faces and a shadow."
+  },
+  {
+   "seed": 5008,
+   "part": "part_5",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.9,
+   "reason": "The green circular top face is flat and evenly painted, with only a cast shadow and darker side visible around it."
+  },
+  {
+   "seed": 5008,
+   "part": "part_6",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The red top face is flat and evenly painted with no scratches, chips, cracks, stains or dents; the dark edge and shadows around it are not defects."
+  },
+  {
+   "seed": 5008,
+   "part": "part_7",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The blue top face is flat and evenly painted with no scratches, chips, cracks, stains or dents; the dark areas are only the part's side and a shadow."
+  },
+  {
+   "seed": 5009,
+   "part": "part_4",
+   "true": "chip",
+   "mark": "chip",
+   "defect": true,
+   "type": "chip",
+   "confidence": 0.8,
+   "reason": "A small pale patch with irregular edges near the right edge of the red face looks like missing paint."
+  },
+  {
+   "seed": 5009,
+   "part": "part_5",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.9,
+   "reason": "The green circular top face is flat and evenly painted, with only a shadow to the right and the darker side edge at the top."
+  },
+  {
+   "seed": 5009,
+   "part": "part_6",
+   "true": "scratch",
+   "mark": "scratch",
+   "defect": true,
+   "type": "scratch",
+   "confidence": 0.95,
+   "reason": "Two thin, pale, parallel lines are visible in the center of the red top face."
+  },
+  {
+   "seed": 5009,
+   "part": "part_7",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.9,
+   "reason": "The blue circular top face is flat and evenly painted, with only a shadow and darker side edge visible outside it."
+  },
+  {
+   "seed": 5010,
+   "part": "part_4",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The red top face is flat and evenly painted with no scratches, chips, cracks, stains or dents; the dark edge is just the side of the part."
+  },
+  {
+   "seed": 5010,
+   "part": "part_5",
+   "true": "chip",
+   "mark": "chip",
+   "defect": true,
+   "type": "chip",
+   "confidence": 0.8,
+   "reason": "A small pale pinkish patch with missing paint sits near the right edge of the red top face."
+  },
+  {
+   "seed": 5010,
+   "part": "part_6",
+   "true": "crack",
+   "mark": "crack",
+   "defect": true,
+   "type": "crack",
+   "confidence": 0.97,
+   "reason": "A dark, jagged zigzag line runs across the center of the red top face, which is characteristic of a crack."
+  },
+  {
+   "seed": 5010,
+   "part": "part_7",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.9,
+   "reason": "The red top face is flat and evenly painted with no scratches, chips, cracks, stains or dents; the dark edge and shadow are just the part's side and its shadow."
+  },
+  {
+   "seed": 5011,
+   "part": "part_4",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The blue circular top face is flat and evenly painted, and the dark areas around it are only the part's side and a cast shadow."
+  },
+  {
+   "seed": 5011,
+   "part": "part_5",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is a uniformly red, smooth circle with no scratches, chips, cracks, stains or dents; the dark areas around it are side walls and a shadow."
+  },
+  {
+   "seed": 5011,
+   "part": "part_6",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is a uniformly blue, flat disc with no scratches, chips, cracks, stains or dents; the dark crescent above is the part's side and the shadow to the right is cast, not damage."
+  },
+  {
+   "seed": 5011,
+   "part": "part_7",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.9,
+   "reason": "The top face is a uniformly painted, flat blue square with no scratches, chips, cracks, stains or dents; the dark edge and shadow are just side and shadow."
+  }
+ ],
+ "model": "claude-sonnet-5-5",
+ "cost_dollars": 0.1157
+}

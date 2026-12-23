@@ -18,6 +18,10 @@ COLORS = {
 SHAPES = ("cube", "cylinder")
 DEFECTS = ("scratch", "chip", "crack")
 DEFECT_RATE = 0.25
+# In scenes made with `harder=True`: damage that the simple check was not built for, and marks
+# that belong on a good part.
+HARD_DEFECTS = ("stain", "dent")
+HARMLESS_MARKS = ("label", "dot")
 
 PART_HALF_HEIGHT = 0.02
 CUBE_HALF_WIDTH = 0.02
