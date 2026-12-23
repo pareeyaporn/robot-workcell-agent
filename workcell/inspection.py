@@ -101,7 +101,8 @@ def check_close_up(image: np.ndarray) -> Verdict:
     crack = _large_pieces(darker, 40, MIN_CRACK_MM * pixels_per_mm)
 
     paleness = smooth[..., weak].min(axis=2) / np.maximum(smooth[..., strongest], 1)
-    pale = face & (paleness > np.median(paleness[face]) + 0.09)
+    pale = face & (paleness > np.median(paleness[face]) + 0.09) & ~_in_the_sun(
+        smooth, np.median(smooth[face], axis=0), strongest, weak)
     pale &= ~cv2.dilate(crack.astype(np.uint8), np.ones((7, 7), np.uint8)).astype(bool)
     pale = _large_pieces(pale)
 
@@ -118,6 +119,22 @@ def check_close_up(image: np.ndarray) -> Verdict:
                    f"pale marks, {pale_mm2:.0f} mm2")
 
 
+def _in_the_sun(image: np.ndarray, paint: np.ndarray, strongest: int, weak: list[int],
+                ) -> np.ndarray:
+    """Where the paint is only lit more than most of the face, beside the arm's shadow.
+
+    There the strongest color can be brighter than an image can show, so the paint seems pale.
+    The other two still get brighter by the same factor, unlike in a mark.
+    """
+    if paint[strongest] > 220:  # most of the face is in the sun itself
+        return np.zeros(image.shape[:2], bool)
+    more = image[..., weak] / np.maximum(paint[weak], 1)
+    even = more.max(axis=2) < 1.15 * more.min(axis=2)
+    lit = (more.max(axis=2) < MOST_LIGHT) & (more.min(axis=2) * paint[strongest] > 240)
+    return (image[..., strongest] > 240) & even & lit
+
+
+MOST_LIGHT = 2.5  # how many times brighter the paint is in the sun than in the shade
 MIN_MARK_MM2 = 3.0
 MIN_CRACK_MM = 8.0  # the jagged edge of a shadow leaves shorter marks than this
 
