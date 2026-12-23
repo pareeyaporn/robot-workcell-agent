@@ -6,7 +6,7 @@ The simulated version of a `Cell` (cell.py). Its measurements are in layout.py.
 from __future__ import annotations
 
 import colorsys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import mujoco
@@ -29,6 +29,8 @@ from workcell.layout import (
     DEFECT_RATE,
     DEFECTS,
     FEEDER_Y,
+    HARD_DEFECTS,
+    HARMLESS_MARKS,
     HOME_QPOS,
     MIN_PART_SPACING,
     PART_HALF_HEIGHT,
@@ -56,6 +58,7 @@ class Part:
     defect: str | None
     on_belt: bool
     spawn_time: float  # seconds after reset; 0 for table parts
+    mark: str | None = None  # in harder scenes: the damage, or a harmless mark
 
 
 class Workcell:
@@ -77,6 +80,7 @@ class Workcell:
         belt_speed: float = 0.05,
         spawn_interval: float = 15.0,
         varied: bool = False,
+        harder: bool = False,
     ) -> None:
         """Generate a new scene. The same arguments always give the same scene.
 
@@ -86,6 +90,9 @@ class Workcell:
         `varied=True` makes the scene harder to see: random light strength, direction and
         warmth, a random shade for each part, and fainter, smaller defects. Which parts
         there are, and which are damaged, stays the same.
+
+        `harder=True` replaces the damage: a third of the parts have a stain or a dent, and
+        another third have a harmless mark, a printed label or an inspector's yellow dot.
         """
         if n_parts < 0:
             raise ValueError("n_parts must not be negative")
@@ -124,7 +131,13 @@ class Workcell:
                 start = [*map(float, table_xy[i]), PART_HALF_HEIGHT]
             yaw = rng.uniform(-np.pi, np.pi)
             starts[part.name] = np.array([*start, np.cos(yaw / 2), 0, 0, np.sin(yaw / 2)])
-            _add_part(spec, part, rng)
+            mark = part.defect
+            if harder:
+                chance = np.random.default_rng([seed, 3, i])
+                mark = str(chance.choice(HARD_DEFECTS + HARMLESS_MARKS)) if (
+                    chance.random() < 2 / 3) else None
+                part = replace(part, defect=mark if mark in HARD_DEFECTS else None, mark=mark)
+            _add_part(spec, part, mark, rng)
             self.truth_parts[part.name] = part
 
         if varied:
@@ -513,7 +526,7 @@ def _sample_table_positions(rng, n: int) -> list[np.ndarray]:
     raise ValueError(f"{n} parts do not fit on the table")
 
 
-def _add_part(spec, part: Part, rng) -> None:
+def _add_part(spec, part: Part, mark: str | None, rng) -> None:
     body = spec.worldbody.add_body(name=part.name, pos=[0, 0, 1])
     body.add_freejoint(name=f"{part.name}_free")
     material = _material(spec, f"{part.name}_paint", COLORS[part.color], specular=0.15)
@@ -523,8 +536,8 @@ def _add_part(spec, part: Part, rng) -> None:
         kind, size = _CYLINDER, [CYLINDER_RADIUS, PART_HALF_HEIGHT, 0]
     body.add_geom(name=f"{part.name}_body", type=kind, size=size, material=material,
                   mass=PART_MASS, friction=[1, 0.005, 0.0001])
-    if part.defect:
-        _add_defect(body, part.defect, rng)
+    if mark:
+        _add_defect(body, mark, rng, np.array(COLORS[part.color][:3]))
     spec.add_equality(
         name=f"{part.name}_weld", type=mujoco.mjtEq.mjEQ_WELD, name1="suction_cup",
         name2=part.name, objtype=mujoco.mjtObj.mjOBJ_BODY, active=False,
@@ -562,10 +575,12 @@ def _fade_defects(spec, parts: list[str], rng) -> None:
             if geom.size[2] == DEFECT_THICKNESS:
                 geom.rgba[:3] = paint + strength * (geom.rgba[:3] - paint)
                 geom.size[:2] = geom.size[:2] * [1.0, scale]
+            elif geom.size[1] == DEFECT_THICKNESS:  # the round marks
+                geom.rgba[:3] = paint + max(strength, 0.6) * (geom.rgba[:3] - paint)
 
 
-def _add_defect(body, defect: str, rng) -> None:
-    """Draw a defect on the top face: thin marks that do not affect contacts."""
+def _add_defect(body, defect: str, rng, paint: np.ndarray) -> None:
+    """Draw a mark on the top face: thin shapes that do not affect contacts."""
     top = PART_HALF_HEIGHT
     angle = rng.uniform(-np.pi, np.pi)
 
@@ -595,3 +610,30 @@ def _add_defect(body, defect: str, rng) -> None:
             spot = center + rng.uniform(-0.002, 0.002, 2)
             half = direction * rng.uniform(0.002, 0.0035)
             mark(spot - half, spot + half, rng.uniform(0.004, 0.007), (0.62, 0.58, 0.52, 1))
+    else:
+        spot = direction * rng.uniform(0.002, 0.007)
+
+        def disc(center, radius, layer, rgba):  # each layer lies just above the one before
+            _visual(body, type=_CYLINDER, size=[radius, DEFECT_THICKNESS, 0],
+                    pos=[*center, top + 0.00005 * layer], rgba=rgba)
+
+        if defect == "stain":  # dried oil: a brown blotch with an uneven edge
+            for i in range(7):
+                disc(spot + rng.uniform(-0.0032, 0.0032, 2), rng.uniform(0.002, 0.0038), i,
+                     (*(0.45 * paint + 0.55 * np.array([0.20, 0.13, 0.06])), 1))
+        elif defect == "dent":  # a hollow: one side in shade, the other catches the light
+            radius = rng.uniform(0.0045, 0.006)
+            disc(spot - normal * 0.0012, radius, 0, (*(0.45 * paint), 1))
+            disc(spot + normal * 0.0012, radius, 1, (*np.minimum(1.35 * paint + 0.06, 1), 1))
+            disc(spot, radius, 2, (*(0.85 * paint), 1))
+        elif defect == "dot":
+            disc(spot, 0.004, 0, (0.95, 0.80, 0.10, 1))
+        elif defect == "label":  # white, with a bar code
+            mark(-direction * 0.009, direction * 0.009, 0.012, (0.93, 0.93, 0.91, 1))
+            for place in (-0.006, -0.0035, -0.002, 0.001, 0.0035, 0.006):
+                bar = direction * place
+                width = rng.choice([0.0008, 0.0014])
+                _visual(body, type=_BOX, size=[0.004, width / 2, DEFECT_THICKNESS],
+                        pos=[*bar, top + 0.00005],
+                        quat=[np.cos((angle + np.pi / 2) / 2), 0, 0,
+                              np.sin((angle + np.pi / 2) / 2)], rgba=(0.08, 0.08, 0.08, 1))

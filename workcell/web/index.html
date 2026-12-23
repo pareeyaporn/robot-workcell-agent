@@ -26,7 +26,8 @@
 <footer><div id="ask"><div class="chips" id="chips"></div>
 <form id="form"><input id="text" aria-label="What should the robot do?" placeholder="Tell the robot what to do" autocomplete="off" maxlength="500">
 <div class="seg" id="brain"><button type="button" data-ai="" aria-pressed="true" title="Understands common wording">Offline, free</button><button type="button" data-ai="1" aria-pressed="false" title="Understands freer wording. Billed to your Claude developer account">AI, about 4¢</button></div>
-<button class="go">Run</button></form></div>
+<button type="button" id="keep" title="Save this instruction, to run it again with one click">Save</button>
+<button class="go" id="run">Run</button></form></div>
 <div id="transport" hidden><select id="job" aria-label="Saved job"></select><button id="play">Pause</button>
 <label><span id="ticks"></span><input id="seek" type="range" min="0" step="0.05" aria-label="Position in the job"></label><span id="clock"></span></div></footer>
 

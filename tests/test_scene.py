@@ -172,3 +172,13 @@ def test_dropped_part_lands_in_bin(cell, name):
 def test_impossible_scenes_are_rejected(kwargs):
     with pytest.raises(ValueError):
         Workcell(**kwargs)
+
+
+def test_harder_scenes_have_new_damage_and_harmless_marks(cell):
+    hard = [cell(seed, 10, belt=False, harder=True) for seed in range(4)]
+    parts = [p for c in hard for p in c.truth_parts.values()]
+    assert {p.defect for p in parts} <= {None, *layout.HARD_DEFECTS}
+    assert {p.mark for p in parts} == {None, *layout.HARD_DEFECTS, *layout.HARMLESS_MARKS}
+    assert all(p.defect is None for p in parts if p.mark in layout.HARMLESS_MARKS)
+    again = cell(0, 10, belt=False, harder=True)
+    assert np.array_equal(hard[0].render("overhead", 160, 120), again.render("overhead", 160, 120))

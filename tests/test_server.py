@@ -182,3 +182,34 @@ def test_the_page_needs_nothing_from_the_internet(port):
     assert "Mission control" in files[0]
     for text in files:
         assert "https://" not in text and "//fonts" not in text
+
+
+def test_question_before_starting_then_change_during_the_job(page):
+    reply = page.ask("plan", text="move all parts")
+    assert reply["question"].startswith("Which bin") and set(reply["answers"]) == {
+        "A", "B", "Reject"}
+    page.send("speed", speed=4)
+    page.send("run", text=reply["answers"]["A"])
+    page.wait_for(lambda now: now["holding"], 90)
+    page.send("change", text="actually, put those in B")
+    now = page.wait_for(lambda now: now["board"]["state"] == "done", 180)
+    assert {p["where"] for p in now["parts"]} == {"bin B"}
+    assert "did not work" in page.ask("change", text="put those in A")["problem"]
+
+
+def test_answering_a_question_during_the_job(page):
+    page.send("speed", speed=4)
+    page.send("run", text="move all parts")
+    now = page.wait_for(lambda now: now["question"])
+    assert now["question"]["options"] == ["A", "B", "Reject"]
+    page.send("answer", text="Reject")
+    now = page.wait_for(lambda now: now["board"]["state"] == "done", 180)
+    assert not now["question"] and {p["where"] for p in now["parts"]} == {"bin reject"}
+
+
+def test_routines(page):
+    assert "clear by itself" in page.ask("save_routine", text="move all parts")["problem"]
+    page.send("save_routine", text="put the red parts in A")
+    page.wait_for(lambda now: now["routines"] == [{"text": "put the red parts in A", "ai": False}])
+    page.send("forget_routine", text="put the red parts in A")
+    page.wait_for(lambda now: now["routines"] == [])

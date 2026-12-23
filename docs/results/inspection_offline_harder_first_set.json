@@ -1,0 +1,2545 @@
+{
+ "what": "inspection",
+ "kind": "offline_harder",
+ "first_seed": 9200,
+ "close_ups": 200,
+ "damaged": 58,
+ "found": 41,
+ "missed": 17,
+ "false_alarms": 29,
+ "no_verdict": 0,
+ "type_right": 0,
+ "precision": 0.5857,
+ "recall": 0.7069,
+ "mistakes": [
+  {
+   "seed": 9200,
+   "part": "part_0",
+   "true": "stain",
+   "verdict": {
+    "defect": false,
+    "type": "none",
+    "confidence": 0.98,
+    "reason": "the paint is even"
+   }
+  },
+  {
+   "seed": 9200,
+   "part": "part_7",
+   "true": "stain",
+   "verdict": {
+    "defect": false,
+    "type": "none",
+    "confidence": 0.98,
+    "reason": "the paint is even"
+   }
+  },
+  {
+   "seed": 9200,
+   "part": "part_5",
+   "true": null,
+   "verdict": {
+    "defect": true,
+    "type": "scratch",
+    "confidence": 0.89,
+    "reason": "pale marks, 14 mm2"
+   }
+  },
+  {
+   "seed": 9201,
+   "part": "part_5",
+   "true": "stain",
+   "verdict": {
+    "defect": false,
+    "type": "none",
+    "confidence": 0.98,
+    "reason": "the paint is even"
+   }
+  },
+  {
+   "seed": 9201,
+   "part": "part_0",
+   "true": null,
+   "verdict": {
+    "defect": true,
+    "type": "chip",
+    "confidence": 0.99,
+    "reason": "pale marks, 166 mm2"
+   }
+  },
+  {
+   "seed": 9201,
+   "part": "part_7",
+   "true": "stain",
+   "verdict": {
+    "defect": false,
+    "type": "none",
+    "confidence": 0.98,
+    "reason": "the paint is even"
+   }
+  },
+  {
+   "seed": 9202,
+   "part": "part_6",
+   "true": null,
+   "verdict": {
+    "defect": true,
+    "type": "chip",
+    "confidence": 0.99,
+    "reason": "pale marks, 127 mm2"
+   }
+  },
+  {
+   "seed": 9203,
+   "part": "part_9",
+   "true": null,
+   "verdict": {
+    "defect": true,
+    "type": "chip",
+    "confidence": 1.0,
+    "reason": "pale marks, 456 mm2"
+   }
+  },
+  {
+   "seed": 9203,
+   "part": "part_6",
+   "true": null,
+   "verdict": {
+    "defect": true,
+    "type": "chip",
+    "confidence": 1.0,
+    "reason": "pale marks, 545 mm2"
+   }
+  },
+  {
+   "seed": 9203,
+   "part": "part_4",
+   "true": null,
+   "verdict": {
+    "defect": true,
+    "type": "chip",
+    "confidence": 0.99,
+    "reason": "pale marks, 164 mm2"
+   }
+  },
+  {
+   "seed": 9204,
+   "part": "part_8",
+   "true": null,
+   "verdict": {
+    "defect": true,
+    "type": "chip",
+    "confidence": 0.99,
+    "reason": "pale marks, 178 mm2"
+   }
+  },
+  {
+   "seed": 9204,
+   "part": "part_6",
+   "true": null,
+   "verdict": {
+    "defect": true,
+    "type": "scratch",
+    "confidence": 0.66,
+    "reason": "pale marks, 4 mm2"
+   }
+  },
+  {
+   "seed": 9204,
+   "part": "part_4",
+   "true": "stain",
+   "verdict": {
+    "defect": false,
+    "type": "none",
+    "confidence": 0.98,
+    "reason": "the paint is even"
+   }
+  },
+  {
+   "seed": 9204,
+   "part": "part_2",
+   "true": null,
+   "verdict": {
+    "defect": true,
+    "type": "chip",
+    "confidence": 1.0,
+    "reason": "pale marks, 551 mm2"
+   }
+  },
+  {
+   "seed": 9205,
+   "part": "part_3",
+   "true": null,
+   "verdict": {
+    "defect": true,
+    "type": "scratch",
+    "confidence": 0.9,
+    "reason": "pale marks, 15 mm2"
+   }
+  },
+  {
+   "seed": 9205,
+   "part": "part_5",
+   "true": null,
+   "verdict": {
+    "defect": true,
+    "type": "chip",
+    "confidence": 0.97,
+    "reason": "pale marks, 55 mm2"
+   }
+  },
+  {
+   "seed": 9205,
+   "part": "part_0",
+   "true": null,
+   "verdict": {
+    "defect": true,
+    "type": "chip",
+    "confidence": 0.97,
+    "reason": "pale marks, 55 mm2"
+   }
+  },
+  {
+   "seed": 9205,
+   "part": "part_6",
+   "true": null,
+   "verdict": {
+    "defect": true,
+    "type": "chip",
+    "confidence": 0.97,
+    "reason": "pale marks, 55 mm2"
+   }
+  },
+  {
+   "seed": 9206,
+   "part": "part_8",
+   "true": null,
+   "verdict": {
+    "defect": true,
+    "type": "chip",
+    "confidence": 0.97,
+    "reason": "pale marks, 56 mm2"
+   }
+  },
+  {
+   "seed": 9207,
+   "part": "part_3",
+   "true": "stain",
+   "verdict": {
+    "defect": false,
+    "type": "none",
+    "confidence": 0.98,
+    "reason": "the paint is even"
+   }
+  },
+  {
+   "seed": 9207,
+   "part": "part_1",
+   "true": null,
+   "verdict": {
+    "defect": true,
+    "type": "chip",
+    "confidence": 1.0,
+    "reason": "pale marks, 471 mm2"
+   }
+  },
+  {
+   "seed": 9209,
+   "part": "part_9",
+   "true": "stain",
+   "verdict": {
+    "defect": false,
+    "type": "none",
+    "confidence": 0.98,
+    "reason": "the paint is even"
+   }
+  },
+  {
+   "seed": 9209,
+   "part": "part_2",
+   "true": null,
+   "verdict": {
+    "defect": true,
+    "type": "chip",
+    "confidence": 1.0,
+    "reason": "pale marks, 415 mm2"
+   }
+  },
+  {
+   "seed": 9209,
+   "part": "part_6",
+   "true": null,
+   "verdict": {
+    "defect": true,
+    "type": "chip",
+    "confidence": 0.97,
+    "reason": "pale marks, 56 mm2"
+   }
+  },
+  {
+   "seed": 9210,
+   "part": "part_2",
+   "true": null,
+   "verdict": {
+    "defect": true,
+    "type": "chip",
+    "confidence": 0.97,
+    "reason": "pale marks, 55 mm2"
+   }
+  },
+  {
+   "seed": 9211,
+   "part": "part_1",
+   "true": "stain",
+   "verdict": {
+    "defect": false,
+    "type": "none",
+    "confidence": 0.98,
+    "reason": "the paint is even"
+   }
+  },
+  {
+   "seed": 9212,
+   "part": "part_8",
+   "true": "stain",
+   "verdict": {
+    "defect": false,
+    "type": "none",
+    "confidence": 0.98,
+    "reason": "the paint is even"
+   }
+  },
+  {
+   "seed": 9213,
+   "part": "part_9",
+   "true": null,
+   "verdict": {
+    "defect": true,
+    "type": "chip",
+    "confidence": 0.99,
+    "reason": "pale marks, 102 mm2"
+   }
+  },
+  {
+   "seed": 9213,
+   "part": "part_2",
+   "true": null,
+   "verdict": {
+    "defect": true,
+    "type": "chip",
+    "confidence": 0.97,
+    "reason": "pale marks, 56 mm2"
+   }
+  },
+  {
+   "seed": 9214,
+   "part": "part_2",
+   "true": null,
+   "verdict": {
+    "defect": true,
+    "type": "chip",
+    "confidence": 1.0,
+    "reason": "pale marks, 400 mm2"
+   }
+  },
+  {
+   "seed": 9214,
+   "part": "part_7",
+   "true": "stain",
+   "verdict": {
+    "defect": false,
+    "type": "none",
+    "confidence": 0.98,
+    "reason": "the paint is even"
+   }
+  },
+  {
+   "seed": 9214,
+   "part": "part_5",
+   "true": null,
+   "verdict": {
+    "defect": true,
+    "type": "chip",
+    "confidence": 0.99,
+    "reason": "pale marks, 134 mm2"
+   }
+  },
+  {
+   "seed": 9215,
+   "part": "part_6",
+   "true": null,
+   "verdict": {
+    "defect": true,
+    "type": "crack",
+    "confidence": 0.82,
+    "reason": "dark thin marks, 8 mm2"
+   }
+  },
+  {
+   "seed": 9215,
+   "part": "part_1",
+   "true": null,
+   "verdict": {
+    "defect": true,
+    "type": "chip",
+    "confidence": 1.0,
+    "reason": "pale marks, 451 mm2"
+   }
+  },
+  {
+   "seed": 9215,
+   "part": "part_0",
+   "true": "stain",
+   "verdict": {
+    "defect": false,
+    "type": "none",
+    "confidence": 0.98,
+    "reason": "the paint is even"
+   }
+  },
+  {
+   "seed": 9216,
+   "part": "part_6",
+   "true": null,
+   "verdict": {
+    "defect": true,
+    "type": "chip",
+    "confidence": 0.99,
+    "reason": "pale marks, 143 mm2"
+   }
+  },
+  {
+   "seed": 9216,
+   "part": "part_9",
+   "true": "stain",
+   "verdict": {
+    "defect": false,
+    "type": "none",
+    "confidence": 0.98,
+    "reason": "the paint is even"
+   }
+  },
+  {
+   "seed": 9216,
+   "part": "part_0",
+   "true": "stain",
+   "verdict": {
+    "defect": false,
+    "type": "none",
+    "confidence": 0.98,
+    "reason": "the paint is even"
+   }
+  },
+  {
+   "seed": 9216,
+   "part": "part_5",
+   "true": "stain",
+   "verdict": {
+    "defect": false,
+    "type": "none",
+    "confidence": 0.98,
+    "reason": "the paint is even"
+   }
+  },
+  {
+   "seed": 9217,
+   "part": "part_1",
+   "true": "stain",
+   "verdict": {
+    "defect": false,
+    "type": "none",
+    "confidence": 0.98,
+    "reason": "the paint is even"
+   }
+  },
+  {
+   "seed": 9217,
+   "part": "part_4",
+   "true": "stain",
+   "verdict": {
+    "defect": false,
+    "type": "none",
+    "confidence": 0.98,
+    "reason": "the paint is even"
+   }
+  },
+  {
+   "seed": 9217,
+   "part": "part_5",
+   "true": null,
+   "verdict": {
+    "defect": true,
+    "type": "chip",
+    "confidence": 0.99,
+    "reason": "pale marks, 175 mm2"
+   }
+  },
+  {
+   "seed": 9218,
+   "part": "part_3",
+   "true": null,
+   "verdict": {
+    "defect": true,
+    "type": "chip",
+    "confidence": 1.0,
+    "reason": "pale marks, 422 mm2"
+   }
+  },
+  {
+   "seed": 9218,
+   "part": "part_4",
+   "true": null,
+   "verdict": {
+    "defect": true,
+    "type": "chip",
+    "confidence": 1.0,
+    "reason": "pale marks, 379 mm2"
+   }
+  },
+  {
+   "seed": 9219,
+   "part": "part_4",
+   "true": "stain",
+   "verdict": {
+    "defect": false,
+    "type": "none",
+    "confidence": 0.98,
+    "reason": "the paint is even"
+   }
+  },
+  {
+   "seed": 9219,
+   "part": "part_5",
+   "true": null,
+   "verdict": {
+    "defect": true,
+    "type": "chip",
+    "confidence": 0.99,
+    "reason": "pale marks, 173 mm2"
+   }
+  }
+ ],
+ "called": {
+  "dent": {
+   "damaged": 27
+  },
+  "dot": {
+   "good": 23,
+   "damaged": 8
+  },
+  "label": {
+   "damaged": 21,
+   "good": 10
+  },
+  "nothing": {
+   "good": 80
+  },
+  "stain": {
+   "good": 17,
+   "damaged": 14
+  }
+ },
+ "verdicts": [
+  {
+   "seed": 9200,
+   "part": "part_9",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9200,
+   "part": "part_8",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9200,
+   "part": "part_1",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9200,
+   "part": "part_0",
+   "true": "stain",
+   "mark": "stain",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9200,
+   "part": "part_4",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9200,
+   "part": "part_2",
+   "true": "dent",
+   "mark": "dent",
+   "defect": true,
+   "type": "crack",
+   "confidence": 0.87,
+   "reason": "dark thin marks, 12 mm2"
+  },
+  {
+   "seed": 9200,
+   "part": "part_6",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9200,
+   "part": "part_7",
+   "true": "stain",
+   "mark": "stain",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9200,
+   "part": "part_5",
+   "true": null,
+   "mark": "label",
+   "defect": true,
+   "type": "scratch",
+   "confidence": 0.89,
+   "reason": "pale marks, 14 mm2"
+  },
+  {
+   "seed": 9200,
+   "part": "part_3",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9201,
+   "part": "part_5",
+   "true": "stain",
+   "mark": "stain",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9201,
+   "part": "part_4",
+   "true": "dent",
+   "mark": "dent",
+   "defect": true,
+   "type": "crack",
+   "confidence": 0.87,
+   "reason": "dark thin marks, 12 mm2"
+  },
+  {
+   "seed": 9201,
+   "part": "part_6",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9201,
+   "part": "part_9",
+   "true": "stain",
+   "mark": "stain",
+   "defect": true,
+   "type": "chip",
+   "confidence": 0.98,
+   "reason": "pale marks, 90 mm2"
+  },
+  {
+   "seed": 9201,
+   "part": "part_2",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9201,
+   "part": "part_0",
+   "true": null,
+   "mark": "label",
+   "defect": true,
+   "type": "chip",
+   "confidence": 0.99,
+   "reason": "pale marks, 166 mm2"
+  },
+  {
+   "seed": 9201,
+   "part": "part_7",
+   "true": "stain",
+   "mark": "stain",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9201,
+   "part": "part_3",
+   "true": "dent",
+   "mark": "dent",
+   "defect": true,
+   "type": "crack",
+   "confidence": 0.77,
+   "reason": "dark thin marks, 7 mm2"
+  },
+  {
+   "seed": 9201,
+   "part": "part_1",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9201,
+   "part": "part_8",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9202,
+   "part": "part_8",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9202,
+   "part": "part_1",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9202,
+   "part": "part_6",
+   "true": null,
+   "mark": "label",
+   "defect": true,
+   "type": "chip",
+   "confidence": 0.99,
+   "reason": "pale marks, 127 mm2"
+  },
+  {
+   "seed": 9202,
+   "part": "part_2",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9202,
+   "part": "part_9",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9202,
+   "part": "part_7",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9202,
+   "part": "part_0",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9202,
+   "part": "part_4",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9202,
+   "part": "part_5",
+   "true": "dent",
+   "mark": "dent",
+   "defect": true,
+   "type": "crack",
+   "confidence": 0.88,
+   "reason": "dark thin marks, 13 mm2"
+  },
+  {
+   "seed": 9202,
+   "part": "part_3",
+   "true": "dent",
+   "mark": "dent",
+   "defect": true,
+   "type": "crack",
+   "confidence": 0.87,
+   "reason": "dark thin marks, 12 mm2"
+  },
+  {
+   "seed": 9203,
+   "part": "part_0",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9203,
+   "part": "part_8",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9203,
+   "part": "part_1",
+   "true": "dent",
+   "mark": "dent",
+   "defect": true,
+   "type": "crack",
+   "confidence": 0.9,
+   "reason": "dark thin marks, 15 mm2"
+  },
+  {
+   "seed": 9203,
+   "part": "part_5",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9203,
+   "part": "part_9",
+   "true": null,
+   "mark": "label",
+   "defect": true,
+   "type": "chip",
+   "confidence": 1.0,
+   "reason": "pale marks, 456 mm2"
+  },
+  {
+   "seed": 9203,
+   "part": "part_6",
+   "true": null,
+   "mark": "label",
+   "defect": true,
+   "type": "chip",
+   "confidence": 1.0,
+   "reason": "pale marks, 545 mm2"
+  },
+  {
+   "seed": 9203,
+   "part": "part_4",
+   "true": null,
+   "mark": "label",
+   "defect": true,
+   "type": "chip",
+   "confidence": 0.99,
+   "reason": "pale marks, 164 mm2"
+  },
+  {
+   "seed": 9203,
+   "part": "part_2",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9203,
+   "part": "part_7",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9203,
+   "part": "part_3",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9204,
+   "part": "part_5",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9204,
+   "part": "part_8",
+   "true": null,
+   "mark": "label",
+   "defect": true,
+   "type": "chip",
+   "confidence": 0.99,
+   "reason": "pale marks, 178 mm2"
+  },
+  {
+   "seed": 9204,
+   "part": "part_6",
+   "true": null,
+   "mark": "dot",
+   "defect": true,
+   "type": "scratch",
+   "confidence": 0.66,
+   "reason": "pale marks, 4 mm2"
+  },
+  {
+   "seed": 9204,
+   "part": "part_1",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9204,
+   "part": "part_7",
+   "true": "stain",
+   "mark": "stain",
+   "defect": true,
+   "type": "chip",
+   "confidence": 0.98,
+   "reason": "pale marks, 94 mm2"
+  },
+  {
+   "seed": 9204,
+   "part": "part_9",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9204,
+   "part": "part_3",
+   "true": "dent",
+   "mark": "dent",
+   "defect": true,
+   "type": "crack",
+   "confidence": 0.86,
+   "reason": "dark thin marks, 11 mm2"
+  },
+  {
+   "seed": 9204,
+   "part": "part_4",
+   "true": "stain",
+   "mark": "stain",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9204,
+   "part": "part_2",
+   "true": null,
+   "mark": "label",
+   "defect": true,
+   "type": "chip",
+   "confidence": 1.0,
+   "reason": "pale marks, 551 mm2"
+  },
+  {
+   "seed": 9204,
+   "part": "part_0",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9205,
+   "part": "part_1",
+   "true": null,
+   "mark": "label",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.56,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9205,
+   "part": "part_3",
+   "true": null,
+   "mark": "label",
+   "defect": true,
+   "type": "scratch",
+   "confidence": 0.9,
+   "reason": "pale marks, 15 mm2"
+  },
+  {
+   "seed": 9205,
+   "part": "part_4",
+   "true": "stain",
+   "mark": "stain",
+   "defect": true,
+   "type": "chip",
+   "confidence": 0.98,
+   "reason": "pale marks, 72 mm2"
+  },
+  {
+   "seed": 9205,
+   "part": "part_8",
+   "true": "dent",
+   "mark": "dent",
+   "defect": true,
+   "type": "crack",
+   "confidence": 0.82,
+   "reason": "dark thin marks, 8 mm2"
+  },
+  {
+   "seed": 9205,
+   "part": "part_2",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9205,
+   "part": "part_5",
+   "true": null,
+   "mark": "dot",
+   "defect": true,
+   "type": "chip",
+   "confidence": 0.97,
+   "reason": "pale marks, 55 mm2"
+  },
+  {
+   "seed": 9205,
+   "part": "part_0",
+   "true": null,
+   "mark": "dot",
+   "defect": true,
+   "type": "chip",
+   "confidence": 0.97,
+   "reason": "pale marks, 55 mm2"
+  },
+  {
+   "seed": 9205,
+   "part": "part_6",
+   "true": null,
+   "mark": "dot",
+   "defect": true,
+   "type": "chip",
+   "confidence": 0.97,
+   "reason": "pale marks, 55 mm2"
+  },
+  {
+   "seed": 9205,
+   "part": "part_7",
+   "true": "dent",
+   "mark": "dent",
+   "defect": true,
+   "type": "crack",
+   "confidence": 0.87,
+   "reason": "dark thin marks, 12 mm2"
+  },
+  {
+   "seed": 9205,
+   "part": "part_9",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9206,
+   "part": "part_4",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9206,
+   "part": "part_2",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9206,
+   "part": "part_0",
+   "true": "dent",
+   "mark": "dent",
+   "defect": true,
+   "type": "crack",
+   "confidence": 0.86,
+   "reason": "dark thin marks, 11 mm2"
+  },
+  {
+   "seed": 9206,
+   "part": "part_6",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9206,
+   "part": "part_7",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9206,
+   "part": "part_8",
+   "true": null,
+   "mark": "dot",
+   "defect": true,
+   "type": "chip",
+   "confidence": 0.97,
+   "reason": "pale marks, 56 mm2"
+  },
+  {
+   "seed": 9206,
+   "part": "part_1",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9206,
+   "part": "part_5",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9206,
+   "part": "part_3",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9206,
+   "part": "part_9",
+   "true": null,
+   "mark": "label",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9207,
+   "part": "part_7",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9207,
+   "part": "part_3",
+   "true": "stain",
+   "mark": "stain",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9207,
+   "part": "part_6",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9207,
+   "part": "part_0",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9207,
+   "part": "part_9",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9207,
+   "part": "part_8",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9207,
+   "part": "part_5",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9207,
+   "part": "part_4",
+   "true": "stain",
+   "mark": "stain",
+   "defect": true,
+   "type": "chip",
+   "confidence": 0.98,
+   "reason": "pale marks, 75 mm2"
+  },
+  {
+   "seed": 9207,
+   "part": "part_2",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9207,
+   "part": "part_1",
+   "true": null,
+   "mark": "label",
+   "defect": true,
+   "type": "chip",
+   "confidence": 1.0,
+   "reason": "pale marks, 471 mm2"
+  },
+  {
+   "seed": 9208,
+   "part": "part_2",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9208,
+   "part": "part_1",
+   "true": null,
+   "mark": "label",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9208,
+   "part": "part_8",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9208,
+   "part": "part_9",
+   "true": "stain",
+   "mark": "stain",
+   "defect": true,
+   "type": "chip",
+   "confidence": 0.98,
+   "reason": "pale marks, 84 mm2"
+  },
+  {
+   "seed": 9208,
+   "part": "part_7",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9208,
+   "part": "part_5",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9208,
+   "part": "part_6",
+   "true": "stain",
+   "mark": "stain",
+   "defect": true,
+   "type": "chip",
+   "confidence": 0.98,
+   "reason": "pale marks, 81 mm2"
+  },
+  {
+   "seed": 9208,
+   "part": "part_4",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9208,
+   "part": "part_3",
+   "true": "stain",
+   "mark": "stain",
+   "defect": true,
+   "type": "chip",
+   "confidence": 0.98,
+   "reason": "pale marks, 76 mm2"
+  },
+  {
+   "seed": 9208,
+   "part": "part_0",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9209,
+   "part": "part_9",
+   "true": "stain",
+   "mark": "stain",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9209,
+   "part": "part_5",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9209,
+   "part": "part_1",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9209,
+   "part": "part_2",
+   "true": null,
+   "mark": "label",
+   "defect": true,
+   "type": "chip",
+   "confidence": 1.0,
+   "reason": "pale marks, 415 mm2"
+  },
+  {
+   "seed": 9209,
+   "part": "part_8",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9209,
+   "part": "part_0",
+   "true": null,
+   "mark": "label",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9209,
+   "part": "part_3",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9209,
+   "part": "part_7",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9209,
+   "part": "part_6",
+   "true": null,
+   "mark": "dot",
+   "defect": true,
+   "type": "chip",
+   "confidence": 0.97,
+   "reason": "pale marks, 56 mm2"
+  },
+  {
+   "seed": 9209,
+   "part": "part_4",
+   "true": "stain",
+   "mark": "stain",
+   "defect": true,
+   "type": "chip",
+   "confidence": 0.98,
+   "reason": "pale marks, 85 mm2"
+  },
+  {
+   "seed": 9210,
+   "part": "part_0",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9210,
+   "part": "part_6",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9210,
+   "part": "part_7",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9210,
+   "part": "part_5",
+   "true": null,
+   "mark": "label",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9210,
+   "part": "part_8",
+   "true": "dent",
+   "mark": "dent",
+   "defect": true,
+   "type": "crack",
+   "confidence": 0.86,
+   "reason": "dark thin marks, 11 mm2"
+  },
+  {
+   "seed": 9210,
+   "part": "part_9",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9210,
+   "part": "part_4",
+   "true": "dent",
+   "mark": "dent",
+   "defect": true,
+   "type": "crack",
+   "confidence": 0.86,
+   "reason": "dark thin marks, 11 mm2"
+  },
+  {
+   "seed": 9210,
+   "part": "part_3",
+   "true": "dent",
+   "mark": "dent",
+   "defect": true,
+   "type": "crack",
+   "confidence": 0.86,
+   "reason": "dark thin marks, 10 mm2"
+  },
+  {
+   "seed": 9210,
+   "part": "part_2",
+   "true": null,
+   "mark": "dot",
+   "defect": true,
+   "type": "chip",
+   "confidence": 0.97,
+   "reason": "pale marks, 55 mm2"
+  },
+  {
+   "seed": 9210,
+   "part": "part_1",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9211,
+   "part": "part_8",
+   "true": null,
+   "mark": "label",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9211,
+   "part": "part_5",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9211,
+   "part": "part_1",
+   "true": "stain",
+   "mark": "stain",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9211,
+   "part": "part_0",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9211,
+   "part": "part_6",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9211,
+   "part": "part_9",
+   "true": "dent",
+   "mark": "dent",
+   "defect": true,
+   "type": "crack",
+   "confidence": 0.85,
+   "reason": "dark thin marks, 10 mm2"
+  },
+  {
+   "seed": 9211,
+   "part": "part_7",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9211,
+   "part": "part_3",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9211,
+   "part": "part_4",
+   "true": "stain",
+   "mark": "stain",
+   "defect": true,
+   "type": "chip",
+   "confidence": 0.98,
+   "reason": "pale marks, 68 mm2"
+  },
+  {
+   "seed": 9211,
+   "part": "part_2",
+   "true": "dent",
+   "mark": "dent",
+   "defect": true,
+   "type": "crack",
+   "confidence": 0.83,
+   "reason": "dark thin marks, 9 mm2"
+  },
+  {
+   "seed": 9212,
+   "part": "part_2",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9212,
+   "part": "part_9",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9212,
+   "part": "part_8",
+   "true": "stain",
+   "mark": "stain",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9212,
+   "part": "part_3",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9212,
+   "part": "part_1",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9212,
+   "part": "part_0",
+   "true": "stain",
+   "mark": "stain",
+   "defect": true,
+   "type": "chip",
+   "confidence": 0.98,
+   "reason": "pale marks, 85 mm2"
+  },
+  {
+   "seed": 9212,
+   "part": "part_5",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9212,
+   "part": "part_7",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9212,
+   "part": "part_4",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9212,
+   "part": "part_6",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9213,
+   "part": "part_1",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9213,
+   "part": "part_5",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9213,
+   "part": "part_9",
+   "true": null,
+   "mark": "label",
+   "defect": true,
+   "type": "chip",
+   "confidence": 0.99,
+   "reason": "pale marks, 102 mm2"
+  },
+  {
+   "seed": 9213,
+   "part": "part_4",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9213,
+   "part": "part_8",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9213,
+   "part": "part_3",
+   "true": "dent",
+   "mark": "dent",
+   "defect": true,
+   "type": "crack",
+   "confidence": 0.88,
+   "reason": "dark thin marks, 13 mm2"
+  },
+  {
+   "seed": 9213,
+   "part": "part_6",
+   "true": "stain",
+   "mark": "stain",
+   "defect": true,
+   "type": "chip",
+   "confidence": 0.98,
+   "reason": "pale marks, 81 mm2"
+  },
+  {
+   "seed": 9213,
+   "part": "part_0",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9213,
+   "part": "part_2",
+   "true": null,
+   "mark": "dot",
+   "defect": true,
+   "type": "chip",
+   "confidence": 0.97,
+   "reason": "pale marks, 56 mm2"
+  },
+  {
+   "seed": 9213,
+   "part": "part_7",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9214,
+   "part": "part_8",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9214,
+   "part": "part_1",
+   "true": "dent",
+   "mark": "dent",
+   "defect": true,
+   "type": "crack",
+   "confidence": 0.85,
+   "reason": "dark thin marks, 10 mm2"
+  },
+  {
+   "seed": 9214,
+   "part": "part_9",
+   "true": "dent",
+   "mark": "dent",
+   "defect": true,
+   "type": "crack",
+   "confidence": 0.86,
+   "reason": "dark thin marks, 10 mm2"
+  },
+  {
+   "seed": 9214,
+   "part": "part_4",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9214,
+   "part": "part_0",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9214,
+   "part": "part_2",
+   "true": null,
+   "mark": "label",
+   "defect": true,
+   "type": "chip",
+   "confidence": 1.0,
+   "reason": "pale marks, 400 mm2"
+  },
+  {
+   "seed": 9214,
+   "part": "part_7",
+   "true": "stain",
+   "mark": "stain",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9214,
+   "part": "part_6",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9214,
+   "part": "part_3",
+   "true": "dent",
+   "mark": "dent",
+   "defect": true,
+   "type": "crack",
+   "confidence": 0.78,
+   "reason": "dark thin marks, 7 mm2"
+  },
+  {
+   "seed": 9214,
+   "part": "part_5",
+   "true": null,
+   "mark": "label",
+   "defect": true,
+   "type": "chip",
+   "confidence": 0.99,
+   "reason": "pale marks, 134 mm2"
+  },
+  {
+   "seed": 9215,
+   "part": "part_6",
+   "true": null,
+   "mark": "label",
+   "defect": true,
+   "type": "crack",
+   "confidence": 0.82,
+   "reason": "dark thin marks, 8 mm2"
+  },
+  {
+   "seed": 9215,
+   "part": "part_1",
+   "true": null,
+   "mark": "label",
+   "defect": true,
+   "type": "chip",
+   "confidence": 1.0,
+   "reason": "pale marks, 451 mm2"
+  },
+  {
+   "seed": 9215,
+   "part": "part_8",
+   "true": "stain",
+   "mark": "stain",
+   "defect": true,
+   "type": "chip",
+   "confidence": 0.99,
+   "reason": "pale marks, 105 mm2"
+  },
+  {
+   "seed": 9215,
+   "part": "part_5",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9215,
+   "part": "part_7",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9215,
+   "part": "part_2",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9215,
+   "part": "part_3",
+   "true": "dent",
+   "mark": "dent",
+   "defect": true,
+   "type": "crack",
+   "confidence": 0.85,
+   "reason": "dark thin marks, 10 mm2"
+  },
+  {
+   "seed": 9215,
+   "part": "part_9",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9215,
+   "part": "part_0",
+   "true": "stain",
+   "mark": "stain",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9215,
+   "part": "part_4",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9216,
+   "part": "part_4",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9216,
+   "part": "part_6",
+   "true": null,
+   "mark": "label",
+   "defect": true,
+   "type": "chip",
+   "confidence": 0.99,
+   "reason": "pale marks, 143 mm2"
+  },
+  {
+   "seed": 9216,
+   "part": "part_3",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9216,
+   "part": "part_9",
+   "true": "stain",
+   "mark": "stain",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9216,
+   "part": "part_7",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9216,
+   "part": "part_0",
+   "true": "stain",
+   "mark": "stain",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9216,
+   "part": "part_2",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9216,
+   "part": "part_5",
+   "true": "stain",
+   "mark": "stain",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9216,
+   "part": "part_8",
+   "true": "dent",
+   "mark": "dent",
+   "defect": true,
+   "type": "crack",
+   "confidence": 0.85,
+   "reason": "dark thin marks, 10 mm2"
+  },
+  {
+   "seed": 9216,
+   "part": "part_1",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9217,
+   "part": "part_8",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9217,
+   "part": "part_1",
+   "true": "stain",
+   "mark": "stain",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9217,
+   "part": "part_3",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9217,
+   "part": "part_6",
+   "true": "stain",
+   "mark": "stain",
+   "defect": true,
+   "type": "chip",
+   "confidence": 0.98,
+   "reason": "pale marks, 82 mm2"
+  },
+  {
+   "seed": 9217,
+   "part": "part_9",
+   "true": "dent",
+   "mark": "dent",
+   "defect": true,
+   "type": "crack",
+   "confidence": 0.87,
+   "reason": "dark thin marks, 11 mm2"
+  },
+  {
+   "seed": 9217,
+   "part": "part_4",
+   "true": "stain",
+   "mark": "stain",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9217,
+   "part": "part_7",
+   "true": "stain",
+   "mark": "stain",
+   "defect": true,
+   "type": "chip",
+   "confidence": 0.98,
+   "reason": "pale marks, 80 mm2"
+  },
+  {
+   "seed": 9217,
+   "part": "part_5",
+   "true": null,
+   "mark": "label",
+   "defect": true,
+   "type": "chip",
+   "confidence": 0.99,
+   "reason": "pale marks, 175 mm2"
+  },
+  {
+   "seed": 9217,
+   "part": "part_0",
+   "true": "dent",
+   "mark": "dent",
+   "defect": true,
+   "type": "crack",
+   "confidence": 0.84,
+   "reason": "dark thin marks, 9 mm2"
+  },
+  {
+   "seed": 9217,
+   "part": "part_2",
+   "true": "dent",
+   "mark": "dent",
+   "defect": true,
+   "type": "crack",
+   "confidence": 0.84,
+   "reason": "dark thin marks, 9 mm2"
+  },
+  {
+   "seed": 9218,
+   "part": "part_8",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9218,
+   "part": "part_7",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9218,
+   "part": "part_0",
+   "true": null,
+   "mark": "label",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9218,
+   "part": "part_5",
+   "true": null,
+   "mark": "label",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9218,
+   "part": "part_3",
+   "true": null,
+   "mark": "label",
+   "defect": true,
+   "type": "chip",
+   "confidence": 1.0,
+   "reason": "pale marks, 422 mm2"
+  },
+  {
+   "seed": 9218,
+   "part": "part_1",
+   "true": null,
+   "mark": "label",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9218,
+   "part": "part_2",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9218,
+   "part": "part_9",
+   "true": "dent",
+   "mark": "dent",
+   "defect": true,
+   "type": "crack",
+   "confidence": 0.84,
+   "reason": "dark thin marks, 9 mm2"
+  },
+  {
+   "seed": 9218,
+   "part": "part_4",
+   "true": null,
+   "mark": "label",
+   "defect": true,
+   "type": "chip",
+   "confidence": 1.0,
+   "reason": "pale marks, 379 mm2"
+  },
+  {
+   "seed": 9218,
+   "part": "part_6",
+   "true": "dent",
+   "mark": "dent",
+   "defect": true,
+   "type": "crack",
+   "confidence": 0.85,
+   "reason": "dark thin marks, 10 mm2"
+  },
+  {
+   "seed": 9219,
+   "part": "part_4",
+   "true": "stain",
+   "mark": "stain",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9219,
+   "part": "part_6",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9219,
+   "part": "part_0",
+   "true": "dent",
+   "mark": "dent",
+   "defect": true,
+   "type": "crack",
+   "confidence": 0.87,
+   "reason": "dark thin marks, 12 mm2"
+  },
+  {
+   "seed": 9219,
+   "part": "part_3",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9219,
+   "part": "part_8",
+   "true": null,
+   "mark": "label",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9219,
+   "part": "part_5",
+   "true": null,
+   "mark": "label",
+   "defect": true,
+   "type": "chip",
+   "confidence": 0.99,
+   "reason": "pale marks, 173 mm2"
+  },
+  {
+   "seed": 9219,
+   "part": "part_7",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9219,
+   "part": "part_2",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9219,
+   "part": "part_1",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  },
+  {
+   "seed": 9219,
+   "part": "part_9",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.98,
+   "reason": "the paint is even"
+  }
+ ],
+ "model": null
+}

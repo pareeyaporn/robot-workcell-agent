@@ -1,8 +1,9 @@
 """Demos that run from the command line and save a video.
 
 python -m workcell.demo --week1            a scripted run: every part goes into bin A
-python -m workcell.demo --week1 --gif docs/demo.gif
+python -m workcell.demo --week1 --gif outputs/week1.gif
 python -m workcell.demo "good blue parts to B, damaged to reject"
+python -m workcell.demo "put the red parts in bin A" --gif outputs/job.gif
 python -m workcell.demo --ai "clean up the table"     with the AI planner (costs money)
 """
 
@@ -30,6 +31,7 @@ GIF_FPS = 8
 GIF_SPEED = 6.0  # times real time
 VIDEO_SIZE = (1280, 720)
 GIF_SIZE = (480, 270)
+PAGE_GIF_SIZE = (800, 450)  # larger, because there is text to read
 
 
 class Recorder:
@@ -136,7 +138,7 @@ class Dashboard:
 
 def follow_instruction(
     instruction: str, seed: int = 3, n_parts: int = 8, ai: bool = False,
-    video: Path | None = None, speed: float = 2.0,
+    video: Path | None = None, speed: float = 2.0, gif: Path | None = None,
 ) -> dict:
     """Carry out an instruction using only the cameras. Returns a report."""
     planner: Planner = OfflinePlanner()
@@ -147,16 +149,24 @@ def follow_instruction(
         planner, inspector = AIPlanner(), AIInspector()
     cell = Workcell(seed, n_parts, varied=True)
     page = Dashboard(cell, instruction)
-    recorder = None
+    recorders = []
     if video:
-        recorder = Recorder(cell, video, speed / VIDEO_FPS, VIDEO_SIZE, draw=page.draw,
-                            fps=VIDEO_FPS, macro_block_size=8)
-    robot = page.robot = Robot(cell, on_step=recorder, inspector=inspector)
+        recorders.append(Recorder(cell, video, speed / VIDEO_FPS, VIDEO_SIZE, draw=page.draw,
+                                  fps=VIDEO_FPS, macro_block_size=8))
+    if gif:
+        recorders.append(Recorder(cell, gif, GIF_SPEED / GIF_FPS, PAGE_GIF_SIZE, draw=page.draw,
+                                  mode="I", duration=1000 / GIF_FPS, loop=0, subrectangles=True))
+
+    def record():
+        for recorder in recorders:
+            recorder()
+
+    robot = page.robot = Robot(cell, on_step=record, inspector=inspector)
     log = EventLog(video.with_suffix(".jsonl") if video else None, page.on_event)
     try:
         result = run_job(planner, instruction, robot, log)
     finally:
-        if recorder:
+        for recorder in recorders:
             recorder.close()
         cell.close()
     return {"instruction": instruction, "planner": planner.name, "seed": seed, "parts": n_parts,
@@ -183,10 +193,9 @@ def main(arguments: list[str] | None = None) -> int:
     if args.week1 == bool(args.instruction):
         parser.error('give an instruction in quotes, or --week1')
     if args.instruction:
-        if args.gif:
-            parser.error("--gif works with --week1 only")
         out = args.out or Path("outputs/job.mp4")
-        report = follow_instruction(args.instruction, args.seed, args.parts, args.ai, out)
+        report = follow_instruction(args.instruction, args.seed, args.parts, args.ai, out,
+                                    gif=args.gif)
         out.with_suffix(".json").write_text(json.dumps(report, indent=2) + "\n")
         print(f"Video: {out}\nSteps: {out.with_suffix('.jsonl')}")
         return 0 if report["ok"] else 1

@@ -12,9 +12,11 @@ from typing import Any, Protocol
 
 from workcell.layout import BINS
 from workcell.log import EventLog
+from workcell.operator import Operator
 from workcell.skills import Robot, SkillResult
 
 MAX_TRIES = 3  # picks of one part before giving up on it
+ANSWER_WITHIN = 60.0  # simulated seconds to answer a question
 
 
 def _tool(name: str, description: str, **properties) -> dict:
@@ -52,6 +54,13 @@ TOOLS = [
                    "impossible and nothing was done."}),
 ]
 
+# Only offered when there is someone to answer.
+ASK = _tool("ask", "Ask the operator one short question, and wait for the answer. Only once per "
+            "instruction, and only if a wrong guess would matter: parts cannot come back out of "
+            "a bin.", question={"type": "string", "description": "One short, plain question."},
+            options={"type": "array", "items": {"type": "string"}, "description":
+                     "Two to four short answers to choose from."})
+
 
 # --- tools and job memory -------------------------------------------------------------
 
@@ -79,13 +88,35 @@ class JobPart:
 class Toolbox:
     """Runs tool calls on the robot, logs them, and remembers the state of the job."""
 
-    def __init__(self, robot: Robot, log: EventLog | None = None):
+    def __init__(self, robot: Robot, log: EventLog | None = None,
+                 operator: Operator | None = None):
         self.robot = robot
+        self.operator = operator  # None if nobody is there to answer or to change the job
+        self._asked = False
         self.log = log or EventLog()
         self.parts: dict[str, JobPart] = {}
         self.seen: dict[str, dict] = {}  # the parts in the latest look
         self.summary: str | None = None
         self.refused = False
+
+    @property
+    def tools(self) -> list[dict]:
+        return [*TOOLS, ASK] if self.operator else TOOLS
+
+    @property
+    def changed(self) -> bool:
+        """Whether the operator has given a new instruction that nobody has dealt with yet."""
+        return self.operator is not None and self.operator.has_changed
+
+    def new_question(self) -> None:
+        """A new instruction may need a question of its own."""
+        self._asked = False
+
+    def start_over(self) -> None:
+        """Think again about every part that was left where it is, for a new instruction."""
+        self.new_question()
+        for part in self.with_status("skipped"):
+            part.status, part.note = "todo", ""
 
     @property
     def finished(self) -> bool:
@@ -169,8 +200,31 @@ class Toolbox:
         return {"ok": True}
 
     def _wait(self, seconds: float) -> dict:
-        self.robot.wait(seconds)
+        if self.operator is None:
+            self.robot.wait(seconds)
+            return {"ok": True}
+        until = self.robot.cell.time + seconds
+        while (left := until - self.robot.cell.time) > 1e-6 and not self.changed:
+            self.robot.wait(min(0.2, left))
         return {"ok": True}
+
+    def _ask(self, question: str, options: list[str]) -> dict:
+        if self.operator is None or self._asked:
+            return {"ok": False, "error": "no_more_questions", "message": "choose the most "
+                    "reasonable reading, and state it in the report"}
+        self._asked = True
+        self.operator.ask(question, options)
+        until = self.robot.cell.time + ANSWER_WITHIN
+        try:
+            while self.robot.cell.time < until and not self.changed:
+                answer = self.operator.take_answer()
+                if answer is not None:
+                    return {"ok": True, "answer": answer}
+                self.robot.wait(0.1)
+        finally:
+            self.operator.close_question()
+        return {"ok": False, "error": "no_answer", "message": "choose the most reasonable "
+                "reading, and state it in the report"}
 
     def _home(self) -> dict:
         return self._plain(self.robot.home())
@@ -185,11 +239,12 @@ class Toolbox:
                 **result.details}
 
 
-KINDS: dict[str, tuple[type, ...]] = {"string": (str,), "number": (int, float), "boolean": (bool,)}
+KINDS: dict[str, tuple[type, ...]] = {
+    "string": (str,), "number": (int, float), "boolean": (bool,), "array": (list,)}
 
 
 def _check_arguments(tool: str, arguments: dict[str, Any]) -> str | None:
-    schema = next((t["input_schema"] for t in TOOLS if t["name"] == tool), None)
+    schema = next((t["input_schema"] for t in [*TOOLS, ASK] if t["name"] == tool), None)
     if schema is None:
         return f"there is no tool called {tool}"
     if set(arguments) != set(schema["properties"]):
@@ -200,6 +255,9 @@ def _check_arguments(tool: str, arguments: dict[str, Any]) -> str | None:
         kinds = KINDS[rule["type"]]
         if not isinstance(value, kinds) or (rule["type"] == "number" and isinstance(value, bool)):
             return f"{name} must be a {rule['type']}"
+        if isinstance(value, list) and not (2 <= len(value) <= 4 and all(
+                isinstance(item, str) for item in value)):
+            return f"{name} must be two to four short texts"
         if "enum" in rule and value not in rule["enum"]:
             return f"{name} must be one of {rule['enum']}"
         if name == "seconds" and not 0 <= float(arguments[name]) <= 20:
@@ -230,9 +288,10 @@ class Planner(Protocol):
 
 def run_job(
     planner: Planner, instruction: str, robot: Robot, log: EventLog | None = None,
+    operator: Operator | None = None,
 ) -> JobResult:
     """Carry out an instruction with a planner, from start to report."""
-    toolbox = Toolbox(robot, log)
+    toolbox = Toolbox(robot, log, operator)
     started = robot.cell.time
     toolbox.log.add("instruction", started, instruction=instruction, planner=planner.name,
                     seed=getattr(robot.cell, "seed", None))

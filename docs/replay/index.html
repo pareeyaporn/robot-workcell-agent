@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Robot workcell: watch it work</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23101923'/><path d='M8 25V15l8-6 8 5' fill='none' stroke='%2356cce8' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+<link rel="stylesheet" href="style.css"></head>
+<body class="shared" data-s="ready">
+<header><h1>Robot workcell</h1><div id="state" role="status"><i></i><span id="says">Loading</span></div>
+<button id="about">What is this?</button><a class="button" href="https://github.com/pareeyaporn/robot-workcell-agent">See the code</a></header>
+<section id="stage" aria-label="Cameras"><div id="cams"></div><svg id="draw" aria-hidden="true"></svg>
+<div id="tools"><button id="play">Play</button><button id="speed" aria-label="Speed">1×</button><button id="angles" aria-expanded="false" aria-controls="picker">Cameras</button></div>
+<div id="picker" hidden></div><div id="card" role="dialog" aria-label="About" hidden></div></section>
+<dl id="score"></dl>
+<section id="side"><div class="tabs" id="tabs"><button data-t="steps" aria-pressed="true">Steps</button><button data-t="parts" aria-pressed="false">Parts</button></div>
+<ol id="steps"></ol><div id="parts" hidden></div></section>
+<footer><div id="transport"><select id="job" aria-label="Job"></select>
+<label><span id="ticks"></span><input id="seek" type="range" min="0" step="0.05" value="0" aria-label="Position in the job"></label><span id="clock"></span></div></footer>
+<script src="data.js"></script><script src="replay.js"></script></body></html>

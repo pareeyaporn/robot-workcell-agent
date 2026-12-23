@@ -104,13 +104,15 @@ Made after Week 2:
 
 ### 2.4 Close the gaps (before Week 3)
 Found when reviewing Week 2. All the AI runs together have a spending limit, agreed before they start.
-- [ ] Test the AI planner on about 10 requests that need AI: free wording ("clean up the table", "sort by color", "everything except the green ones"), and unsafe or impossible ones that it must refuse. Run the offline planner on the same ones
-- [ ] Test the full AI mode: the AI plans and inspects in the same job, as `--ai` does
-- [ ] Measure AI inspection of parts on the moving belt
-- [ ] Measure the AI scores again: the current ones are from before the last tracker fix
-- [ ] Save the raw results behind the README's AI numbers in `docs/results/`
-- [ ] Harder damage: kinds that the simple check was not built for (stains, dents), and harmless marks that must not count
-- [ ] README GIF of the Week 2 robot, which sees and decides for itself (the current one shows the scripted Week 1 run)
+- [x] Test the AI planner on about 10 requests that need AI: free wording ("clean up the table", "sort by color", "everything except the green ones"), and unsafe or impossible ones that it must refuse. Run the offline planner on the same ones
+- [x] Test the full AI mode: the AI plans and inspects in the same job, as `--ai` does
+- [x] Measure AI inspection of parts on the moving belt
+- [x] Measure the AI scores again: the current ones are from before the last tracker fix
+- [x] Save the raw results behind the README's AI numbers in `docs/results/`
+- [x] Harder damage in the simulator: stains and dents, which the simple check was not built for, and harmless marks that must not count (labels, inspector's dots)
+- [x] Score the simple check on them, and the offline planner on the 10 requests (free)
+- [x] Improve the AI inspector's instructions, which first took chips for labels and dents for holes, and test them on new parts
+- [x] README GIF of the Week 2 robot at work in the new mission control, from typing the instruction to the result
   - *Done when:* the README shows where the AI does better than the offline planner and the simple check, and where it does not
 
 **🎬 Week 2 demo:** `python -m workcell.demo "good blue parts to B, damaged to reject"` with the overhead view, inspection close-ups, and the step log.
@@ -150,8 +152,8 @@ Found when reviewing Week 2. All the AI runs together have a spending limit, agr
 ### 3.4 Staying in control (build this first)
 - [x] Type an instruction in the dashboard and watch the job run (moved up from 4.2)
 - [x] Stop button and "stop": the arm eases to a halt at once, without waiting for the AI or for the current step
-- [ ] Change the instruction during a job ("actually, put those in B"): keep the job memory, and plan again
-- [ ] Ask one short question when the request is unclear and a wrong guess would matter; otherwise state the assumption
+- [x] Change the instruction during a job ("actually, put those in B"): keep the job memory, and plan again
+- [x] Ask one short question when the request is unclear and a wrong guess would matter; otherwise state the assumption
 - [x] Show the plan before the first move (offline planner)
 - [ ] Show a plan first with the AI planner too. It decides step by step, so this needs one more AI call
 - [ ] If the AI cannot be reached during a job: put down a held part safely, go home, and report what is left
@@ -190,12 +192,15 @@ Found when reviewing Week 2. All the AI runs together have a spending limit, agr
 - [x] Steps, parts table and scores (sorted, per minute, damaged, recovered, blocked by safety)
 - [x] Replay any saved job from any angle: drag through time, or start from a step
 - [x] Setup drawer: scene settings, moving parts by hand, answer key
+- [x] Change the instruction and answer the robot's questions on the page, also with one click
+- [x] Routines: save favorite instructions, and run them again with one click
 - [ ] Input: microphone button (needs 3.3)
 - [ ] Score: accuracy (needs the checkers from 4.1, as the robot cannot know whether it was right)
   - *Done when:* a full job runs live in the dashboard without errors, and everything the Streamlit page could do works in the new one
 
 ### 4.3 Launch
-- [ ] A web page that replays saved jobs, so that anyone can explore the robot without installing it, and without an API key or any cost
+- [x] A web page that replays saved jobs, so that anyone can explore the robot without installing it, and without an API key or any cost (`python -m workcell.share`)
+- [ ] Put that page on the web (GitHub Pages) and link it at the top of the README
 - [ ] Record the demo: 15-second GIF (README) and 60–90-second video (LinkedIn), with the voice command, belt, inspection, a recovery, and a shield block
 - [ ] README: results, charts, architecture, how to run, limitations (it's a simulation; the suction gripper simplifies grasping)
 - [ ] Code quality: type hints, docstrings, tests passing, CI green

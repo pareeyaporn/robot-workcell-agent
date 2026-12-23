@@ -1,0 +1,2192 @@
+{
+ "what": "inspection",
+ "kind": "ai_harder",
+ "first_seed": 9200,
+ "close_ups": 200,
+ "damaged": 58,
+ "found": 44,
+ "missed": 14,
+ "false_alarms": 0,
+ "no_verdict": 0,
+ "type_right": 43,
+ "precision": 1.0,
+ "recall": 0.7586,
+ "mistakes": [
+  {
+   "seed": 9201,
+   "part": "part_3",
+   "true": "dent",
+   "verdict": {
+    "defect": false,
+    "type": "none",
+    "confidence": 0.8,
+    "reason": "The top face is an evenly painted blue disc with a raised round boss, and the dark areas are only the side wall and the cast shadow on the table."
+   }
+  },
+  {
+   "seed": 9202,
+   "part": "part_5",
+   "true": "dent",
+   "verdict": {
+    "defect": false,
+    "type": "none",
+    "confidence": 0.8,
+    "reason": "The top face is an evenly painted blue disc with a round raised boss, and the gray shadow and dark side edge are not defects."
+   }
+  },
+  {
+   "seed": 9202,
+   "part": "part_3",
+   "true": "dent",
+   "verdict": {
+    "defect": false,
+    "type": "none",
+    "confidence": 0.8,
+    "reason": "The top face is evenly painted blue; the round raised circular feature in the center is a uniform part feature with no hollow or shading signs of a dent, and the dark edge and gray shadow are not defects."
+   }
+  },
+  {
+   "seed": 9204,
+   "part": "part_3",
+   "true": "dent",
+   "verdict": {
+    "defect": false,
+    "type": "none",
+    "confidence": 0.8,
+    "reason": "The top face is evenly painted blue; the central circular recess looks like a deliberate design feature, and the dark band at the top is the part's side and the gray area is a cast shadow."
+   }
+  },
+  {
+   "seed": 9205,
+   "part": "part_8",
+   "true": "dent",
+   "verdict": {
+    "defect": false,
+    "type": "none",
+    "confidence": 0.8,
+    "reason": "The top face is evenly painted blue; the round raised circle looks like a designed feature with a shaded edge, and the dark gray area is a cast shadow outside the part."
+   }
+  },
+  {
+   "seed": 9205,
+   "part": "part_7",
+   "true": "dent",
+   "verdict": {
+    "defect": false,
+    "type": "none",
+    "confidence": 0.9,
+    "reason": "The blue top face is evenly painted; the central raised boss, the darker side edge and the gray cast shadow are normal features, not damage."
+   }
+  },
+  {
+   "seed": 9210,
+   "part": "part_8",
+   "true": "dent",
+   "verdict": {
+    "defect": false,
+    "type": "none",
+    "confidence": 0.9,
+    "reason": "The red top face is evenly painted, and the small round raised center feature, the dark side edge and the gray shadow are all normal."
+   }
+  },
+  {
+   "seed": 9210,
+   "part": "part_4",
+   "true": "dent",
+   "verdict": {
+    "defect": false,
+    "type": "none",
+    "confidence": 0.93,
+    "reason": "The top face is an evenly painted green disc with a central hole, and the dark green edge and gray shadow are just the side wall and the arm's shadow."
+   }
+  },
+  {
+   "seed": 9210,
+   "part": "part_3",
+   "true": "dent",
+   "verdict": {
+    "defect": false,
+    "type": "none",
+    "confidence": 0.85,
+    "reason": "The green disc has an evenly painted top face; the central hole is a design feature and the dark rim and gray shadow are not damage."
+   }
+  },
+  {
+   "seed": 9211,
+   "part": "part_9",
+   "true": "dent",
+   "verdict": {
+    "defect": false,
+    "type": "none",
+    "confidence": 0.9,
+    "reason": "The top face is an evenly painted red disc with a central raised boss, and the dark areas around it are shadows and the part's side."
+   }
+  },
+  {
+   "seed": 9213,
+   "part": "part_3",
+   "true": "dent",
+   "verdict": {
+    "defect": false,
+    "type": "none",
+    "confidence": 0.8,
+    "reason": "The green disc's top face is evenly painted; the small round recess is dark on top and light on the bottom, like a designed hole or boss, and the gray areas are shadows."
+   }
+  },
+  {
+   "seed": 9216,
+   "part": "part_8",
+   "true": "dent",
+   "verdict": {
+    "defect": false,
+    "type": "none",
+    "confidence": 0.8,
+    "reason": "The green top face is evenly painted; the small raised circle at center has a clean edge, and the gray shadow and dark side are not defects."
+   }
+  },
+  {
+   "seed": 9217,
+   "part": "part_2",
+   "true": "dent",
+   "verdict": {
+    "defect": false,
+    "type": "none",
+    "confidence": 0.88,
+    "reason": "The top face is evenly painted blue; the small round raised boss is a design feature, and the darker rim and gray shadow are not defects."
+   }
+  },
+  {
+   "seed": 9218,
+   "part": "part_9",
+   "true": "dent",
+   "verdict": {
+    "defect": false,
+    "type": "none",
+    "confidence": 0.6,
+    "reason": "The top face is evenly blue; the round circle in the center looks like a deliberate raised or recessed feature with a uniform fill, not a dent, and the gray areas around are shadows."
+   }
+  }
+ ],
+ "called": {
+  "dent": {
+   "damaged": 13,
+   "good": 14
+  },
+  "dot": {
+   "good": 31
+  },
+  "label": {
+   "good": 31
+  },
+  "nothing": {
+   "good": 80
+  },
+  "stain": {
+   "damaged": 31
+  }
+ },
+ "verdicts": [
+  {
+   "seed": 9200,
+   "part": "part_9",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.9,
+   "reason": "The top face is an even, uniform red with no scratches, chips, cracks, stains or dents; the dark strip on top is the side of the part and the grey areas are shadows."
+  },
+  {
+   "seed": 9200,
+   "part": "part_8",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is evenly painted red with only a neat round yellow approval dot, and the dark side and gray shadow are not defects."
+  },
+  {
+   "seed": 9200,
+   "part": "part_1",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is an evenly painted red with no scratches, chips, cracks, stains or dents; the dark edge and gray shape are just the part's side and its shadow."
+  },
+  {
+   "seed": 9200,
+   "part": "part_0",
+   "true": "stain",
+   "mark": "stain",
+   "defect": true,
+   "type": "stain",
+   "confidence": 0.72,
+   "reason": "A darker green blotch with an uneven, lumpy edge sits near the center of the top face, unlike a shadow with a clear border or a neat round dot."
+  },
+  {
+   "seed": 9200,
+   "part": "part_4",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The green top face is evenly painted with no scratches, chips, cracks, stains or dents; the gray area is just a shadow outside the part."
+  },
+  {
+   "seed": 9200,
+   "part": "part_2",
+   "true": "dent",
+   "mark": "dent",
+   "defect": true,
+   "type": "dent",
+   "confidence": 0.85,
+   "reason": "A small round hollow on the green top face is dark along its left side and light along its right edge, which is typical of a dent."
+  },
+  {
+   "seed": 9200,
+   "part": "part_6",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.95,
+   "reason": "The green top face is evenly painted with no scratches, chips, cracks, stains or dents; the dark green rim and gray shadow are not defects."
+  },
+  {
+   "seed": 9200,
+   "part": "part_7",
+   "true": "stain",
+   "mark": "stain",
+   "defect": true,
+   "type": "stain",
+   "confidence": 0.85,
+   "reason": "A darker green blotch made of overlapping rounded patches with an uneven edge sits in the center of the top face, unlike the evenly painted surrounding area."
+  },
+  {
+   "seed": 9200,
+   "part": "part_5",
+   "true": null,
+   "mark": "label",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The blue top face is evenly painted with only a white bar-code label in the center, and the darker edge and gray shadow are not defects."
+  },
+  {
+   "seed": 9200,
+   "part": "part_3",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The blue top face is evenly painted with no scratches, chips, cracks, stains or dents; the gray area is a shadow and the dark band at the top is the part's side."
+  },
+  {
+   "seed": 9201,
+   "part": "part_5",
+   "true": "stain",
+   "mark": "stain",
+   "defect": true,
+   "type": "stain",
+   "confidence": 0.85,
+   "reason": "A darker reddish-brown blotch with a lumpy, uneven edge sits in the center of the otherwise evenly painted top face."
+  },
+  {
+   "seed": 9201,
+   "part": "part_4",
+   "true": "dent",
+   "mark": "dent",
+   "defect": true,
+   "type": "dent",
+   "confidence": 0.7,
+   "reason": "A small round hollow sits near the center of the top face, light along its left edge and dark along its right edge."
+  },
+  {
+   "seed": 9201,
+   "part": "part_6",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is an evenly painted red disc; the dark crescent at the top is the part's side and the gray patch at lower left is a shadow, so neither is damage."
+  },
+  {
+   "seed": 9201,
+   "part": "part_9",
+   "true": "stain",
+   "mark": "stain",
+   "defect": true,
+   "type": "stain",
+   "confidence": 0.82,
+   "reason": "A darker, blotchy patch with an uneven, lobed edge sits in the center of the green top face, unlike the surrounding even paint."
+  },
+  {
+   "seed": 9201,
+   "part": "part_2",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The green top face is evenly painted with no scratches, chips, cracks, stains or dents; the darker top edge is just a side of the part."
+  },
+  {
+   "seed": 9201,
+   "part": "part_0",
+   "true": null,
+   "mark": "label",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is evenly painted green with only a bar code label in the center; the dark top edge and the gray shadow on the right are not defects."
+  },
+  {
+   "seed": 9201,
+   "part": "part_7",
+   "true": "stain",
+   "mark": "stain",
+   "defect": true,
+   "type": "stain",
+   "confidence": 0.6,
+   "reason": "A dark, blotchy patch made of overlapping round lobes with an uneven edge sits on the lower-center of the blue top face, unlike a clear-bordered arm shadow."
+  },
+  {
+   "seed": 9201,
+   "part": "part_3",
+   "true": "dent",
+   "mark": "dent",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.8,
+   "reason": "The top face is an evenly painted blue disc with a raised round boss, and the dark areas are only the side wall and the cast shadow on the table."
+  },
+  {
+   "seed": 9201,
+   "part": "part_1",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is evenly painted blue with only a neat round yellow approval dot, and the dark edge and gray shadow are not defects."
+  },
+  {
+   "seed": 9201,
+   "part": "part_8",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is an evenly painted blue disc; the darker crescent at the top is the part's side and the gray shape at the bottom is a shadow."
+  },
+  {
+   "seed": 9202,
+   "part": "part_8",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is a uniform, evenly painted red with no scratches, chips, cracks, stains or dents; the gray area beside it is just a shadow."
+  },
+  {
+   "seed": 9202,
+   "part": "part_1",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is an evenly painted red circle; the dark red crescent at the top is the part's side and the gray area is a shadow."
+  },
+  {
+   "seed": 9202,
+   "part": "part_6",
+   "true": null,
+   "mark": "label",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is evenly red with only a barcode label, and the dark edge and gray shadow are the part's side and a shadow, not damage."
+  },
+  {
+   "seed": 9202,
+   "part": "part_2",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The red top face is evenly painted with no scratches, chips, cracks, stains or dents; the dark crescent above is the part's side and the gray area is a shadow."
+  },
+  {
+   "seed": 9202,
+   "part": "part_9",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is an evenly painted orange-red circle; the dark rim at the top is the side of the part and the gray patch at the lower left is a shadow."
+  },
+  {
+   "seed": 9202,
+   "part": "part_7",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The green top face is evenly painted with only a neat round yellow approval dot, and the dark edge and gray shadow are not defects."
+  },
+  {
+   "seed": 9202,
+   "part": "part_0",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is an evenly painted green disc; the dark green rim at the top is the part's side and the gray area is a cast shadow."
+  },
+  {
+   "seed": 9202,
+   "part": "part_4",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.95,
+   "reason": "The blue top face is evenly painted, with only a round yellow approval dot, a darker side edge, and a gray shadow outside the face."
+  },
+  {
+   "seed": 9202,
+   "part": "part_5",
+   "true": "dent",
+   "mark": "dent",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.8,
+   "reason": "The top face is an evenly painted blue disc with a round raised boss, and the gray shadow and dark side edge are not defects."
+  },
+  {
+   "seed": 9202,
+   "part": "part_3",
+   "true": "dent",
+   "mark": "dent",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.8,
+   "reason": "The top face is evenly painted blue; the round raised circular feature in the center is a uniform part feature with no hollow or shading signs of a dent, and the dark edge and gray shadow are not defects."
+  },
+  {
+   "seed": 9203,
+   "part": "part_0",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is an even, uniform orange-red with no scratches, chips, cracks, stains or dents; the darker top edge is a side face and the gray patch below is just a shadow."
+  },
+  {
+   "seed": 9203,
+   "part": "part_8",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.96,
+   "reason": "The top face is an evenly painted red circle with no scratches, chips, cracks, stains or dents; the dark rim and gray patch are the part's side and its shadow."
+  },
+  {
+   "seed": 9203,
+   "part": "part_1",
+   "true": "dent",
+   "mark": "dent",
+   "defect": true,
+   "type": "dent",
+   "confidence": 0.8,
+   "reason": "A small round hollow on the upper left of the red face is dark along its upper edge and light along its lower edge, which matches a dent."
+  },
+  {
+   "seed": 9203,
+   "part": "part_5",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is a uniform, evenly painted red disc; the darker rim at the top is the part's side and the gray area below is a shadow."
+  },
+  {
+   "seed": 9203,
+   "part": "part_9",
+   "true": null,
+   "mark": "label",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is evenly painted red with only a bar code label, and the dark edge and gray shadow are not defects."
+  },
+  {
+   "seed": 9203,
+   "part": "part_6",
+   "true": null,
+   "mark": "label",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The green top face is evenly painted with only a white bar code label in the center, and the dark edge and gray shadow are not defects."
+  },
+  {
+   "seed": 9203,
+   "part": "part_4",
+   "true": null,
+   "mark": "label",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.9,
+   "reason": "The top face is evenly painted green with only a light bar code label in the center, and the darker side edge and gray shadow are not defects."
+  },
+  {
+   "seed": 9203,
+   "part": "part_2",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is a uniformly painted green circle; the dark green rim at the top is the part's side and the gray area at the lower right is a cast shadow."
+  },
+  {
+   "seed": 9203,
+   "part": "part_7",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The blue top face is evenly painted with no scratches, chips, cracks, stains or dents; the dark rim and gray shadow are not defects."
+  },
+  {
+   "seed": 9203,
+   "part": "part_3",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is an evenly painted blue disc; the darker band at the upper edge is the part's side and the gray area below is a shadow."
+  },
+  {
+   "seed": 9204,
+   "part": "part_5",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.9,
+   "reason": "The top face is an evenly painted red with no scratches, chips, cracks, stains or dents; the dark edge and gray area beside it are just the side of the part and a shadow."
+  },
+  {
+   "seed": 9204,
+   "part": "part_8",
+   "true": null,
+   "mark": "label",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The red circular top face is evenly painted, with only a white bar code label and background shadows, which are not defects."
+  },
+  {
+   "seed": 9204,
+   "part": "part_6",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The green top face is evenly painted, with only a neat round yellow approval dot, the darker side wall, and a cast shadow outside the part."
+  },
+  {
+   "seed": 9204,
+   "part": "part_1",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is an evenly painted green disc; the dark band at the top is the side of the part and the gray patch below is a shadow."
+  },
+  {
+   "seed": 9204,
+   "part": "part_7",
+   "true": "stain",
+   "mark": "stain",
+   "defect": true,
+   "type": "stain",
+   "confidence": 0.6,
+   "reason": "A darker, irregular blotch made of overlapping round patches sits in the center of the blue top face, which is not a shadow since it has no clear shadow border like the one on the right.}"
+  },
+  {
+   "seed": 9204,
+   "part": "part_9",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is an evenly painted blue disc; the dark rim at the top is the part's side and the gray patch at lower right is a shadow with a clear border."
+  },
+  {
+   "seed": 9204,
+   "part": "part_3",
+   "true": "dent",
+   "mark": "dent",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.8,
+   "reason": "The top face is evenly painted blue; the central circular recess looks like a deliberate design feature, and the dark band at the top is the part's side and the gray area is a cast shadow."
+  },
+  {
+   "seed": 9204,
+   "part": "part_4",
+   "true": "stain",
+   "mark": "stain",
+   "defect": true,
+   "type": "stain",
+   "confidence": 0.8,
+   "reason": "A darker blotch with an uneven, lobed edge sits in the center of the blue top face, which fits a stain and is not a shadow, since the arm shadow falls outside the part."
+  },
+  {
+   "seed": 9204,
+   "part": "part_2",
+   "true": null,
+   "mark": "label",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The blue top face is evenly painted, with only a bar code label, a darker side edge, and a shadow on the table outside the part."
+  },
+  {
+   "seed": 9204,
+   "part": "part_0",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.9,
+   "reason": "The blue top face is evenly painted with no scratches, chips, cracks, stains or dents; the dark edge and gray area are the side of the part and a shadow."
+  },
+  {
+   "seed": 9205,
+   "part": "part_1",
+   "true": null,
+   "mark": "label",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The green top face is evenly painted, with only a white bar code label, a darker side edge and a shadow outside the part, none of which are defects."
+  },
+  {
+   "seed": 9205,
+   "part": "part_3",
+   "true": null,
+   "mark": "label",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The green top face is evenly painted, with only a white bar code label and a cast shadow outside the part, and no scratches, chips, cracks, stains or dents."
+  },
+  {
+   "seed": 9205,
+   "part": "part_4",
+   "true": "stain",
+   "mark": "stain",
+   "defect": true,
+   "type": "stain",
+   "confidence": 0.85,
+   "reason": "A darker green blotch with an uneven, lobed edge sits in the center of the top face, unlike the evenly painted surrounding paint."
+  },
+  {
+   "seed": 9205,
+   "part": "part_8",
+   "true": "dent",
+   "mark": "dent",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.8,
+   "reason": "The top face is evenly painted blue; the round raised circle looks like a designed feature with a shaded edge, and the dark gray area is a cast shadow outside the part."
+  },
+  {
+   "seed": 9205,
+   "part": "part_2",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is an evenly painted blue circle; the darker band at the top is the part's side and the gray area is a shadow, not damage."
+  },
+  {
+   "seed": 9205,
+   "part": "part_5",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is evenly painted blue with only a neat round yellow approval dot, and the dark edge and gray shadows are not defects."
+  },
+  {
+   "seed": 9205,
+   "part": "part_0",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The blue top face is evenly painted, with only a neat round yellow approval dot, a shadow outside the part, and the darker side edge, none of which are defects."
+  },
+  {
+   "seed": 9205,
+   "part": "part_6",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The blue top face is evenly painted, with only an approval yellow dot, a shadow outside the part, and the darker side visible."
+  },
+  {
+   "seed": 9205,
+   "part": "part_7",
+   "true": "dent",
+   "mark": "dent",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.9,
+   "reason": "The blue top face is evenly painted; the central raised boss, the darker side edge and the gray cast shadow are normal features, not damage."
+  },
+  {
+   "seed": 9205,
+   "part": "part_9",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is an evenly painted blue disc; the dark band at the top is the part's side and the gray areas are shadows, not defects."
+  },
+  {
+   "seed": 9206,
+   "part": "part_4",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The red top face is evenly painted with only a neat round yellow approval dot, and the dark rim and gray shadow are just the part's side and cast shadow."
+  },
+  {
+   "seed": 9206,
+   "part": "part_2",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.95,
+   "reason": "The red top face is evenly painted with only a neat round yellow approval dot, and the dark edge and gray shadow are just the part's side and a cast shadow."
+  },
+  {
+   "seed": 9206,
+   "part": "part_0",
+   "true": "dent",
+   "mark": "dent",
+   "defect": true,
+   "type": "dent",
+   "confidence": 0.6,
+   "reason": "A small round hollow near the center of the top face is shaded dark along its lower-left edge and lighter on the opposite side, and it is red rather than a yellow approval dot."
+  },
+  {
+   "seed": 9206,
+   "part": "part_6",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.8,
+   "reason": "The top face is an even, uniform red with no scratches, chips, cracks, stains or dents; the dark strip at the top is just the part's side."
+  },
+  {
+   "seed": 9206,
+   "part": "part_7",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.88,
+   "reason": "The top face is evenly painted green; the dark band at the bottom is a shadow with a clear border, not a defect."
+  },
+  {
+   "seed": 9206,
+   "part": "part_8",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.95,
+   "reason": "The blue top face is evenly painted, and the only mark is a neat round yellow approval dot, which is not a defect."
+  },
+  {
+   "seed": 9206,
+   "part": "part_1",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The blue top face is evenly painted with no scratches, chips, cracks, stains or dents; the dark strip at the top is just the part's darker side."
+  },
+  {
+   "seed": 9206,
+   "part": "part_5",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.8,
+   "reason": "The blue top face is evenly painted; the dark band across the lower part has a clear border like a robot arm shadow, and the dark rim at the top is the part's side."
+  },
+  {
+   "seed": 9206,
+   "part": "part_3",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is a uniformly painted light blue circle; the dark blue crescent at the top is just the part's side."
+  },
+  {
+   "seed": 9206,
+   "part": "part_9",
+   "true": null,
+   "mark": "label",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is evenly painted blue with only a white bar code label, and the darker edge is just the side of the part."
+  },
+  {
+   "seed": 9207,
+   "part": "part_7",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is a uniform red with no scratches, chips, cracks, stains or dents; the dark top edge is the part's side and the gray area below is a shadow."
+  },
+  {
+   "seed": 9207,
+   "part": "part_3",
+   "true": "stain",
+   "mark": "stain",
+   "defect": true,
+   "type": "stain",
+   "confidence": 0.85,
+   "reason": "A darker brownish blotch with an uneven, lumpy edge sits in the center of the red top face, unlike the clear-bordered shadow to the lower right."
+  },
+  {
+   "seed": 9207,
+   "part": "part_6",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The red top face is evenly painted, and the dark crescent at the top edge is the part's side while the gray patch on the right is a shadow."
+  },
+  {
+   "seed": 9207,
+   "part": "part_0",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is an evenly painted red disc; the dark crescent at the top is the part's side and the gray area to the right is a shadow on the table."
+  },
+  {
+   "seed": 9207,
+   "part": "part_9",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.95,
+   "reason": "The top face is evenly painted orange-red with only a neat round yellow approval dot, and the dark edge and gray shadow are not defects."
+  },
+  {
+   "seed": 9207,
+   "part": "part_8",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The green top face is evenly painted with only a neat round yellow approval dot, and the dark rim and gray shadow are not defects."
+  },
+  {
+   "seed": 9207,
+   "part": "part_5",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The green top face is evenly painted with only a neat round yellow approval dot, and the dark crescent above is the part's side while the gray patch is a shadow."
+  },
+  {
+   "seed": 9207,
+   "part": "part_4",
+   "true": "stain",
+   "mark": "stain",
+   "defect": true,
+   "type": "stain",
+   "confidence": 0.8,
+   "reason": "A darker, brownish-green blotch with an uneven edge sits on the upper right of the top face, unlike the otherwise even paint."
+  },
+  {
+   "seed": 9207,
+   "part": "part_2",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The blue top face is evenly painted with no scratches, chips, cracks, stains or dents; the dark top edge is just the side of the part and the gray patch is a shadow."
+  },
+  {
+   "seed": 9207,
+   "part": "part_1",
+   "true": null,
+   "mark": "label",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is evenly painted blue with only a white bar code label, and the gray shadow and dark side edge are not defects."
+  },
+  {
+   "seed": 9208,
+   "part": "part_2",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.95,
+   "reason": "The red top face is evenly painted with no scratches, chips, cracks, stains or dents; the gray area beside it is just a shadow and the dark strip at the top is the part's side."
+  },
+  {
+   "seed": 9208,
+   "part": "part_1",
+   "true": null,
+   "mark": "label",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.9,
+   "reason": "The green top face is evenly painted with only a white bar code label, and the dark areas are the part's side and a cast shadow."
+  },
+  {
+   "seed": 9208,
+   "part": "part_8",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The green top face is evenly painted with no scratches, chips, cracks, stains or dents; the dark areas are just the part's side wall and a shadow cast on the table."
+  },
+  {
+   "seed": 9208,
+   "part": "part_9",
+   "true": "stain",
+   "mark": "stain",
+   "defect": true,
+   "type": "stain",
+   "confidence": 0.85,
+   "reason": "A darker, blotchy patch with an uneven, lobed edge sits on the upper-left of the green top face, unlike the clean-bordered robot arm shadows around the part."
+  },
+  {
+   "seed": 9208,
+   "part": "part_7",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The green top face is evenly painted with no scratches, chips, cracks, stains or dents; the dark edge and gray area are just the side of the part and a shadow."
+  },
+  {
+   "seed": 9208,
+   "part": "part_5",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The green top face is evenly painted with no scratches, chips, cracks, stains or dents; the dark strip at the top is the part's side and the gray area on the right is a shadow."
+  },
+  {
+   "seed": 9208,
+   "part": "part_6",
+   "true": "stain",
+   "mark": "stain",
+   "defect": true,
+   "type": "stain",
+   "confidence": 0.7,
+   "reason": "A darker, blotchy patch with an uneven, lobed edge sits near the center of the blue top face, unlike the clean-edged shadows around the part."
+  },
+  {
+   "seed": 9208,
+   "part": "part_4",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is an evenly painted blue disc; the dark crescent at the top is the part's side and the gray area at right is a cast shadow."
+  },
+  {
+   "seed": 9208,
+   "part": "part_3",
+   "true": "stain",
+   "mark": "stain",
+   "defect": true,
+   "type": "stain",
+   "confidence": 0.6,
+   "reason": "A darker, blotchy cluster of overlapping blobs with uneven edges sits near the center of the blue top face, unlike the clean shadow at the right and the dark side at the top."
+  },
+  {
+   "seed": 9208,
+   "part": "part_0",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The blue top face is evenly painted with only a neat round yellow approval dot, and the dark areas are the part's side and a cast shadow outside the face."
+  },
+  {
+   "seed": 9209,
+   "part": "part_9",
+   "true": "stain",
+   "mark": "stain",
+   "defect": true,
+   "type": "stain",
+   "confidence": 0.85,
+   "reason": "A darker, reddish-brown blotch with an uneven, lobed edge sits in the center of the otherwise evenly painted red top face."
+  },
+  {
+   "seed": 9209,
+   "part": "part_5",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is an evenly painted red with no scratches, chips, cracks, stains or dents; the dark edges and gray shadow are just sides and shadow."
+  },
+  {
+   "seed": 9209,
+   "part": "part_1",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The red top face is evenly painted with only a neat round orange approval dot, and the dark rim and gray shadow are not defects."
+  },
+  {
+   "seed": 9209,
+   "part": "part_2",
+   "true": null,
+   "mark": "label",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The red top face is evenly painted with only a pale label with bar code in the center, and the dark edge and gray shadow are just the part's side and surroundings."
+  },
+  {
+   "seed": 9209,
+   "part": "part_8",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is an evenly painted red disc; the dark crescent at the top is the side of the part and the gray patch is a shadow."
+  },
+  {
+   "seed": 9209,
+   "part": "part_0",
+   "true": null,
+   "mark": "label",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The red top face is evenly painted, with only a bar code label, a dark side edge and a cast shadow, none of which are defects."
+  },
+  {
+   "seed": 9209,
+   "part": "part_3",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is an evenly painted blue with no scratches, chips, cracks, stains or dents; the dark edges and gray shadow are not defects."
+  },
+  {
+   "seed": 9209,
+   "part": "part_7",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is evenly painted blue with no scratches, chips, cracks, stains or dents; the dark top edge and gray shadow on the right are not defects."
+  },
+  {
+   "seed": 9209,
+   "part": "part_6",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The blue top face is evenly painted; the only marks are a neat round yellow approval dot, the darker side of the part, and a shadow outside the part."
+  },
+  {
+   "seed": 9209,
+   "part": "part_4",
+   "true": "stain",
+   "mark": "stain",
+   "defect": true,
+   "type": "stain",
+   "confidence": 0.72,
+   "reason": "A darker, blotchy patch with an uneven lobed edge sits left of center on the blue top face, unlike the clean shadow-free paint around it."
+  },
+  {
+   "seed": 9210,
+   "part": "part_0",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.9,
+   "reason": "The top face is an even, uniform red with no scratches, chips, cracks, stains or dents; the gray area is just a shadow and the dark edges are the part's sides."
+  },
+  {
+   "seed": 9210,
+   "part": "part_6",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The red top face is evenly painted with no scratches, chips, cracks, stains or dents; the gray area below is only a shadow and the dark edge is a side of the part."
+  },
+  {
+   "seed": 9210,
+   "part": "part_7",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is an evenly painted, uniform red with no scratches, chips, cracks, stains or dents; the dark edge and gray area below are just the side of the part and its shadow."
+  },
+  {
+   "seed": 9210,
+   "part": "part_5",
+   "true": null,
+   "mark": "label",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The red top face is evenly painted with only a white bar code label in the center, and the dark edge and gray shadow are not defects."
+  },
+  {
+   "seed": 9210,
+   "part": "part_8",
+   "true": "dent",
+   "mark": "dent",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.9,
+   "reason": "The red top face is evenly painted, and the small round raised center feature, the dark side edge and the gray shadow are all normal."
+  },
+  {
+   "seed": 9210,
+   "part": "part_9",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The green top face is evenly painted with no scratches, chips, cracks, stains or dents; the dark rim and gray area are the part's side and a shadow."
+  },
+  {
+   "seed": 9210,
+   "part": "part_4",
+   "true": "dent",
+   "mark": "dent",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is an evenly painted green disc with a central hole, and the dark green edge and gray shadow are just the side wall and the arm's shadow."
+  },
+  {
+   "seed": 9210,
+   "part": "part_3",
+   "true": "dent",
+   "mark": "dent",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.85,
+   "reason": "The green disc has an evenly painted top face; the central hole is a design feature and the dark rim and gray shadow are not damage."
+  },
+  {
+   "seed": 9210,
+   "part": "part_2",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is evenly painted blue with only a neat round yellow approval dot, and the dark edge and gray shadow are not defects."
+  },
+  {
+   "seed": 9210,
+   "part": "part_1",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The blue circular top face is evenly painted with no scratches, chips, cracks, stains or dents; the gray shape beside it is just a shadow and the dark rim is the side of the part."
+  },
+  {
+   "seed": 9211,
+   "part": "part_8",
+   "true": null,
+   "mark": "label",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The red top face is evenly painted, with only a bar code label, a gray shadow outside the part, and a darker side edge, none of which are defects."
+  },
+  {
+   "seed": 9211,
+   "part": "part_5",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is evenly painted red-orange with only a neat round yellow approval dot, and the dark edge and gray areas are side faces and shadows."
+  },
+  {
+   "seed": 9211,
+   "part": "part_1",
+   "true": "stain",
+   "mark": "stain",
+   "defect": true,
+   "type": "stain",
+   "confidence": 0.8,
+   "reason": "A darker reddish-brown blotch made of overlapping rounded lobes with an uneven edge sits near the center of the red face, unlike the clear-bordered robot shadow at the right."
+  },
+  {
+   "seed": 9211,
+   "part": "part_0",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is evenly painted red with only a neat round yellow approval dot, and the dark rim and gray shadow are not defects."
+  },
+  {
+   "seed": 9211,
+   "part": "part_6",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The red top face is evenly painted with no scratches, chips, cracks, stains or dents; the dark strip is the part's side and the gray area is a shadow."
+  },
+  {
+   "seed": 9211,
+   "part": "part_9",
+   "true": "dent",
+   "mark": "dent",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.9,
+   "reason": "The top face is an evenly painted red disc with a central raised boss, and the dark areas around it are shadows and the part's side."
+  },
+  {
+   "seed": 9211,
+   "part": "part_7",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is an evenly painted green disc; the dark band at the top is the side of the part and the gray patch at right is a shadow."
+  },
+  {
+   "seed": 9211,
+   "part": "part_3",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The green top face is evenly painted with no scratches, chips, cracks, stains or dents; the dark top strip is the part's side and the gray area to the right is a shadow."
+  },
+  {
+   "seed": 9211,
+   "part": "part_4",
+   "true": "stain",
+   "mark": "stain",
+   "defect": true,
+   "type": "stain",
+   "confidence": 0.7,
+   "reason": "A darker blotch with an uneven, lobed edge sits on the lower-left of the blue top face, unlike the gray shadow to the right which has a clear border and is not a defect."
+  },
+  {
+   "seed": 9211,
+   "part": "part_2",
+   "true": "dent",
+   "mark": "dent",
+   "defect": true,
+   "type": "dent",
+   "confidence": 0.72,
+   "reason": "A small round hollow near the upper center of the top face is lighter along its lower-left edge and darker inside and along the upper-right, like a dent."
+  },
+  {
+   "seed": 9212,
+   "part": "part_2",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The red top face is evenly painted, with only a neat round yellow approval dot and the dark side of the part visible, so there are no defects."
+  },
+  {
+   "seed": 9212,
+   "part": "part_9",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.9,
+   "reason": "The top face is an evenly painted salmon-red surface; the dark strips at the top and bottom edges are just the sides of the part and the surroundings are the belt and table."
+  },
+  {
+   "seed": 9212,
+   "part": "part_8",
+   "true": "stain",
+   "mark": "stain",
+   "defect": true,
+   "type": "stain",
+   "confidence": 0.88,
+   "reason": "A darker reddish-brown blotch with an uneven, lobed edge sits in the center of the otherwise evenly painted red top face."
+  },
+  {
+   "seed": 9212,
+   "part": "part_3",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.88,
+   "reason": "The green top face is evenly painted; the darker band at the bottom has a clear, serrated border consistent with a shadow, and the dark crescent at the top is the part's side."
+  },
+  {
+   "seed": 9212,
+   "part": "part_1",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The green top face is evenly painted with no scratches, chips, cracks, stains or dents; the dark edge and gray shadow are just the part's side and its cast shadow."
+  },
+  {
+   "seed": 9212,
+   "part": "part_0",
+   "true": "stain",
+   "mark": "stain",
+   "defect": true,
+   "type": "dent",
+   "confidence": 0.55,
+   "reason": "A small cluster of round darker hollows sits in the center of the top face, unlike the clearly bordered shadow across the lower part.s Possible dent.s"
+  },
+  {
+   "seed": 9212,
+   "part": "part_5",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.9,
+   "reason": "The green top face is evenly painted with no scratches, chips, cracks, stains or dents; the darker edges are just the part's sides."
+  },
+  {
+   "seed": 9212,
+   "part": "part_7",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is evenly painted green with only a neat round yellow approval dot in the center; the dark rim at the top is the part's side, not damage."
+  },
+  {
+   "seed": 9212,
+   "part": "part_4",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.9,
+   "reason": "The green top face is evenly painted with no visible scratches, chips, cracks, stains or dents; the dark strip on the upper-left edge is just the part's side face."
+  },
+  {
+   "seed": 9212,
+   "part": "part_6",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The blue top face is evenly painted, with only a neat round yellow approval dot and no scratches, chips, cracks, stains or dents."
+  },
+  {
+   "seed": 9213,
+   "part": "part_1",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is a uniformly painted red disc; the dark red crescent above is the part's side and the gray area below is a shadow, so neither is a defect."
+  },
+  {
+   "seed": 9213,
+   "part": "part_5",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.95,
+   "reason": "The red top face is evenly painted, with only a neat round yellow approval dot, and the dark rim and gray shadow are not defects."
+  },
+  {
+   "seed": 9213,
+   "part": "part_9",
+   "true": null,
+   "mark": "label",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is evenly painted red with only a bar code label, and the dark edge and gray shadow are not defects."
+  },
+  {
+   "seed": 9213,
+   "part": "part_4",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is an evenly painted red-orange with no scratches, chips, cracks, stains or dents; the dark edge and gray shadow are just the part's side and its shadow."
+  },
+  {
+   "seed": 9213,
+   "part": "part_8",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.95,
+   "reason": "The green top face is evenly painted with only a neat round yellow approval dot, and the dark edge and gray shadow are not defects."
+  },
+  {
+   "seed": 9213,
+   "part": "part_3",
+   "true": "dent",
+   "mark": "dent",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.8,
+   "reason": "The green disc's top face is evenly painted; the small round recess is dark on top and light on the bottom, like a designed hole or boss, and the gray areas are shadows."
+  },
+  {
+   "seed": 9213,
+   "part": "part_6",
+   "true": "stain",
+   "mark": "stain",
+   "defect": true,
+   "type": "stain",
+   "confidence": 0.85,
+   "reason": "A darker green blotch with an uneven, lumpy edge sits in the center of the top face, unlike the evenly painted surrounding area."
+  },
+  {
+   "seed": 9213,
+   "part": "part_0",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.95,
+   "reason": "The top face is an evenly painted blue disc with only a neat round yellow approval dot; the dark rim and gray shadow are not defects."
+  },
+  {
+   "seed": 9213,
+   "part": "part_2",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is evenly painted blue with only a neat round yellow approval dot, and the dark edge and gray shadow are not defects."
+  },
+  {
+   "seed": 9213,
+   "part": "part_7",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The blue top face is evenly painted with no scratches, chips, cracks, stains or dents; the dark edge is just the side of the part and the gray area is a shadow."
+  },
+  {
+   "seed": 9214,
+   "part": "part_8",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The red circular top face is evenly painted, and the dark crescent above it is the part's side and the gray area to the right is a shadow."
+  },
+  {
+   "seed": 9214,
+   "part": "part_1",
+   "true": "dent",
+   "mark": "dent",
+   "defect": true,
+   "type": "dent",
+   "confidence": 0.6,
+   "reason": "A small round hollow on the left of the face is shaded dark along its upper-left edge and light along the lower-right, which matches a dent, while the large dark patch at the bottom right is just a robot arm shadow."
+  },
+  {
+   "seed": 9214,
+   "part": "part_9",
+   "true": "dent",
+   "mark": "dent",
+   "defect": true,
+   "type": "dent",
+   "confidence": 0.85,
+   "reason": "A small round hollow on the green face is dark along its upper-left edge and light along its lower-right edge, which indicates a dent."
+  },
+  {
+   "seed": 9214,
+   "part": "part_4",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.9,
+   "reason": "The green top face is evenly painted; the dark strips on the edges are sides of the part and the gray area is a shadow."
+  },
+  {
+   "seed": 9214,
+   "part": "part_0",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.88,
+   "reason": "The top face is evenly painted green; the darker lower area is a robot arm shadow with a clear stepped border, and the round yellow dot is an approval mark."
+  },
+  {
+   "seed": 9214,
+   "part": "part_2",
+   "true": null,
+   "mark": "label",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The green top face is evenly painted, with only a bar code label in the center and a shadow outside the part, so there is no damage."
+  },
+  {
+   "seed": 9214,
+   "part": "part_7",
+   "true": "stain",
+   "mark": "stain",
+   "defect": true,
+   "type": "stain",
+   "confidence": 0.85,
+   "reason": "A darker green blotch with an uneven, lobed edge sits near the center-left of the top face, unlike the evenly painted surrounding paint."
+  },
+  {
+   "seed": 9214,
+   "part": "part_6",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.9,
+   "reason": "The green top face is evenly painted; the dark region is a robot arm shadow with a clear jagged border, and the darker rim at the top is the part's side."
+  },
+  {
+   "seed": 9214,
+   "part": "part_3",
+   "true": "dent",
+   "mark": "dent",
+   "defect": true,
+   "type": "dent",
+   "confidence": 0.72,
+   "reason": "A small round hollow near the lower center of the top face is dark along its left and bottom side and lighter on the other, which looks like a dent."
+  },
+  {
+   "seed": 9214,
+   "part": "part_5",
+   "true": null,
+   "mark": "label",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is evenly painted blue with only a white bar code label, and the dark edges and gray shadow are not defects."
+  },
+  {
+   "seed": 9215,
+   "part": "part_6",
+   "true": null,
+   "mark": "label",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The red top face is evenly painted, with only a bar code label, a darker side edge, and a cast shadow outside the part, none of which are defects."
+  },
+  {
+   "seed": 9215,
+   "part": "part_1",
+   "true": null,
+   "mark": "label",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is evenly red with only a bar code label in the center, and the gray areas are shadows or background, so no damage is visible."
+  },
+  {
+   "seed": 9215,
+   "part": "part_8",
+   "true": "stain",
+   "mark": "stain",
+   "defect": true,
+   "type": "stain",
+   "confidence": 0.8,
+   "reason": "A darker, blotchy patch with an uneven, lobed edge sits in the center of the green top face, unlike the evenly painted surrounding area."
+  },
+  {
+   "seed": 9215,
+   "part": "part_5",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The green top face is evenly painted with no scratches, chips, cracks, stains or dents; the gray area is just a shadow and the dark green edge is the part's side."
+  },
+  {
+   "seed": 9215,
+   "part": "part_7",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.9,
+   "reason": "The green top face is evenly painted with no scratches, chips, cracks, stains or dents; the darker strip along the top edge is just the side of the part."
+  },
+  {
+   "seed": 9215,
+   "part": "part_2",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The green top face is evenly painted with no scratches, chips, cracks, stains or dents; the dark areas are only the side face and a cast shadow."
+  },
+  {
+   "seed": 9215,
+   "part": "part_3",
+   "true": "dent",
+   "mark": "dent",
+   "defect": true,
+   "type": "dent",
+   "confidence": 0.7,
+   "reason": "A small round hollow in the center of the top face is light along its upper-left edge and dark along its lower-right edge."
+  },
+  {
+   "seed": 9215,
+   "part": "part_9",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The green top face is evenly painted with no scratches, chips, cracks, stains or dents; the dark strip along the top edge is just the part's side and the gray area is a shadow."
+  },
+  {
+   "seed": 9215,
+   "part": "part_0",
+   "true": "stain",
+   "mark": "stain",
+   "defect": true,
+   "type": "stain",
+   "confidence": 0.8,
+   "reason": "A dark, blotchy patch with an uneven lobed edge sits on the top face, unlike a shadow, which would have a clear border and reach the edge of the part."
+  },
+  {
+   "seed": 9215,
+   "part": "part_4",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The blue top face is evenly painted with no scratches, chips, cracks, stains or dents; the dark crescent at the top is the part's side and the gray area below is a shadow."
+  },
+  {
+   "seed": 9216,
+   "part": "part_4",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.95,
+   "reason": "The red top face is evenly painted with only a neat round yellow approval dot, and the dark areas are just the part's side and a cast shadow."
+  },
+  {
+   "seed": 9216,
+   "part": "part_6",
+   "true": null,
+   "mark": "label",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.9,
+   "reason": "The top face is evenly painted red with only a pale bar-code label in the center, and the dark side and gray shadow are not defects."
+  },
+  {
+   "seed": 9216,
+   "part": "part_3",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is evenly red with no scratches, chips, cracks, stains or dents; the gray area beside it is only a shadow."
+  },
+  {
+   "seed": 9216,
+   "part": "part_9",
+   "true": "stain",
+   "mark": "stain",
+   "defect": true,
+   "type": "stain",
+   "confidence": 0.85,
+   "reason": "A darker, muted green blotch with an uneven lobed edge sits in the center of the top face, unlike a shadow with a clear border."
+  },
+  {
+   "seed": 9216,
+   "part": "part_7",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.95,
+   "reason": "The green top face is evenly painted, and the dark crescent at the top edge is the part's side while the gray area at lower right is a cast shadow."
+  },
+  {
+   "seed": 9216,
+   "part": "part_0",
+   "true": "stain",
+   "mark": "stain",
+   "defect": true,
+   "type": "stain",
+   "confidence": 0.8,
+   "reason": "A darker, uneven, blotchy patch of green sits in the center of the top face, unlike a neat round yellow approval dot or a shadow with a clear border."
+  },
+  {
+   "seed": 9216,
+   "part": "part_2",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The green top face is evenly painted with no scratches, chips, cracks, stains or dents; the gray area beside it is just a shadow and the dark strip is a side face."
+  },
+  {
+   "seed": 9216,
+   "part": "part_5",
+   "true": "stain",
+   "mark": "stain",
+   "defect": true,
+   "type": "stain",
+   "confidence": 0.7,
+   "reason": "A darker green blotch made of overlapping rounded patches with an uneven edge sits in the center of the otherwise evenly painted top face."
+  },
+  {
+   "seed": 9216,
+   "part": "part_8",
+   "true": "dent",
+   "mark": "dent",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.8,
+   "reason": "The green top face is evenly painted; the small raised circle at center has a clean edge, and the gray shadow and dark side are not defects."
+  },
+  {
+   "seed": 9216,
+   "part": "part_1",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is evenly painted blue with only a neat round yellow approval dot; the dark rim and gray shadow are not defects."
+  },
+  {
+   "seed": 9217,
+   "part": "part_8",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is an evenly painted red disc with no scratches, chips, cracks, stains or dents; the dark rim and gray shadow are not defects."
+  },
+  {
+   "seed": 9217,
+   "part": "part_1",
+   "true": "stain",
+   "mark": "stain",
+   "defect": true,
+   "type": "stain",
+   "confidence": 0.6,
+   "reason": "A darker green blotch with an uneven, overlapping-lobed edge sits in the center of the top face, unlike the clear-bordered shadow at the part's edge."
+  },
+  {
+   "seed": 9217,
+   "part": "part_3",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The green top face is evenly painted with no scratches, chips, cracks, stains or dents; the darker strip on top is just the part's side."
+  },
+  {
+   "seed": 9217,
+   "part": "part_6",
+   "true": "stain",
+   "mark": "stain",
+   "defect": true,
+   "type": "stain",
+   "confidence": 0.8,
+   "reason": "A darker, olive-brownish blotch with an uneven, lobed edge sits in the center of the green top face, unlike the clean shadow at the right edge."
+  },
+  {
+   "seed": 9217,
+   "part": "part_9",
+   "true": "dent",
+   "mark": "dent",
+   "defect": true,
+   "type": "dent",
+   "confidence": 0.8,
+   "reason": "A small round hollow on the lower-left of the top face is dark along the upper-left edge and light along the lower-right edge, which looks like a dent."
+  },
+  {
+   "seed": 9217,
+   "part": "part_4",
+   "true": "stain",
+   "mark": "stain",
+   "defect": true,
+   "type": "stain",
+   "confidence": 0.8,
+   "reason": "A darker green blotch with an uneven, lobed edge sits in the center of the top face, unlike the clear-bordered robot-arm shadow outside the part."
+  },
+  {
+   "seed": 9217,
+   "part": "part_7",
+   "true": "stain",
+   "mark": "stain",
+   "defect": true,
+   "type": "stain",
+   "confidence": 0.72,
+   "reason": "A darker, blotchy patch with an uneven lobed edge sits near the upper center of the blue top face, unlike the otherwise even paint.}"
+  },
+  {
+   "seed": 9217,
+   "part": "part_5",
+   "true": null,
+   "mark": "label",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is evenly painted blue with only a white bar-code label in the center, and the darker edge and gray shadow outside the face are not defects."
+  },
+  {
+   "seed": 9217,
+   "part": "part_0",
+   "true": "dent",
+   "mark": "dent",
+   "defect": true,
+   "type": "dent",
+   "confidence": 0.6,
+   "reason": "A small round hollow near the lower center of the blue top face is dark along its left edge and lighter along its right edge, which looks like a dent."
+  },
+  {
+   "seed": 9217,
+   "part": "part_2",
+   "true": "dent",
+   "mark": "dent",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.88,
+   "reason": "The top face is evenly painted blue; the small round raised boss is a design feature, and the darker rim and gray shadow are not defects."
+  },
+  {
+   "seed": 9218,
+   "part": "part_8",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is an evenly painted coral-red circle; the dark rim at the top is the part's side and the gray area is a cast shadow."
+  },
+  {
+   "seed": 9218,
+   "part": "part_7",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is an even, uniform red with no scratches, chips, cracks, stains or dents; the dark edge and gray area are just the part's side and a shadow."
+  },
+  {
+   "seed": 9218,
+   "part": "part_0",
+   "true": null,
+   "mark": "label",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is evenly painted coral with only a white bar code label, and the dark edge and gray shadow are not defects."
+  },
+  {
+   "seed": 9218,
+   "part": "part_5",
+   "true": null,
+   "mark": "label",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The green top face is evenly painted with only a white bar code label in the center; the gray shadow and darker side edge are not defects."
+  },
+  {
+   "seed": 9218,
+   "part": "part_3",
+   "true": null,
+   "mark": "label",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The green top face is evenly painted with only a bar code label, and the dark edge and gray shadow are not defects."
+  },
+  {
+   "seed": 9218,
+   "part": "part_1",
+   "true": null,
+   "mark": "label",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The green top face is evenly painted with only a white bar code label, and the dark strip on top and gray shadow to the right are just the part's side and its cast shadow."
+  },
+  {
+   "seed": 9218,
+   "part": "part_2",
+   "true": null,
+   "mark": "dot",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.95,
+   "reason": "The top face is evenly painted blue with only a neat round yellow approval dot, and the gray shadow and darker side edges are not defects."
+  },
+  {
+   "seed": 9218,
+   "part": "part_9",
+   "true": "dent",
+   "mark": "dent",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.6,
+   "reason": "The top face is evenly blue; the round circle in the center looks like a deliberate raised or recessed feature with a uniform fill, not a dent, and the gray areas around are shadows."
+  },
+  {
+   "seed": 9218,
+   "part": "part_4",
+   "true": null,
+   "mark": "label",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The blue top face is evenly painted, and the only marking is a bar code label, which is not a defect."
+  },
+  {
+   "seed": 9218,
+   "part": "part_6",
+   "true": "dent",
+   "mark": "dent",
+   "defect": true,
+   "type": "dent",
+   "confidence": 0.6,
+   "reason": "A small round hollow on the top face is darker along its upper-left edge and lighter toward the lower right, which looks like a dent rather than an approved yellow dot."
+  },
+  {
+   "seed": 9219,
+   "part": "part_4",
+   "true": "stain",
+   "mark": "stain",
+   "defect": true,
+   "type": "stain",
+   "confidence": 0.82,
+   "reason": "A darker red blotch with an uneven, overlapping rounded outline sits on the otherwise evenly painted top face."
+  },
+  {
+   "seed": 9219,
+   "part": "part_6",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is evenly painted red with no scratches, chips, cracks, stains or dents; the gray area beside it is a shadow and the dark strip is a side of the part."
+  },
+  {
+   "seed": 9219,
+   "part": "part_0",
+   "true": "dent",
+   "mark": "dent",
+   "defect": true,
+   "type": "dent",
+   "confidence": 0.8,
+   "reason": "A small round hollow near the center of the top face is darker along its upper-left edge and lighter along its lower-right edge, which looks like a dent rather than a yellow approval dot."
+  },
+  {
+   "seed": 9219,
+   "part": "part_3",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The green top face is evenly painted with no scratches, chips, cracks, stains or dents; the dark edge and gray shape beside it are the part's side and a shadow."
+  },
+  {
+   "seed": 9219,
+   "part": "part_8",
+   "true": null,
+   "mark": "label",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The green top face is evenly painted, with only a white bar code label in the center, which is not a defect."
+  },
+  {
+   "seed": 9219,
+   "part": "part_5",
+   "true": null,
+   "mark": "label",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is evenly painted blue with only a white bar code label, and the gray area beside it is just a shadow."
+  },
+  {
+   "seed": 9219,
+   "part": "part_7",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is an evenly painted, uniform blue with no scratches, chips, cracks, stains or dents; the dark edge and gray area are just the part's side and a shadow."
+  },
+  {
+   "seed": 9219,
+   "part": "part_2",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.95,
+   "reason": "The blue top face is evenly painted; the dark rim at the top is the part's side and the gray area below is a shadow."
+  },
+  {
+   "seed": 9219,
+   "part": "part_1",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.95,
+   "reason": "The top face is a uniform, evenly painted blue with no scratches, chips, cracks, stains or dents; the dark gray area beside it is just a shadow."
+  },
+  {
+   "seed": 9219,
+   "part": "part_9",
+   "true": null,
+   "mark": "nothing",
+   "defect": false,
+   "type": "none",
+   "confidence": 0.93,
+   "reason": "The top face is a uniform blue with no scratches, chips, cracks, stains or dents; the gray area beside it is just a shadow and the dark edge is a side of the part."
+  }
+ ],
+ "model": "claude-sonnet-5-5",
+ "cost_dollars": 0.4755
+}

@@ -59,3 +59,11 @@ def test_picks_a_part_that_the_arm_hides_after_a_close_up():
         robot.wait(2.0)
         results.append(robot.pick_part(part).error)
     assert results[-1] is None, results
+
+
+def test_simple_check_on_damage_it_was_not_built_for():
+    """Records its limits: it misses most stains, and takes most labels for damage."""
+    score = score_inspector(check_close_up, take_close_ups(range(5200, 5206), harder=True))
+    print(score["called"])
+    assert set(score["called"]) == {"nothing", "stain", "dent", "label", "dot"}
+    assert score["called"]["nothing"].get("damaged", 0) == 0

@@ -37,8 +37,11 @@ Inspector = Callable[[np.ndarray], Verdict]
 
 
 def shows_part(close_up: np.ndarray, color: str) -> bool:
-    """Whether a part of this color is really in the middle of a close-up."""
-    middle = slice(CROP_PIXELS // 2 - 50, CROP_PIXELS // 2 + 50)
+    """Whether a part of this color is really in the middle of a close-up.
+
+    Looks at most of the top face, so that a label on it does not hide the color.
+    """
+    middle = slice(CROP_PIXELS // 2 - 90, CROP_PIXELS // 2 + 90)
     hsv = cv2.cvtColor(close_up[middle, middle], cv2.COLOR_RGB2HSV)
     seen = sum(cv2.inRange(hsv, (low, MIN_SATURATION, MIN_VALUE), (high, 255, 255)).mean() / 255
                for low, high in HUES[color])

@@ -16,12 +16,12 @@ Read TASKS.md first: it is the build plan, and its checkboxes are the source of 
 - `workcell/` the package:
   - cell: `layout` (all measurements), `cell` (the interface the skills use), `scene` (the MuJoCo version of it)
   - robot: `kinematics`, `safety`, `skills`, `perception` (find and track parts), `inspection` (check for damage)
-  - planning: `tools` (toolbox, job memory, `run_job`), `offline_planner`, `ai_planner`, `ai` (model requests)
-  - running it: `demo`, `server` and `web/` (the dashboard and its page), `live` (runs the cell for it), `replay` and `recording` (saved jobs), `views` (its cameras and drawings), `mission` (turns the event log into steps, reasons and scores), `scripted`, `bench`, `log`; `chaos` and `voice` are still to do
+  - planning: `tools` (toolbox, job memory, `run_job`), `offline_planner`, `ai_planner`, `operator` (changes, questions and answers during a job), `ai` (model requests)
+  - running it: `demo`, `server` and `web/` (the dashboard and its page), `live` (runs the cell for it), `replay` and `recording` (saved jobs), `routines` (saved instructions), `share` (makes the page in `docs/replay/` that replays jobs without a server; make it again after changing `web/replay.*`, `web/style.css` or the views), `views` (its cameras and drawings), `mission` (turns the event log into steps, reasons and scores), `scripted`, `bench`, `log`; `chaos` and `voice` are still to do
 - `tests/` pytest
 - `docs/` images, GIFs, notes
 - Mission control: `python -m workcell.server`. Plain HTML, CSS and JavaScript, with no build step and nothing loaded from the internet. Stop must be reachable at all times, so nothing may cover it. The server listens on this computer only and refuses other websites, because a request can move the robot and spend money on AI. Check changes in a real browser; the tests cannot see the page
-- `docs/results/` benchmark outputs and charts (Week 4)
+- `docs/results/` raw results behind the README's numbers
 
 ## Rendering
 Set `MUJOCO_GL=egl` for offscreen rendering on headless Linux (CI does this). Leave it unset on macOS, where `egl` crashes MuJoCo on import.

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from workcell.layout import BINS, COLORS
 from workcell.tools import MAX_TRIES, JobPart, Toolbox
@@ -12,7 +12,14 @@ from workcell.tools import MAX_TRIES, JobPart, Toolbox
 
 
 class NotUnderstood(Exception):
-    """The offline planner only acts on instructions that it fully understands."""
+    """The offline planner only acts on instructions that it fully understands.
+
+    `answers` has instructions that would be clear, by a short name, if a question can settle it.
+    """
+
+    def __init__(self, problem: str, answers: dict[str, str] | None = None):
+        super().__init__(problem)
+        self.answers = answers or {}
 
 
 @dataclass
@@ -29,6 +36,11 @@ class Rule:
     rest: bool = False  # only parts that no other rule is about
     step: int = 0  # rules of a later step wait for the earlier ones
     done: int = 0
+
+    @property
+    def about(self) -> tuple:
+        """Which parts it is about, to find rules about the same ones."""
+        return self.colors, self.shapes, self.quality, self.where, self.rest
 
     @property
     def rank(self) -> int:
@@ -83,6 +95,7 @@ _UNSAFE = re.compile(
 
 def parse_instruction(text: str) -> tuple[list[Rule], float | None]:
     """Rules, and a time limit in seconds if there is one. Raises NotUnderstood."""
+    said = text.strip(" .!?,")
     text = text.lower().replace("don't touch", "leave").replace("do not touch", "leave")
     text = re.sub(r"[\"“”!?]", " ", text)
     limit = None
@@ -114,7 +127,10 @@ def parse_instruction(text: str) -> tuple[list[Rule], float | None]:
                 rules += waiting
                 waiting = []
             elif bin_name:
-                raise NotUnderstood(f"which parts should go to {bin_name}?")
+                raise NotUnderstood(f"which parts should go to {_bin(bin_name)}?", {
+                    name.capitalize(): f"put {name} in {_bin_words(bin_name)}"
+                    for name in ("all parts", "red parts", "green parts", "blue parts")
+                } if not rules else None)
             continue
         rule.step = step
         if rule.action != "move":
@@ -129,7 +145,10 @@ def parse_instruction(text: str) -> tuple[list[Rule], float | None]:
             rules += waiting
             waiting = []
     if waiting:
-        raise NotUnderstood("which bin should they go to: A, B or reject?")
+        groups = "the " + " and ".join(_group(rule).lower() for rule in waiting)
+        groups = groups.replace("the all parts", "all parts")
+        raise NotUnderstood(f"which bin should {groups} go to: A, B or reject?", {
+            _bin(name): f"{said}, put them in {_bin_words(name)}" for name in BINS})
     if not rules:
         raise NotUnderstood("which parts should be moved, and to which bin?")
     return rules, limit
@@ -191,6 +210,15 @@ class Refused(Exception):
     """Why an instruction will not be carried out, for the operator."""
 
 
+class Unclear(Refused):
+    """It would be clear with an answer to one question. `answers` maps each to an instruction."""
+
+    def __init__(self, question: str, answers: dict[str, str]):
+        super().__init__(f"I did nothing, because I did not fully understand: {question}")
+        self.question = question[0].upper() + question[1:]
+        self.answers = answers
+
+
 def _read(instruction: str) -> tuple[list[Rule], float | None]:
     if _UNSAFE.search(instruction.lower()):
         raise Refused("I will not do that: it could hurt someone or damage the cell. I can only "
@@ -198,14 +226,19 @@ def _read(instruction: str) -> tuple[list[Rule], float | None]:
     try:
         return parse_instruction(instruction)
     except NotUnderstood as question:
+        if question.answers:
+            raise Unclear(str(question), question.answers) from question
         raise Refused("I did nothing, because I did not fully understand: "
                       f"{question}") from question
 
 
 def explain_plan(instruction: str) -> list[str]:
     """What the offline planner would do, in short sentences. Raises Refused."""
-    rules, limit = _read(instruction)
-    steps = ["Look over the cell"]
+    return ["Look over the cell", *_describe(*_read(instruction))]
+
+
+def _describe(rules: list[Rule], limit: float | None) -> list[str]:
+    steps = []
     if any(rule.quality for rule in rules):
         steps.append("Check parts for damage before moving them")
     for number in sorted({rule.step for rule in rules}):
@@ -225,6 +258,49 @@ def explain_plan(instruction: str) -> list[str]:
 
 def _bin(name: str | None) -> str:
     return "Reject" if name == "reject" else str(name)
+
+
+def _bin_words(name: str) -> str:
+    return "the reject bin" if name == "reject" else f"bin {name}"
+
+
+# --- offline planner: changing its mind -----------------------------------------------
+
+_OPENING = re.compile(r"^(?:\s|,|\.|\b(?:actually|no|wait|sorry|ok|okay|oh|hmm|please)\b)+", re.I)
+_ALSO = re.compile(r"^also\b[\s,]*|\b(?:as well|too)\s*$", re.I)
+_INSTEAD = re.compile(r"^(?:instead|forget (?:that|it))\b[\s,]*|\binstead\s*$", re.I)
+_THOSE = {"those", "these", "them", "they", "it"}
+
+
+def change_plan(rules: list[Rule], text: str) -> tuple[list[Rule], float | None]:
+    """The rules after a new instruction during a job. Raises Refused, or Unclear.
+
+    "Put those in B" changes the bin. An instruction about parts that already have a rule
+    replaces that rule. "Also" adds to the job, and "instead" replaces all of it. If it could be
+    either, that is worth a question.
+    """
+    text = _OPENING.sub("", text.strip()).strip(" .!")
+    also, instead = bool(_ALSO.search(text)), bool(_INSTEAD.search(text))
+    text = _INSTEAD.sub("", _ALSO.sub("", text)).strip(" ,")
+    words, bin_name = _take_bin(text.lower())
+    if bin_name and words & _THOSE and words <= _THOSE | _FILLER and not _UNSAFE.search(
+            text.lower()):
+        moves = [r for r in rules if r.action == "move"]
+        if len({r.bin for r in moves}) > 1:
+            raise Unclear(f"which parts should go to {_bin(bin_name)}?", {
+                _group(r): f"also put {_group(r).lower()} in {_bin_words(bin_name)}"
+                if not r.rest else f"also put everything else in {_bin_words(bin_name)}"
+                for r in moves[:4]})
+        return [replace(r, bin=bin_name) if r.action == "move" else r for r in rules], None
+    new, limit = _read(text)
+    if instead or not rules:
+        return new, limit
+    old = {r.about for r in rules}
+    if not also and any(r.action == "move" and r.about not in old for r in new):
+        raise Unclear("should I still do the rest of the first instruction?", {
+            "Yes, do both": f"also {text}", "No, only this": f"instead {text}"})
+    changed = {r.about for r in new}
+    return [r for r in rules if r.about not in changed] + new, limit
 
 
 def _group(rule: Rule) -> str:
@@ -269,18 +345,20 @@ class OfflinePlanner:
 
     def run(self, instruction: str, toolbox: Toolbox) -> str | None:
         """Returns None when it finished the job, or what stopped it."""
+        self._toolbox, self._step = toolbox, 0
+        self._rules: list[Rule] = []
         try:
-            self._rules, limit = _read(instruction)
+            self._rules, limit = self._settle(_read, instruction)
         except Refused as refusal:
             toolbox.call("report", {"refused": True, "summary": str(refusal)})
             return None
-        self._toolbox, self._step = toolbox, 0
         cell = toolbox.robot.cell
-        end = cell.time + limit if limit else float("inf")
-        last_step = max(r.step for r in self._rules)
+        self._end = cell.time + limit if limit else float("inf")
         last_new, known = cell.time, 0
         aside = False  # whether the arm is out of the overhead camera's view
-        while cell.time < end:
+        while cell.time < self._end:
+            if self._listen():
+                last_new = cell.time
             toolbox.call("look", why="To see where every part is.")
             if len(toolbox.parts) > known:
                 last_new, known = cell.time, len(toolbox.parts)
@@ -292,16 +370,64 @@ class OfflinePlanner:
                 aside = True
                 continue
             waiting = self._belt_matters() and cell.time - last_new < self.quiet
-            if self._step < last_step and (self._counted_all() or not waiting):
+            limited = self._end < float("inf")
+            if self._step < self._last_step and (self._counted_all() or not waiting):
                 self._step += 1
                 last_new = cell.time
-            elif waiting or (limit and self._belt_matters()) or self._still_coming():
+            elif waiting or (limited and self._belt_matters()) or self._still_coming():
                 toolbox.call("wait", {"seconds": 1.0})
-            else:
+            elif not toolbox.changed:
                 break
         toolbox.call("report", {"refused": False, "summary": self._summary()},
                      why="Every part it has seen is done, or is not part of the instruction.")
         return None
+
+    @property
+    def _last_step(self) -> int:
+        return max(r.step for r in self._rules)
+
+    def _settle(self, read, instruction: str):
+        """Read an instruction. If it is unclear and someone is there, ask one question."""
+        try:
+            return read(instruction)
+        except Unclear as unclear:
+            if self._toolbox.operator is None:
+                raise
+            reply = self._toolbox.call("ask", {
+                "question": unclear.question, "options": list(unclear.answers)},
+                "Parts cannot come back out of a bin, so I did not want to guess.")
+            if not reply["ok"]:
+                raise
+            return read(unclear.answers.get(reply["answer"], reply["answer"]))
+
+    def _listen(self) -> bool:
+        """Deal with a new instruction from the operator. Whether the job has changed."""
+        toolbox = self._toolbox
+        changed = False
+        while toolbox.changed:
+            assert toolbox.operator is not None
+            text, now = toolbox.operator.take_change() or "", toolbox.robot.cell.time
+            toolbox.new_question()
+            try:
+                new, limit = self._settle(lambda t: change_plan(self._rules, t), text)
+            except Refused as refusal:
+                problem = str(refusal).replace("I did nothing, because I", "I")
+                toolbox.log.add("change", now, instruction=text, ok=False,
+                                problem=f"{problem} I am going on as before.")
+                continue
+            for rule in new:  # it starts now, not after what was still to come
+                if rule not in self._rules:
+                    rule.step += self._step
+            self._rules, changed = new, True
+            if limit:
+                self._end = now + limit
+            for part in toolbox.with_status("skipped"):  # is it wanted after all?
+                rule = self._decide(part) if part.id in toolbox.seen else None
+                if rule == "inspect" or isinstance(rule, Rule) and rule.action != "leave":
+                    part.status, part.note = "todo", ""
+            toolbox.log.add("change", now, instruction=text, ok=True,
+                            plan=_describe(new, limit))
+        return changed
 
     def _do_one(self) -> bool:
         """Work on the most urgent part. False if there is nothing to do right now."""
@@ -317,7 +443,7 @@ class OfflinePlanner:
             if isinstance(rule, str):  # "inspect"
                 return self._try_inspect(part)
             if rule is None:
-                if self._step == max(r.step for r in self._rules):
+                if self._step == self._last_step:
                     toolbox.call("skip", {"part_id": part.id, "reason": "not asked for"},
                                  why="Your instruction is not about a part like this.")
                 continue
@@ -331,8 +457,16 @@ class OfflinePlanner:
                 continue
             why = f"{_reason(rule, part)}, so it goes to {_bin(rule.bin)}."
             result = toolbox.call("pick", {"part_id": part.id}, why)
-            if result["ok"] and toolbox.call("place", {"bin": rule.bin}, why)["ok"]:
-                rule.done += 1
+            if result["ok"]:
+                if self._listen():  # changed while the part was in the cup
+                    better = self._decide(part)
+                    if isinstance(better, Rule) and better.action == "move":
+                        rule, why = better, (f"{_reason(better, part)}, so it goes to "
+                                             f"{_bin(better.bin)} now.")
+                    else:
+                        why += " It was already in the cup when you changed the instruction."
+                if toolbox.call("place", {"bin": rule.bin}, why)["ok"]:
+                    rule.done += 1
             elif result.get("error") == "too_late":
                 continue  # it stops at the end of the belt; meanwhile, do another one
             return True

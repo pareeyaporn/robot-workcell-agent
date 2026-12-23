@@ -16,6 +16,7 @@ import numpy as np
 from dotenv import load_dotenv
 
 from workcell.inspection import InspectionError, Verdict
+from workcell.layout import DEFECTS, HARD_DEFECTS
 
 DEFAULT_MODEL = "claude-sonnet-5-5"
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
@@ -85,7 +86,7 @@ VERDICT_SCHEMA = {
     "type": "object",
     "properties": {
         "defect": {"type": "boolean"},
-        "type": {"type": "string", "enum": ["none", "scratch", "chip", "crack"]},
+        "type": {"type": "string", "enum": ["none", *DEFECTS, *HARD_DEFECTS]},
         "confidence": {"type": "number", "description": "From 0 to 1."},
         "reason": {"type": "string", "description": "What you see, in one short sentence."},
     },
@@ -95,13 +96,19 @@ VERDICT_SCHEMA = {
 
 INSPECTION_PROMPT = """\
 You inspect painted parts in a factory. The image is a close-up from straight above; the part \
-to judge is in the center. Judge only its top face. A good part is evenly painted.
+to judge is in the center. Judge only its top face. A good part is flat and evenly painted, with \
+no holes, hollows or raised areas by design.
 
-Defects: scratch (two or three thin, pale, parallel lines), chip (a small pale patch near the \
-edge where paint is missing), crack (a dark, jagged line). They can be faint.
+Defects: scratch (two or three thin, pale, parallel lines), chip (a small, plain, pale patch near \
+the edge where paint is missing), crack (a dark, jagged line), stain (a darker, brownish blotch \
+with an uneven edge), dent (a round hollow, dark along one side and light along the other; \
+it can look like a hole or a raised button). \
+They can be faint.
 
 Not defects: shadows of the robot arm, which are dark areas with a clear border and can cover \
-part of the face; the darker sides of the part; the belt, table or other parts around it."""
+part of the face; the darker sides of the part; the belt, table or other parts around it; a \
+printed label, which is white with clear black bars; a neat, round, yellow dot, \
+which shows that someone approved it."""
 
 
 class AIInspector:
