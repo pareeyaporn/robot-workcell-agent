@@ -83,6 +83,7 @@ class JobPart:
     bin: str | None = None
     tries: int = 0
     note: str = ""
+    turned: bool = False  # it was in the cup since it was inspected, so another side may be up
 
     def brief(self) -> dict:
         known = {"id": self.id, "color": self.color, "shape": self.shape, "status": self.status,
@@ -197,7 +198,13 @@ class Toolbox:
     def _inspect(self, part_id: str) -> dict:
         result = self._plain(self.robot.inspect(part_id))
         if result["ok"] and part_id in self.parts:
-            self.parts[part_id].defect = result["type"] if result["defect"] else "none"
+            part = self.parts[part_id]
+            if part.turned and not result["defect"] and part.defect not in (None, "none"):
+                result["known_damage"] = part.defect
+                result["message"] = "this side is fine, but the part was found damaged before"
+            else:
+                part.defect = result["type"] if result["defect"] else "none"
+            part.turned = False
         return result
 
     def _pick(self, part_id: str) -> dict:
@@ -206,7 +213,7 @@ class Toolbox:
         if part is None:
             return result
         if result["ok"]:
-            part.status, part.note = "held", ""
+            part.status, part.note, part.turned = "held", "", True
         elif result["error"] not in ("already_holding", "too_late", "other_shape"):
             part.tries += 1
             part.note = result["error"]

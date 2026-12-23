@@ -8,7 +8,7 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from workcell.layout import BELT_X
+from workcell.layout import BELT_X, BINS
 from workcell.perception import (
     IMAGE_SIZE,
     Camera,
@@ -16,6 +16,7 @@ from workcell.perception import (
     SeenPart,
     Tracker,
     detect_parts,
+    find_on_a_wall,
 )
 from workcell.scene import Workcell
 from workcell.skills import Robot
@@ -290,3 +291,36 @@ def test_a_dropped_part_is_the_same_one_only_if_no_other_could_be(others, same):
     tracker.update(frames(1, ("red", 0.45, 0.1, False), *others))
     assert tracker.refound == {"p1"}
     assert tracker.certain == ({"p1"} if same else set())
+
+
+@pytest.mark.parametrize(("seed", "poses"), [  # one of them leans on the edge of the belt
+    (117, [(0.6374, 0.3065, 0.9799, 0.1997), (0.6036, 0.2748, 0.7838, 0.6211)]),
+    (130, [(0.6250, 0.3176, 0.8780, 0.4786), (0.5834, 0.2999, 0.8682, 0.4962)]),
+])
+def test_tells_two_touching_parts_of_one_color_apart(seed, poses):
+    cell = Workcell(seed, 3, varied=True, spawn_interval=500)
+    names = list(cell.truth_parts)[:2]
+    camera = Camera(*cell.camera_calibration("overhead"))
+    cell.run(0.1)
+    for name, (x, y, w, z) in zip(names, poses):
+        joint = cell.data.joint(f"{name}_free")
+        joint.qpos[:], joint.qvel[:] = (x, y, 0.0325, w, 0, 0, z), 0
+    cell.run(0.15)
+    color = cell.truth_parts[names[0]].color
+    assert cell.truth_parts[names[1]].color == color
+    found = [d for d in detect_parts(cell.render("overhead", *IMAGE_SIZE), camera)
+             if d.color == color]
+    for name in names:
+        x, y, _ = cell.truth_position(name)
+        assert any(np.hypot(d.x - x, d.y - y) < 0.012 for d in found)
+
+
+def test_parts_inside_a_bin_do_not_stand_on_its_wall():
+    cell = Workcell(4, 3, varied=True, belt=False)
+    camera = Camera(*cell.camera_calibration("overhead"))
+    for name, bin_ in zip(cell.truth_parts, BINS.values()):
+        joint = cell.data.joint(f"{name}_free")
+        joint.qpos[:3], joint.qvel[:] = (*bin_.center, 0.03), 0
+    cell.run(0.4)
+    image = cell.render("overhead", *IMAGE_SIZE)
+    assert [find_on_a_wall(image, camera, color) for color in BIN_FOR] == [None] * 3

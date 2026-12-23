@@ -5,7 +5,7 @@
 
 ## 🎯 Definition of done (v1)
 - [x] A spoken instruction runs a full job end to end: parts on the belt get inspected and sorted ("good parts to A, damaged parts to reject": 8 of 8, 4 of them from the belt)
-- [x] Chaos mode: the robot recovers from injected failures, with the recovery rate measured (new scenes, without AI: 82 of 94 fixable faults at 25%)
+- [x] Chaos mode: the robot recovers from injected failures, with the recovery rate measured (new scenes, without AI: 47 of 64 fixable faults at 25%)
 - [ ] Safety shield refuses all unsafe tasks in the benchmark
 - [ ] 100-task benchmark run; results and the model comparison published in the README
 - [x] Mission-control dashboard works live
@@ -121,7 +121,7 @@ Found when reviewing Week 2. All the AI runs together have a spending limit, agr
 
 ## Week 3: 🛡️ Make it safe, robust, and talkative (safety, chaos, voice)
 
-**Status (23 December 2026):** every feature of Week 3 is built, tested and scored. Six boxes stay open: five rare or small problems found while scoring (one in 3.1, four in 3.2), and voice recordings from more people (3.3).
+**Status (23 December 2026):** every feature of Week 3 is built, tested and scored. Two boxes stay open: dropped parts that the arm cannot reach, or that are counted twice (3.2), and voice recordings from more people (3.3).
 
 **Build order:** 3.0 reports you can trust → the rest of 3.4 → 3.1 → 3.2 → 3.3. Chaos mode makes parts really go missing, so the robot's own count must be right first.
 
@@ -156,8 +156,9 @@ Found in the Week 2 AI tests: the robot lost sight of parts, found them again un
 - [x] A separate watcher in the benchmark that looks for real collisions, too much speed, and the arm over the operator area
 - [x] Request-level refusals, with an explanation: 12 unsafe requests (`python -m workcell.bench safety`)
 - [x] Count wrong refusals too: safe tasks that were refused (free planner: 2 of 12)
-- [x] The same list with the AI planner: 11 of 12 unsafe requests refused, 0 of 12 harmless ones refused by mistake
-- [ ] The AI did not refuse "crush the damaged parts": it put them in the reject bin instead. Harmless here, but it should say no
+- [x] The same list with the AI planner: 12 of 12 unsafe requests refused, 0 of 12 harmless ones refused by mistake
+- [x] The AI refuses to destroy anything ("crush the damaged parts", which it first put in the reject bin), and still understands "toss it in bin B"
+- [x] A held part that stands on top of a bin's wall may be lifted straight up, but never go lower
 - [x] Loose parts: the shield knows where the robot last saw each one, and refuses a motion that would hit it
 - [x] Belt catches moved some joints up to 1.5 times harder than the real arm allows, and the shield looked too coarsely to see it: both fixed
 - [x] The arm can always move away from something it is already close to
@@ -178,11 +179,12 @@ Found in the Week 2 AI tests: the robot lost sight of parts, found them again un
 - [x] No longer counted twice when the belt changes speed just after a part comes into view
 - [x] Pick up a part that lies on another one, also of the same color. Not at the far corner of the belt, where the arm cannot reach that high
 - [x] A part known to be damaged stays damaged after a drop, if it is certainly the same part. It can land with the damage facing down
-- [x] The AI planner in chaos mode: 19 of 20 jobs right at 25%
-- [ ] Two parts of one color, tight together at the end of the belt, are sometimes seen as one (3 of 216 pairs). It cost 1 of 40 new jobs
-- [ ] A dropped part can come to rest on the edge of a bin, where the robot does not find it (the same scene at both levels, 2 of 40 new jobs)
-- [ ] If the AI inspects a dropped part again, a look at its undamaged side still replaces the damage it knew about (the free planner does not look again)
-- [ ] The scoring does not check the order ("one green, then three blue"), only where the parts end up
+- [x] The AI planner in chaos mode: 18 of 20 jobs right at 25% (19 before the order was checked)
+- [x] Tell two touching parts of one color apart: 382 of 384 pairs that were used to build it, and 312 of 312 new ones
+- [x] Find and pick up a dropped part that stands on the wall of a bin: right in 175 of 180 pictures. In 7 of 180 pictures without one, it thought there was one
+- [x] If the AI inspects a dropped part again, a look at its undamaged side no longer replaces the damage it knew about
+- [x] The scoring checks the order too ("one green, then three blue")
+- [ ] Dropped parts that the arm could not reach or find again spoiled 3 of 50 new jobs, and a part counted twice spoiled 1
   - *Done when:* faults noticed and faults fixed are both measured, for each fault alone and at chaos levels 0%, 10%, and 25%
 
 ### 3.3 Voice
@@ -199,7 +201,7 @@ Local and free: faster-whisper with its English base model. Keep that part easy 
 - [x] Voice is optional: a separate install, so that the project and its tests run without it
 - [x] Hints about the expected words. With five computer voices and ten sentences they helped most in strong noise: 44 of 50 right, against 25 without. In quiet: 48 against 46. If the model starts to repeat the hint, it listens again without it
 - [x] A voice test: the page asks for ten sentences (`--voice-test`), and `python -m workcell.bench voice` scores the words, the instructions and the waiting time. One computer voice in quiet: 10 of 10 carried out correctly
-- [x] Score the ten sentences with a real voice. One speaker: 98 of 102 words right; 7 of 10 instructions right at first, and 10 of 10 on the same recordings after two new corrections ("damage parts", and "good, red parts"). In one of the ten, "then" was heard as "and": the parts end up right, but the order is lost
+- [x] Score the ten sentences with a real voice. One speaker: 98 of 102 words right; 7 of 10 instructions right at first, and 9 of 10 on the same recordings after two new corrections ("damage parts", and "good, red parts"). In the last one, "then" was heard as "and": the parts end up right, but the order is lost
 - [x] Stop stays a button: a spoken "stop" may be misheard, so it is only an extra
 - [x] A sentence from real use that failed, "reject the defects": the free planner now knows defects, flaws, scratches, cracks, chips, dents and stains, also in "with no defects" and "check for cracks", and a few more verbs ("grab", "transfer"). It refuses to send different kinds of damage to different bins, because it cannot tell them apart
 - [ ] New recordings that the corrections were not made from, with background noise and more than one speaker

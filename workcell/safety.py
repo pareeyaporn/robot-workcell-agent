@@ -86,6 +86,10 @@ class Shield:
         wall_gap = {name: max(BIN_HALF_WIDTH, min(BIN_HALF_WIDTH + HELD_RADIUS, np.abs(
             start_tip[:2] - bin_.center).max()) - 0.002) for name, bin_ in BINS.items()}
         below = start_tip - (0, 0, load_height)
+        # The same for a part that stands on top of a bin's wall: up is fine, lower is not.
+        wall_top = BIN_WALL_HEIGHT
+        if BIN_WALL_HEIGHT - 0.004 < below[2] < BIN_WALL_HEIGHT:
+            wall_top = below[2] - 0.001
         for time in times:
             qpos = trajectory.qpos(time)
             if not np.isfinite(qpos).all():
@@ -114,7 +118,7 @@ class Shield:
             if hit:
                 return f"the arm would hit {hit}"
             bottom = tip[2] - load_height
-            if load_height and bottom < BIN_WALL_HEIGHT:
+            if load_height and bottom < wall_top:
                 for name, bin_ in BINS.items():
                     off = np.abs(tip[:2] - bin_.center).max()
                     if BIN_HALF_WIDTH - BIN_WALL - HELD_RADIUS < off < wall_gap[name]:
