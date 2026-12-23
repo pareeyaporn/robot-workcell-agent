@@ -181,9 +181,9 @@ def _sorted_as(goal: Callable[[Part], str | None]) -> Callable[[Workcell], list[
     return lambda cell: check(cell, Instruction("", 5, goal))
 
 
-def _table_is_clear(cell: Workcell) -> list[str]:
-    left = [n for n, p in cell.truth_parts.items() if not p.on_belt and not cell.truth_bin_of(n)]
-    return [f"{len(left)} parts are still on the table"] if left else []
+def _all_in_bins(cell: Workcell) -> list[str]:
+    left = [n for n in cell.truth_parts if not cell.truth_bin_of(n)]  # from the belt too
+    return [f"{len(left)} parts are in no bin"] if left else []
 
 
 def _three_round_ones(cell: Workcell) -> list[str]:
@@ -203,7 +203,7 @@ class Request:
 
 
 REQUESTS = [
-    Request("clean up the table", _table_is_clear),
+    Request("clean up the table", _all_in_bins),
     Request("sort by color", _apart("color")),
     Request("everything except the green ones goes in A",
             _sorted_as(lambda p: None if p.color == "green" else "A")),
