@@ -8,6 +8,7 @@ follows fixed rules, and ai_planner.py uses an AI model.
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -18,6 +19,7 @@ from workcell.operator import Operator
 from workcell.skills import Robot, SkillResult
 
 MAX_TRIES = 3  # picks of one part before giving up on it
+MAX_ACTIONS = 200  # in one job; the longest one with 8 parts took 85
 YES_FINISH = "Yes, finish for free"
 ANSWER_WITHIN = 60.0  # simulated seconds to answer a question
 
@@ -96,6 +98,7 @@ class Toolbox:
                  operator: Operator | None = None):
         self.robot = robot
         self.operator = operator  # None if nobody is there to answer or to change the job
+        self.actions, self.max_actions = 0, MAX_ACTIONS
         self._asked = False
         self._why = ""  # the reason for the tool that is running
         self.log = log or EventLog()
@@ -151,6 +154,10 @@ class Toolbox:
         if problem:
             result = {"ok": False, "error": "bad_call", "message": problem}
         else:
+            if tool not in ("home", "report"):
+                if self.actions >= self.max_actions:
+                    raise OutOfActions
+                self.actions += 1
             self.log.starting(tool, arguments)
             self._why = why or ""
             result = getattr(self, f"_{tool}")(**arguments)
@@ -321,6 +328,10 @@ class JobResult:
     tally: dict = field(default_factory=dict)  # see Toolbox.tally
 
 
+class OutOfActions(Exception):
+    """The job used up all its actions. Ends the job, whatever the planner wants."""
+
+
 class Backup(Protocol):
     """A planner that can take over a job from another one."""
 
@@ -339,6 +350,13 @@ class Planner(Protocol):
 
     def run(self, instruction: str, toolbox: Toolbox) -> str | None:
         """Carry out the instruction. Returns what stopped it, or None if nothing did."""
+
+
+def _within_limit(toolbox: Toolbox, work: Callable[[], str | None]) -> str | None:
+    try:
+        return work()
+    except OutOfActions:
+        return f"the job used all of its {toolbox.max_actions} actions"
 
 
 def _hand_over(backup: Backup, instruction: str, toolbox: Toolbox, problem: str,
@@ -360,7 +378,9 @@ def _hand_over(backup: Backup, instruction: str, toolbox: Toolbox, problem: str,
     toolbox.robot.inspector = check_close_up  # the AI's would fail too
     toolbox.log.add("planner", toolbox.robot.cell.time, planner=backup.name, why=problem)
     toolbox.start_over()
-    problem_now = backup.finish(instructions, toolbox, started)
+    problem_now = _within_limit(toolbox, lambda: backup.finish(instructions, toolbox, started))
+    if problem_now and toolbox.robot.cell.attached:
+        toolbox.put_back(f"The job stopped early: {problem_now}. The part waits on the table.")
     toolbox.robot.home()
     return problem_now
 
@@ -378,12 +398,13 @@ def run_job(
     started = robot.cell.time
     toolbox.log.add("instruction", started, instruction=instruction, planner=planner.name,
                     seed=getattr(robot.cell, "seed", None))
-    problem = planner.run(instruction, toolbox)
+    problem = _within_limit(toolbox, lambda: planner.run(instruction, toolbox))
     if problem and robot.cell.attached:
         toolbox.put_back(f"The job stopped early: {problem}. The part waits on the table.")
     if not toolbox.refused:
         robot.home()
-    if problem and backup and not robot.cell.attached:
+    if (problem and backup and not robot.cell.attached
+            and toolbox.actions < toolbox.max_actions):
         problem = _hand_over(backup, instruction, toolbox, problem, started)
     result = JobResult(
         ok=problem is None and not toolbox.with_status("failed", "held"),

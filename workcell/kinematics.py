@@ -5,6 +5,7 @@ Nothing here moves the robot: these functions only compute joint angles and path
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -35,9 +36,20 @@ class Kinematics:
 
     POSITION_TOLERANCE = 0.0005
     ANGLE_TOLERANCE = 0.005
+    CLEARANCE = 0.01  # meters between the arm and anything else that count as touching
+    SELF_CLEARANCE = 0.005  # the same between two of its links
 
     def __init__(self, model: mujoco.MjModel):
-        self.model = model
+        self.source = model  # the cell's own model, to notice a new scene
+        self.model = model = copy.copy(model)
+        self._arm = {g for g in range(model.ngeom) if model.body_rootid[model.geom_bodyid[g]]
+                     == model.body("link0").id and model.geom_bodyid[g] != model.body("link0").id}
+        for geom in range(model.ngeom):
+            body = model.body(model.geom_bodyid[geom]).name
+            if body.startswith("part_"):  # nobody here knows where the parts are
+                model.geom_contype[geom] = model.geom_conaffinity[geom] = 0
+            elif geom in self._arm and body != "suction_cup":
+                model.geom_margin[geom] = self.CLEARANCE
         self._data = mujoco.MjData(model)
         self._tip = model.site("cup_tip").id
         margin = 0.02
@@ -62,6 +74,26 @@ class Kinematics:
         """Points along the arm from its shoulder to the cup tip, for knowing what it hides."""
         tip, _ = self.forward(qpos)
         return np.vstack([self._data.xpos[self._links], tip])
+
+    def touches(self, qpos: np.ndarray) -> str | None:
+        """What the arm would hit with these joint angles, if anything. Loose parts and a part
+        in the cup are not included."""
+        self.forward(qpos)
+        mujoco.mj_collision(self.model, self._data)
+        for contact in self._data.contact[: self._data.ncon]:
+            others = [g for g in contact.geom if g not in self._arm]
+            if len(others) == 2 or not others and contact.dist > self.SELF_CLEARANCE:
+                continue
+            if not others:
+                return "itself"
+            body = self.model.body(self.model.geom_bodyid[others[0]]).name
+            if body == "link0":
+                return "its own base"
+            if body.startswith("bin_"):
+                return "bin " + body[4:] if body != "bin_reject" else "the reject bin"
+            name = self.model.geom(others[0]).name
+            return "the table" if name == "table" else "the belt or its frame"
+        return None
 
     def camera_pose(self, camera: str, qpos: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """Position of a camera, and the direction it looks in, for given joint angles."""

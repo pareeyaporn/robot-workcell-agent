@@ -218,6 +218,8 @@ def _tell(event: dict, board: Board, part: str | None) -> tuple[str, str]:
     tool, given, result = event["tool"], event["args"], event["result"]
     if not result["ok"]:
         return (_fill(FAILED.get(tool, f"{tool} failed"), board, given, part),
+                f"The safety shield refused this: {result['message']}."
+                if result["error"] == "unsafe" and "message" in result else
                 ERRORS.get(result["error"], result.get("message", result["error"])))
     if tool == "ask":
         return f"You answered: {result['answer']}", given["question"]

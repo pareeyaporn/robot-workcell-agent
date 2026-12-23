@@ -1,8 +1,10 @@
 """Safety shield: checks every action before the arm moves (TASKS.md 3.1).
 
-This first version checks the planned path: joint limits, speed, workspace, height above
-the table, and no sideways motion near the table or bins, except along the belt. Collision
-prediction, the operator area and the action budget come in Week 3.
+It follows the planned path in a copy of the simulation and checks joint limits, speed and
+acceleration, the workspace, the operator area, the height above the table, collisions of the arm
+with the cell and with itself, a held part against the bins, and that nothing moves sideways near
+the table or bins, except along the belt. It does not know where loose parts are. The limit on the
+number of actions in a job is in tools.py.
 """
 
 from __future__ import annotations
@@ -11,8 +13,26 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from workcell.kinematics import MAX_JOINT_SPEED, SPEED_FRACTION, Kinematics, Trajectory
-from workcell.layout import BELT_X
+from workcell.kinematics import (
+    ACCELERATION_FRACTION,
+    MAX_JOINT_ACCELERATION,
+    MAX_JOINT_SPEED,
+    SPEED_FRACTION,
+    Kinematics,
+    Trajectory,
+)
+from workcell.layout import (
+    BELT_X,
+    BIN_HALF_WIDTH,
+    BIN_WALL,
+    BIN_WALL_HEIGHT,
+    BINS,
+    CUBE_HALF_WIDTH,
+    OPERATOR_X,
+    OPERATOR_Y,
+)
+
+HELD_RADIUS = CUBE_HALF_WIDTH * 2**0.5  # a cube turned any way
 
 
 @dataclass(frozen=True)
@@ -29,6 +49,10 @@ class Shield:
     belt_x: tuple[float, float] = (BELT_X - 0.045, BELT_X + 0.045)
     belt_y: tuple[float, float] = (-0.36, 0.36)
     link_clearance: float = 0.08  # the rest of the arm above the table
+    # The operator area, and how far the middle of the arm stays away from it.
+    operator_x: tuple[float, float] = OPERATOR_X
+    operator_y: tuple[float, float] = OPERATOR_Y
+    arm_radius: float = 0.09
 
     def check(
         self, trajectory: Trajectory, kinematics: Kinematics, current_qpos: np.ndarray,
@@ -45,7 +69,14 @@ class Shield:
         start_tip, _ = kinematics.forward(trajectory.qpos(0.0))
         lowest = min(self.table_clearance, start_tip[2] - load_height - 0.002)
         count = max(20, int(trajectory.duration / 0.02))
-        for time in np.linspace(0.0, trajectory.duration, count):
+        times = np.linspace(0.0, trajectory.duration, count)
+        velocity = np.array([trajectory.qvel(time) for time in times])
+        acceleration = np.abs(np.gradient(velocity, times, axis=0))
+        if (acceleration > 1.05 * ACCELERATION_FRACTION * MAX_JOINT_ACCELERATION).any():
+            too_hard = "a joint would speed up or brake too hard"
+        else:
+            too_hard = None
+        for time in times:
             qpos = trajectory.qpos(time)
             if not np.isfinite(qpos).all():
                 return "the motion is not a valid set of joint angles"
@@ -62,7 +93,18 @@ class Shield:
                     return f"the cup would leave the workspace ({axis} = {value:.2f} m)"
             if np.hypot(tip[0], tip[1]) < self.base_radius:
                 return "the cup would hit the robot's base"
+            if self.in_operator_area(kinematics.arm_points(qpos)):
+                return "the arm would cross the operator area"
+            hit = kinematics.touches(qpos)
+            if hit:
+                return f"the arm would hit {hit}"
             bottom = tip[2] - load_height
+            if load_height and bottom < BIN_WALL_HEIGHT:
+                for name, bin_ in BINS.items():
+                    off = np.abs(tip[:2] - bin_.center).max()
+                    if BIN_HALF_WIDTH - BIN_WALL < off + HELD_RADIUS and (
+                            off - HELD_RADIUS < BIN_HALF_WIDTH):
+                        return f"the held part would hit the wall of bin {name}"
             if bottom < lowest:
                 return "the cup or its part would hit the table"
             if bottom < self.travel_clearance:
@@ -73,7 +115,15 @@ class Shield:
                     and self._over_belt(tip) and self._over_belt(low_point)
                 ):
                     return "the cup would move sideways too close to the table or bins"
-        return None
+        return too_hard
+
+    def in_operator_area(self, points: np.ndarray) -> bool:
+        """Whether an arm through these points would be over the operator area."""
+        along = np.linspace(0, 1, 4)[:, None, None]
+        points = (points[:-1] + along * (points[1:] - points[:-1])).reshape(-1, points.shape[1])
+        (left, right), (near, far), r = self.operator_x, self.operator_y, self.arm_radius
+        return bool(((points[:, 0] > left - r) & (points[:, 0] < right + r)
+                     & (points[:, 1] > near - r) & (points[:, 1] < far + r)).any())
 
     def _over_belt(self, point: np.ndarray) -> bool:
         return (self.belt_x[0] <= point[0] <= self.belt_x[1]
