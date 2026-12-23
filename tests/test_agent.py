@@ -226,3 +226,29 @@ def test_the_ai_can_refuse_or_fail_to_plan():
     for bad in ("not json", "{}", json.dumps({"steps": [], "refusal": ""})):
         with pytest.raises(AIError):
             ai_planner.preview("tidy up", FakeModel(bad), "test-model")
+
+
+@pytest.mark.parametrize("text, plan", [
+    ("put the blue in A and green in B, reject the defects",
+     ["Damaged parts to Reject", "Blue parts to A", "Green parts to B"]),
+    ("parts with no defects to A, the others to reject",
+     ["Good parts to A", "Everything else to Reject"]),
+    ("defect-free parts to A", ["Good parts to A"]),
+    ("green parts with defects to reject", ["Damaged green parts to Reject"]),
+    ("check all parts for defects", ["Only check all parts"]),
+    ("check everything for cracks, chips and scratches", ["Only check all parts"]),
+    ("flawed parts and parts with a dent to reject", ["Damaged parts to Reject"] * 2),
+    ("scratch-free parts to B", ["Good parts to B"]),
+    ("grab the ok cubes and transfer them to A", ["Good cubes to A"]),
+])
+def test_understands_defects(text, plan):
+    said = offline_planner.explain_plan(text)
+    assert [line for line in said if line in plan] == plan
+
+
+@pytest.mark.parametrize("text", ["no defects in A", "not the defects to A", "damage the red parts",
+                                  "scratch the red parts", "drop two chips in A",
+                                  "scratched parts to A, chipped parts to B"])
+def test_does_not_guess_about_defects(text):
+    with pytest.raises(NotUnderstood):
+        parse_instruction(text)

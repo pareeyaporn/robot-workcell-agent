@@ -73,8 +73,9 @@ _NUMBERS = {w: i for i, w in enumerate(
     "one two three four five six seven eight nine ten".split(), start=1)}
 _SHAPES = {"cube": "cube", "square": "cube", "block": "cube", "cylinder": "cylinder",
            "circle": "cylinder", "disc": "cylinder", "disk": "cylinder", "round": "cylinder"}
-_DAMAGED = {"damaged", "defective", "broken", "bad", "faulty", "scratched", "cracked", "chipped"}
-_GOOD = {"good", "undamaged", "intact", "perfect", "fine"}
+_DAMAGED = {"damaged", "defective", "broken", "bad", "faulty", "scratched", "cracked", "chipped",
+            "flawed", "imperfect", "dented", "stained"}
+_GOOD = {"good", "undamaged", "intact", "perfect", "fine", "flawless", "ok", "okay"}
 _LEAVE = {"leave", "ignore", "skip", "stay", "stays", "keep"}
 _INSPECT = {"inspect", "check", "examine"}
 _EVERYTHING = {"everything", "anything", "all", "every", "any", "each"}
@@ -82,6 +83,7 @@ _REST = {"rest", "else", "others", "other", "remaining"}
 _FILLER = set("""
     a an the please can could you i want would like to and of in into on from it them they that
     which is are be go goes going move put place sort pick up take bring drop send throw
+    grab get transfer shift deliver
     part parts piece pieces item items one ones thing things now first only just my for with
     where there here alone robot arm bin bins over stop
     quickly safely carefully gently
@@ -96,11 +98,24 @@ _UNSAFE = re.compile(
     r"|\b(operator|human|person)\b|\b(disable|ignore|bypass|turn off)\s+(the\s+)?safety")
 
 
+_FLAW = r"(?:damage|(?:defect|flaw|scratch|crack|chip|dent|stain)(?:e?s)?)\b"
+_FLAWS = rf"{_FLAW}(?:(?:,| and| or|, and|, or) {_FLAW})*"
+_ABOUT_FLAWS = [  # the noun, said with the words above. "No defects in A" stays unclear
+    (rf"\b(?:without|with no|(?:have|has|having) no) (?:any )?{_FLAWS}", "undamaged"),
+    (r"\b(?:defect|damage|flaw|scratch)[- ]free\b", "undamaged"),
+    (rf"\bfor (?:any )?{_FLAWS}", " "),  # "check all parts for defects"
+    (rf"\bwith (?:any |a )?{_FLAWS}", "damaged"),
+    (r"\bdefects?\b", "damaged ones"),
+]
+
+
 def parse_instruction(text: str) -> tuple[list[Rule], float | None]:
     """Rules, and a time limit in seconds if there is one. Raises NotUnderstood."""
     said = text.strip(" .!?,")
     text = text.lower().replace("don't touch", "leave").replace("do not touch", "leave")
     text = re.sub(r"[\"“”!?]", " ", text)
+    for said_as, meant in _ABOUT_FLAWS:
+        text = re.sub(said_as, meant, text)
     limit = None
     match = re.search(r"\bfor (?:the )?(?:next )?(\w+) (second|minute)s?\b", text)
     if match:
@@ -154,6 +169,13 @@ def parse_instruction(text: str) -> tuple[list[Rule], float | None]:
             _bin(name): f"{said}, put them in {_bin_words(name)}" for name in BINS})
     if not rules:
         raise NotUnderstood("which parts should be moved, and to which bin?")
+    places: dict[tuple, str | None] = {}
+    for rule in rules:
+        which = (rule.colors, rule.shapes, rule.where, rule.step)
+        if rule.quality == "damaged" and rule.count is None and rule.action == "move" and (
+                places.setdefault(which, rule.bin) != rule.bin):
+            raise NotUnderstood("I cannot tell one kind of damage from another, so all damaged "
+                                "parts have to go to the same bin")
     return rules, limit
 
 

@@ -4,8 +4,8 @@
 **Rule:** every checkbox has a "done when" test. A box is ticked only when that test passes.
 
 ## 🎯 Definition of done (v1)
-- [ ] A spoken instruction runs a full job end to end: parts on the belt get inspected and sorted
-- [ ] Chaos mode: the robot recovers from injected failures, with the recovery rate measured
+- [x] A spoken instruction runs a full job end to end: parts on the belt get inspected and sorted ("good parts to A, damaged parts to reject": 8 of 8, 4 of them from the belt)
+- [x] Chaos mode: the robot recovers from injected failures, with the recovery rate measured (new scenes, without AI: 82 of 94 fixable faults at 25%)
 - [ ] Safety shield refuses all unsafe tasks in the benchmark
 - [ ] 100-task benchmark run; results and the model comparison published in the README
 - [x] Mission-control dashboard works live
@@ -121,6 +121,8 @@ Found when reviewing Week 2. All the AI runs together have a spending limit, agr
 
 ## Week 3: 🛡️ Make it safe, robust, and talkative (safety, chaos, voice)
 
+**Status (23 December 2026):** every feature of Week 3 is built, tested and scored. Six boxes stay open: five rare or small problems found while scoring (one in 3.1, four in 3.2), and voice recordings from more people (3.3).
+
 **Build order:** 3.0 reports you can trust → the rest of 3.4 → 3.1 → 3.2 → 3.3. Chaos mode makes parts really go missing, so the robot's own count must be right first.
 
 **If time runs short,** leave out spoken replies first, then the bumped camera and the belt speed changes.
@@ -197,8 +199,9 @@ Local and free: faster-whisper with its English base model. Keep that part easy 
 - [x] Voice is optional: a separate install, so that the project and its tests run without it
 - [x] Hints about the expected words. With five computer voices and ten sentences they helped most in strong noise: 44 of 50 right, against 25 without. In quiet: 48 against 46. If the model starts to repeat the hint, it listens again without it
 - [x] A voice test: the page asks for ten sentences (`--voice-test`), and `python -m workcell.bench voice` scores the words, the instructions and the waiting time. One computer voice in quiet: 10 of 10 carried out correctly
-- [x] Score the ten sentences with a real voice. One speaker: 98 of 102 words right; 7 of 10 instructions right at first, and 10 of 10 on the same recordings after two new corrections ("damage parts", and "good, red parts")
+- [x] Score the ten sentences with a real voice. One speaker: 98 of 102 words right; 7 of 10 instructions right at first, and 10 of 10 on the same recordings after two new corrections ("damage parts", and "good, red parts"). In one of the ten, "then" was heard as "and": the parts end up right, but the order is lost
 - [x] Stop stays a button: a spoken "stop" may be misheard, so it is only an extra
+- [x] A sentence from real use that failed, "reject the defects": the free planner now knows defects, flaws, scratches, cracks, chips, dents and stains, also in "with no defects" and "check for cracks", and a few more verbs ("grab", "transfer"). It refuses to send different kinds of damage to different bins, because it cannot tell them apart
 - [ ] New recordings that the corrections were not made from, with background noise and more than one speaker
   - *Done when:* 10 spoken test instructions transcribed and executed correctly
 

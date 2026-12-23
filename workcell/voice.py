@@ -51,6 +51,7 @@ MISHEARD = [  # what was written, and what was meant
     (r"\bread\b", "red"),
     (r"\bblew\b", "blue"),
     (r"\bcubs\b", "cubes"),
+    (r"\bdefault(?=s?\b)", "defect"),
     # Only before a kind of part and a place: "damage the parts" is a different, unsafe request.
     (rf"\bdamage(?= (?:{KINDS})\b.*\b(?:bin|reject|to [AB])\b)", "damaged"),
     # "good, red parts" would mean all the good parts.
