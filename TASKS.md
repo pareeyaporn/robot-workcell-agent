@@ -229,8 +229,9 @@ Local and free: faster-whisper with its English base model. Keep that part easy 
 ## Week 4: 📊 Prove it and show it (benchmark, dashboard, launch)
 
 ### 4.1 Benchmark
-- [ ] 100 tasks across the six tiers (see README), each with an automatic checker comparing final bin contents with the expected result
-- [ ] Use seeds never used while building or tuning, kept in one list and checked by a test
+- [x] Write [100 tasks](docs/benchmark-tasks.md) across the six tiers, and the right result of each before any planner has seen them
+- [ ] An automatic checker for each: the final bin contents (done), and the order, refusals, questions and reports (with the runner)
+- [x] Use seeds never used while building or tuning, kept in one list and checked by a test
 - [ ] Pilot first: 10 tasks per model, to check the scoring and estimate the cost, then set a spending limit
 - [ ] Runner: `python -m workcell.bench --planner {offline,llm} --model <name> --chaos <level> --seeds ...`
 - [ ] Metrics: success rate, sorting accuracy, defect precision/recall, recovery rate, correct and wrong refusals, steps, simulated time, wall-clock latency, API cost
