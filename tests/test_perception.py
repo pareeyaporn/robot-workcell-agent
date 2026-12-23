@@ -3,6 +3,8 @@
 True positions are used here only to score what the camera pipeline reports.
 """
 
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
@@ -174,3 +176,39 @@ def test_a_rough_match_in_plain_view_is_not_ignored():
     tracker = Tracker()
     tracker.update(burst(0.89), hidden=lambda x, y: True)  # half behind the arm: do not trust it
     assert not tracker.parts
+
+
+def test_a_part_that_was_pushed_keeps_its_id():
+    tracker = Tracker()
+    tracker.update(frames(0, ("red", 0.4, 0.0, False), ("blue", 0.5, 0.1, False)))
+    red, blue = tracker.parts
+    tracker.lose(tracker.parts[red])  # the arm looked closely, and it was not there
+    tracker.update(frames(1, ("red", 0.48, 0.0, False), ("blue", 0.5, 0.1, False)))
+    assert set(tracker.parts) == {red, blue} and tracker.refound == {red}
+    tracker.lose(tracker.parts[red])
+    tracker.update(frames(2, ("red", 0.4, 0.3, False), ("blue", 0.5, 0.1, False)))
+    assert red not in tracker.parts and len(tracker.parts) == 2  # too far: another part
+
+
+def test_a_queue_that_moves_up_keeps_its_order():
+    tracker = Tracker()
+    tracker.update(frames(0, ("red", 0.67, 0.24, True), ("red", 0.67, 0.28, True),
+                          ("red", 0.67, 0.32, True), ("red", 0.67, 0.36, True)))
+    last, third, second, first = tracker.parts
+    tracker.forget(first)  # picked up
+    tracker.update(frames(1, ("red", 0.67, 0.28, True), ("red", 0.67, 0.32, True),
+                          ("red", 0.67, 0.36, True)))
+    assert {i: round(p.y, 2) for i, p in tracker.parts.items()} == {
+        last: 0.28, third: 0.32, second: 0.36}
+
+
+def test_does_not_touch_a_part_of_another_color():
+    cell = Workcell(0, 1, belt=False)
+    robot = Robot(cell)
+    (part,) = robot.look().details["parts"]
+    other = next(c for c in ("red", "green", "blue") if c != part["color"])
+    robot._tracker.parts[part["id"]] = replace(robot._tracker.parts[part["id"]], color=other)
+    result = robot.pick_part(part["id"])
+    assert result.error == "nothing_there"
+    assert f"the {other} part is not" in result.details["message"]
+    assert not cell.attached

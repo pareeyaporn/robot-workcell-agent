@@ -129,9 +129,13 @@ Found when reviewing Week 2. All the AI runs together have a spending limit, agr
 
 ### 3.0 Reports you can trust (do this first)
 Found in the Week 2 AI tests: the robot lost sight of parts, found them again under a new name, and reported the old ones as lost.
-- [ ] Recognize a part that comes back into view, or join the two entries in the job memory, so that each part is counted once
-- [ ] Check the final report against the job memory: the counts must add up
-- [ ] Score the reports in the benchmark too: parts reported as lost that are in a bin, and the other way round
+- [x] Recognize a part that comes back into view, so that each part is counted once. Waiting parts that move up keep their names and their order, and a lost part that is found again is checked for damage again
+- [x] Count from the job memory (`tally`): the AI gets it with every step and is told to take its numbers from there, and the free planner names lost parts
+- [x] Score the count in the benchmark too: it must match what is really in the bins
+- [x] Look before touching: the wrist camera checks that the right color is under the cup, and the robot aims again if not. Found on the way: when the queue moved during the reach, the robot could pick up a neighbor and put it in the wrong bin
+- [x] The simulated cup holds the part that it covers most, not the first one in the list
+- [ ] Repeat the ten AI requests, to see that the AI's written reports are right too (about 25 cents; agree a limit first)
+- [ ] A neighbor of the *same* color can still be picked by mistake: compare the shape, or look at the held part, if chaos mode shows that it matters
   - *Done when:* the 30 recorded jobs and the ten requests end with no part counted twice or wrongly reported as lost
 
 ### 3.1 Safety shield

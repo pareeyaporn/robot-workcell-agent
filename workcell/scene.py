@@ -246,12 +246,16 @@ class Workcell:
             self._attached = None
 
     def _touched_part(self) -> str | None:
+        """The part under the cup. If it touches two, the one that it covers most."""
+        touched = set()
         for contact in self.data.contact[: self.data.ncon]:
             if self._cup_geom in contact.geom:
                 other = contact.geom[0] + contact.geom[1] - self._cup_geom
                 if other in self._part_of_geom:
-                    return self._part_of_geom[int(other)]
-        return None
+                    touched.add(self._part_of_geom[int(other)])
+        cup = self.data.body("suction_cup").xpos
+        return min(sorted(touched), default=None, key=lambda name: float(
+            np.linalg.norm((self.data.body(name).xpos - cup)[:2])))
 
     def _weld(self, name: str) -> None:
         # Hold the part in its current pose relative to the cup, so it does not jump.

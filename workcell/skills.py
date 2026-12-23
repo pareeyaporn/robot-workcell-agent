@@ -19,6 +19,7 @@ from workcell.inspection import (
     InspectionError,
     Inspector,
     check_close_up,
+    color_share,
     crop_close_up,
     shows_part,
 )
@@ -30,6 +31,8 @@ from workcell.safety import Shield
 TRAVEL_HEIGHT = 0.22  # cup tip height when moving across the table
 APPROACH_HEIGHT = 0.07  # where the slow final approach to a part begins
 LOWEST_PICK = 0.028  # lower than any part's top: reaching it means nothing is there
+CHECK_HEIGHT = 0.12  # cup tip height below which the wrist camera checks what is under it
+CENTERED = 0.85  # how much of a ring around the cup's target must have the part's color
 APPROACH_SPEED = 0.06  # m/s, on average
 SEARCH_SPEED = 0.015  # m/s, when no part was where its top should be
 PRESS = 0.001  # aim slightly below the part's top, to be sure of touching it
@@ -87,6 +90,7 @@ class Robot:
         self._kinematics = Kinematics(self.cell.model)
         self._camera = Camera(*self.cell.camera_calibration("overhead"))
         self._tracker = Tracker()
+        self._held: SeenPart | None = None  # the part in the cup, if `look` had found it
 
     def path_ahead(self, points: int = 24) -> np.ndarray:
         """Where the cup will go in the motion that is under way, for showing to people."""
@@ -106,9 +110,15 @@ class Robot:
         """Find the parts on the table and belt with the overhead camera.
 
         `details["parts"]` lists them, each with an id that stays the same from look to
-        look. Parts that the arm hides are remembered, with `visible` set to False.
+        look. Parts that the arm hides are remembered, with `visible` set to False. A part with
+        `refound` was lost for a while: it may be another one that looks the same.
         """
-        return self._run(self._look)
+        result = self._run(self._look)
+        for part in result.details.get("parts", []):
+            if part["id"] in self._tracker.refound:
+                part["refound"] = True
+        self._tracker.refound.clear()
+        return result
 
     def pick_part(self, part_id: str) -> SkillResult:
         """Pick up a part found by `look`, wherever it has moved to since."""
@@ -232,6 +242,8 @@ class Robot:
                 self._home()  # the arm itself may hide it from the overhead camera
                 self._look()
                 part = self._tracker.parts.get(part_id, part)
+        if part_id in self._tracker.refound:
+            raise _Failed("not_seen", message="the part has moved; look again", part=part_id)
         return part
 
     def _inspect(self, part_id: str) -> dict:
@@ -249,7 +261,7 @@ class Robot:
             self._move_straight(tip)
             image = self._photograph(part, top)
         if not shows_part(image, part.color):
-            self._tracker.forget(part_id)
+            self._tracker.lose(part)
             self._home()  # so that the next look shows where it went
             raise _Failed("not_seen", message="the part has moved; look again", part=part_id)
         self.close_up = image
@@ -309,12 +321,15 @@ class Robot:
             if part.speed:
                 details = self._catch(part.x, part.y, part.speed, part.seen_at)
             else:
-                details = self._pick(part.x, part.y)
+                details = self._pick(part.x, part.y, part.color)
         except _Failed as failure:
             if failure.result.error == "nothing_there":
-                self._tracker.forget(part_id)  # it is not where it was
+                self._tracker.lose(part)  # it is not where it was
+            elif failure.result.error == "dropped":
+                self._tracker.lose(part, within=np.inf)
             raise
         self._tracker.forget(part_id)
+        self._held = part
         return {"part": part_id, "color": part.color, "shape": part.shape, **details}
 
     def _home(self) -> dict:
@@ -322,18 +337,30 @@ class Robot:
         self._follow(Trajectory([self._qpos, HOME_QPOS]))
         return {}
 
-    def _pick(self, x: float, y: float) -> dict:
+    def _pick(self, x: float, y: float, color: str | None = None) -> dict:
         if self.cell.attached:
             raise _Failed("already_holding", message="place the held part first")
         if not np.isfinite([x, y]).all():
             raise _Failed("unreachable", message="the position is not a number", x=x, y=y)
         self._move_above(x, y)
-        self._move_straight((x, y, APPROACH_HEIGHT))
-        # Come to rest right at the top of the part, so that touching it is gentle. If
-        # nothing is there, feel for it slowly a little further down.
         on_belt = (self.cell.belt_speed > 0
                    and self.shield.belt_x[0] <= x <= self.shield.belt_x[1])
-        top = (BELT_TOP if on_belt else 0.0) + PART_HEIGHT - PRESS
+        surface = (BELT_TOP if on_belt else 0.0) + PART_HEIGHT
+        seen: list[bool] = []
+
+        def check() -> bool:  # on the way down, just before the cup blocks the view
+            if color and not seen and self._kinematics.forward(self._qpos)[0][2] < CHECK_HEIGHT:
+                seen.append(self._under_cup(x, y, surface, color))
+            return False
+
+        self._move_straight((x, y, APPROACH_HEIGHT), until=check)
+        # Come to rest right at the top of the part, so that touching it is gentle. If
+        # nothing is there, feel for it slowly a little further down.
+        if seen == [False]:
+            self._rise()  # a queue on the belt can move while the arm is on its way
+            raise _Failed("nothing_there", message=f"the {color} part is not right under the "
+                          "cup; look again", x=x, y=y)
+        top = surface - PRESS
         height = APPROACH_HEIGHT
         for target, speed in ((top, APPROACH_SPEED), (LOWEST_PICK, SEARCH_SPEED)):
             if not self.cell.attached:
@@ -347,6 +374,18 @@ class Robot:
         if not self.cell.attached:
             raise _Failed("dropped", message="the part came off while lifting", x=x, y=y)
         return {"x": x, "y": y}
+
+    def _under_cup(self, x: float, y: float, top: float, color: str) -> bool:
+        """Whether the wrist camera sees a part of this color right where the cup will touch.
+
+        Off-center, the cup could touch a neighbor first.
+        """
+        image = self.cell.render("wrist", *CLOSE_UP_SIZE)
+        camera = Camera(*self.cell.camera_calibration("wrist"), CLOSE_UP_SIZE)
+        angles = np.linspace(0, 2 * np.pi, 24, endpoint=False)
+        ring = np.column_stack([x + 0.015 * np.cos(angles), y + 0.015 * np.sin(angles),
+                                np.full(24, top)])
+        return color_share(image, camera.to_pixels(ring), color) > CENTERED
 
     def _catch(self, x: float, y: float, speed: float, seen_at: float | None) -> dict:
         if self.cell.attached:
@@ -418,15 +457,22 @@ class Robot:
         y = cy + (0.035 if slot >= 2 else -0.035)
         self._move_above(x, y)
         self._move_straight((x, y, (layer + 1) * PART_HEIGHT + 0.025))
+        held, self._held = self._held, None
         if not self.cell.attached:
+            self._lose_held(held)
             raise _Failed("dropped", message="the part came off on the way", bin=bin_name)
         self.cell.suction_off()
         self._wait(0.3)
         self._rise()
         self._wait(0.2)
         if self.cell.bin_count(bin_name) <= before:
+            self._lose_held(held)
             raise _Failed("missed_bin", message="the part is not in the bin", bin=bin_name)
         return {"bin": bin_name, "parts_in_bin": self.cell.bin_count(bin_name)}
+
+    def _lose_held(self, held: SeenPart | None) -> None:
+        if held:
+            self._tracker.lose(held, within=np.inf)
 
     # --- motion ---------------------------------------------------------------------
 

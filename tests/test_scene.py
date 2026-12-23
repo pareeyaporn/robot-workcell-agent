@@ -5,6 +5,7 @@ import pytest
 from workcell import layout
 from workcell.layout import BELT_X, BINS, PART_HALF_HEIGHT
 from workcell.scene import Workcell
+from workcell.skills import Robot
 
 
 @pytest.fixture
@@ -182,3 +183,20 @@ def test_harder_scenes_have_new_damage_and_harmless_marks(cell):
     assert all(p.defect is None for p in parts if p.mark in layout.HARMLESS_MARKS)
     again = cell(0, 10, belt=False, harder=True)
     assert np.array_equal(hard[0].render("overhead", 160, 120), again.render("overhead", 160, 120))
+
+
+def test_the_cup_holds_the_part_that_it_covers_most():
+    cell = Workcell(0, 2, belt=False)
+    Robot(cell)._move_above(0.45, 0.0)  # the cup points straight down
+    lip = cell.data.geom_xpos[cell._cup_geom].copy()
+    for near in (0, 1):
+        for i, side in ((0, -1), (1, 1)):  # the cup touches both, one only with its edge
+            joint = cell.data.joint(f"part_{i}_free")
+            joint.qpos[:3] = lip + [side * (0.012 if i == near else 0.030), 0, -0.0275]
+            joint.qpos[3:7] = [1, 0, 0, 0]
+        mujoco.mj_forward(cell.model, cell.data)
+        touching = {int(g) for c in cell.data.contact[: cell.data.ncon] for g in c.geom
+                    if cell._cup_geom in c.geom} & set(cell._part_of_geom)
+        assert len(touching) == 2
+        assert cell._touched_part() == f"part_{near}"
+    cell.close()

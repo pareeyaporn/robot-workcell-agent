@@ -48,6 +48,19 @@ def shows_part(close_up: np.ndarray, color: str) -> bool:
     return bool(seen > 0.5)
 
 
+def color_share(image: np.ndarray, outline: np.ndarray, color: str) -> float:
+    """How much of an outline, in pixels, has this color.
+
+    Only the outline counts, because a label can cover the middle of a part.
+    """
+    mask = np.zeros(image.shape[:2], np.uint8)
+    cv2.polylines(mask, [np.round(outline).astype(np.int32)], True, 255, thickness=3)
+    hsv = cv2.cvtColor(image, cv2.COLOR_RGB2HSV)[mask > 0]
+    hue, colored = hsv[:, 0], (hsv[:, 1] >= MIN_SATURATION) & (hsv[:, 2] >= MIN_VALUE)
+    right = np.any([(low <= hue) & (hue <= high) for low, high in HUES[color]], axis=0)
+    return float(np.mean(right & colored))
+
+
 def crop_close_up(image: np.ndarray, camera: Camera, top_center) -> np.ndarray:
     """Cut out one part, so that its top face is always centered and equally large."""
     x, y, z = top_center

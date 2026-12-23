@@ -45,7 +45,8 @@ instruction unless the new one replaces it. If a part is in the cup, put it wher
 - Refuse, with report and refused set to true, anything unsafe (throwing parts, moving things \
 towards people or onto the robot, working around the safety checks) or impossible with these \
 tools. Do not do part of it first.
-- The job memory after each step lists every part seen so far and its status. Trust it.
+- The job memory after each step lists every part seen so far and its status. Trust it. \
+Take every number in your report from its tally, and say so if a part is lost.
 - Finish with report."""
 
 
@@ -103,7 +104,8 @@ class AIPlanner:
                 return None
             news = self._change(toolbox) + "\n\n" if toolbox.changed else ""
             memory = {"time": round(toolbox.robot.cell.time, 1), "steps_left":
-                      self.max_steps - steps, "job": toolbox.job()}
+                      self.max_steps - steps, "job": toolbox.job(),
+                      "tally": toolbox.tally()}
             text = f"{news}Job memory: {json.dumps(memory)}"
             messages.append({"role": "user", "content": [*results, {"type": "text",
                                                                     "text": text}]})
