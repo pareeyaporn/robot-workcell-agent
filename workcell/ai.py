@@ -59,18 +59,38 @@ def ask(client, *, model: str, effort: str, messages: list, system: str, tools: 
     try:
         return client.beta.messages.create(model=model, max_tokens=16000, system=system,
                                            messages=messages, **options)
-    except anthropic.AuthenticationError as error:
-        raise AIError("the AI did not accept the key or sign-in") from error
-    except anthropic.NotFoundError as error:
-        raise AIError(f"there is no AI model called {model}") from error
-    except anthropic.RateLimitError as error:
-        raise AIError("too many AI requests; try again later") from error
-    except anthropic.APIStatusError as error:
-        raise AIError(f"the AI service returned an error: {error.message}") from error
-    except anthropic.APIConnectionError as error:
-        raise AIError("the AI service could not be reached") from error
+    except anthropic.APIError as error:
+        raise AIError(_plainly(error, model)) from error
     except TypeError as error:  # raised by the client when it finds no credentials
         raise AIError("no AI key or sign-in was found; see .env.example") from error
+
+
+def _plainly(error: anthropic.APIError, model: str) -> str:
+    """What went wrong, for someone who does not know the API."""
+    if isinstance(error, anthropic.APITimeoutError):
+        return "the AI took too long to answer"
+    if isinstance(error, anthropic.APIConnectionError):
+        return "the AI could not be reached; check your internet connection"
+    if not isinstance(error, anthropic.APIStatusError):
+        return "the AI's answer could not be read"
+    # No error code tells these two apart from other bad requests, only the message does.
+    said = error.message.lower()
+    if error.status_code == 402 or "credit balance" in said:
+        return "your AI credit has run out"
+    if isinstance(error, (anthropic.EnforcedSpendLimitReachedError,
+                          anthropic.ContractSpendLimitReachedError)) or "usage limits" in said:
+        return "your AI spending limit has been reached"
+    if isinstance(error, anthropic.AuthenticationError):
+        return "the AI did not accept the key or sign-in"
+    if isinstance(error, anthropic.PermissionDeniedError):
+        return "your account may not use this AI model"
+    if isinstance(error, anthropic.NotFoundError):
+        return f"there is no AI model called {model}"
+    if isinstance(error, anthropic.RateLimitError):
+        return "there were too many AI requests at once; try again in a minute"
+    if isinstance(error, anthropic.InternalServerError):
+        return "the AI service is down or too busy; try again later"
+    return f"the AI service returned an error: {error.message}"
 
 
 def usage_of(response) -> dict[str, int]:

@@ -9,7 +9,7 @@ from __future__ import annotations
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 
 import numpy as np
 
@@ -24,7 +24,15 @@ from workcell.inspection import (
     shows_part,
 )
 from workcell.kinematics import BeltCatch, Kinematics, Trajectory
-from workcell.layout import BELT_TOP, BINS, HOME_QPOS, PART_HALF_HEIGHT
+from workcell.layout import (
+    BELT_TOP,
+    BINS,
+    HOME_QPOS,
+    MIN_PART_SPACING,
+    PART_HALF_HEIGHT,
+    PARTS_X,
+    PARTS_Y,
+)
 from workcell.perception import BELT_END, IMAGE_SIZE, Camera, SeenPart, Tracker, detect_parts
 from workcell.safety import Shield
 
@@ -150,6 +158,11 @@ class Robot:
     def place(self, bin_name: str) -> SkillResult:
         """Put the held part into a bin: "A", "B" or "reject"."""
         return self._run(self._place, bin_name)
+
+    def put_back(self) -> SkillResult:
+        """Put the held part down on a free spot on the table, for when nobody can say which
+        bin it belongs in."""
+        return self._run(self._put_back)
 
     def position_of(self, part_id: str) -> tuple[float, float]:
         """Where a part found by `look` should be now."""
@@ -469,6 +482,40 @@ class Robot:
             self._lose_held(held)
             raise _Failed("missed_bin", message="the part is not in the bin", bin=bin_name)
         return {"bin": bin_name, "parts_in_bin": self.cell.bin_count(bin_name)}
+
+    def _put_back(self) -> dict:
+        if not self.cell.attached:
+            raise _Failed("not_holding", message="there is no part to put down")
+        self._home()  # with the part, so that the arm hides nothing on the table
+        self._look()
+        x, y = self._free_spot()
+        self._move_above(x, y)
+        self._move_straight((x, y, PART_HEIGHT + 0.006))
+        held, self._held = self._held, None
+        if not self.cell.attached:
+            self._lose_held(held)
+            raise _Failed("dropped", message="the part came off on the way")
+        self.cell.suction_off()
+        self._wait(0.3)
+        self._rise()
+        if held:  # it is known where it is now, so it keeps its id
+            self._tracker.parts[held.id] = replace(
+                held, x=x, y=y, on_belt=False, speed=0.0, seen_at=self.cell.time)
+        return {"x": round(x, 3), "y": round(y, 3)}
+
+    def _free_spot(self) -> tuple[float, float]:
+        """The place on the table that is furthest from every part."""
+        parts = [p.position_at(self.cell.time) for p in self._tracker.parts.values()]
+        spots = [(float(x), float(y)) for x in np.linspace(*PARTS_X, 5)
+                 for y in np.linspace(*PARTS_Y, 9)]
+
+        def room(spot):
+            return min((np.hypot(spot[0] - x, spot[1] - y) for x, y in parts), default=1.0)
+
+        best = max(spots, key=room)
+        if room(best) < MIN_PART_SPACING:
+            raise _Failed("no_room", message="there is no free spot on the table")
+        return best
 
     def _lose_held(self, held: SeenPart | None) -> None:
         if held:

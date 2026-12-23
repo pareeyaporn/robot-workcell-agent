@@ -14,7 +14,7 @@ class Operator:
         self._lock = threading.Lock()
         self._changes: deque[str] = deque()
         self._answer: str | None = None
-        self.question: dict | None = None  # {"question", "options"} while one is open
+        self.question: dict | None = None  # {"question", "options", "why"} while one is open
 
     def change(self, text: str) -> None:
         """Give a new instruction for the job that is running."""
@@ -35,9 +35,10 @@ class Operator:
         with self._lock:
             return self._changes.popleft() if self._changes else None
 
-    def ask(self, question: str, options: list[str]) -> None:
+    def ask(self, question: str, options: list[str], why: str = "") -> None:
         with self._lock:
-            self.question, self._answer = {"question": question, "options": options}, None
+            self.question = {"question": question, "options": options, "why": why}
+            self._answer = None
 
     def take_answer(self) -> str | None:
         with self._lock:

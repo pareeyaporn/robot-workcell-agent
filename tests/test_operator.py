@@ -75,8 +75,8 @@ class Person(Operator):
             text, self._text = self._text, None
             self.change(text)
 
-    def ask(self, question, options):
-        super().ask(question, options)
+    def ask(self, question, options, why=""):
+        super().ask(question, options, why)
         if self._reply:
             self.answer(self._reply)
 

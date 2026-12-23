@@ -11,12 +11,14 @@ from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
+from workcell.inspection import check_close_up
 from workcell.layout import BINS
 from workcell.log import EventLog
 from workcell.operator import Operator
 from workcell.skills import Robot, SkillResult
 
 MAX_TRIES = 3  # picks of one part before giving up on it
+YES_FINISH = "Yes, finish for free"
 ANSWER_WITHIN = 60.0  # simulated seconds to answer a question
 
 
@@ -95,6 +97,7 @@ class Toolbox:
         self.robot = robot
         self.operator = operator  # None if nobody is there to answer or to change the job
         self._asked = False
+        self._why = ""  # the reason for the tool that is running
         self.log = log or EventLog()
         self.parts: dict[str, JobPart] = {}
         self.seen: dict[str, dict] = {}  # the parts in the latest look
@@ -149,6 +152,7 @@ class Toolbox:
             result = {"ok": False, "error": "bad_call", "message": problem}
         else:
             self.log.starting(tool, arguments)
+            self._why = why or ""
             result = getattr(self, f"_{tool}")(**arguments)
         photo = self.robot.close_up if tool == "inspect" and result["ok"] else None
         self.log.add("tool", started, photo, tool=tool, args=arguments, result=result,
@@ -226,7 +230,7 @@ class Toolbox:
             return {"ok": False, "error": "no_more_questions", "message": "choose the most "
                     "reasonable reading, and state it in the report"}
         self._asked = True
-        self.operator.ask(question, options)
+        self.operator.ask(question, options, self._why)
         until = self.robot.cell.time + ANSWER_WITHIN
         try:
             while self.robot.cell.time < until and not self.changed:
@@ -238,6 +242,32 @@ class Toolbox:
             self.operator.close_question()
         return {"ok": False, "error": "no_answer", "message": "choose the most reasonable "
                 "reading, and state it in the report"}
+
+    def put_back(self, why: str) -> bool:
+        """Put the held part down on the table. Not a tool: the planner never decides this."""
+        started = self.robot.cell.time
+        self.log.starting("put_back", {})
+        result = self._plain(self.robot.put_back())
+        for part in self.with_status("held"):
+            if result["ok"]:
+                part.status = "todo"
+            elif not self.robot.cell.attached:
+                part.status, part.note = "lost", result["error"]
+        self.log.add("tool", started, tool="put_back", args={}, result=result, why=why,
+                     seconds=round(self.robot.cell.time - started, 2))
+        return result["ok"]
+
+    def what_is_left(self) -> str:
+        """Where the job stands, in short sentences."""
+        said = [f"{count} in {'reject' if name == 'reject' else 'bin ' + name}"
+                for name, count in sorted(self.tally()["in_bins"].items())]
+        text = f"Done: {', '.join(said)}." if said else "No part is in a bin yet."
+        for word, status in (("Still to do", "todo"), ("Still in the cup", "held"),
+                             ("Lost from view", "lost"), ("Failed", "failed")):
+            parts = [f"{p.color} {p.shape}" for p in self.with_status(status)]
+            if parts:
+                text += f" {word}: {', '.join(parts)}."
+        return text
 
     def _home(self) -> dict:
         return self._plain(self.robot.home())
@@ -291,6 +321,17 @@ class JobResult:
     tally: dict = field(default_factory=dict)  # see Toolbox.tally
 
 
+class Backup(Protocol):
+    """A planner that can take over a job from another one."""
+
+    name: str
+
+    def can_finish(self, instructions: list[str]) -> bool: ...
+
+    def finish(self, instructions: list[str], toolbox: Toolbox, since: float) -> str | None:
+        """Go on with a job that began at time `since`. Returns what `Planner.run` returns."""
+
+
 class Planner(Protocol):
     """What a planner must offer."""
 
@@ -300,21 +341,53 @@ class Planner(Protocol):
         """Carry out the instruction. Returns what stopped it, or None if nothing did."""
 
 
+def _hand_over(backup: Backup, instruction: str, toolbox: Toolbox, problem: str,
+               started: float) -> str | None:
+    """Offer to finish a job without the AI. Returns what is still wrong, if anything."""
+    instructions = [instruction, *(e["instruction"] for e in toolbox.log.events
+                                   if e["kind"] == "change" and e["ok"])]
+    if toolbox.operator is None:
+        return problem
+    if not backup.can_finish(instructions):
+        return f"{problem}. The free planner does not understand this instruction"
+    toolbox.new_question()
+    offer = f"{problem[0].upper()}{problem[1:]}. Should the free planner finish the job?"
+    reply = toolbox.call("ask", {"question": offer, "options": [YES_FINISH, "No, stop here"]},
+                         "It follows fixed rules and uses the simple damage check. "
+                         "It costs nothing.")
+    if reply.get("answer") != YES_FINISH:
+        return problem
+    toolbox.robot.inspector = check_close_up  # the AI's would fail too
+    toolbox.log.add("planner", toolbox.robot.cell.time, planner=backup.name, why=problem)
+    toolbox.start_over()
+    problem_now = backup.finish(instructions, toolbox, started)
+    toolbox.robot.home()
+    return problem_now
+
+
 def run_job(
     planner: Planner, instruction: str, robot: Robot, log: EventLog | None = None,
-    operator: Operator | None = None,
+    operator: Operator | None = None, backup: Backup | None = None,
 ) -> JobResult:
-    """Carry out an instruction with a planner, from start to report."""
+    """Carry out an instruction with a planner, from start to report.
+
+    If the planner has to stop early, such as an AI that cannot be reached, the robot puts down
+    what it holds and folds back. With a `backup`, it then offers the operator to go on with that.
+    """
     toolbox = Toolbox(robot, log, operator)
     started = robot.cell.time
     toolbox.log.add("instruction", started, instruction=instruction, planner=planner.name,
                     seed=getattr(robot.cell, "seed", None))
     problem = planner.run(instruction, toolbox)
+    if problem and robot.cell.attached:
+        toolbox.put_back(f"The job stopped early: {problem}. The part waits on the table.")
     if not toolbox.refused:
         robot.home()
+    if problem and backup and not robot.cell.attached:
+        problem = _hand_over(backup, instruction, toolbox, problem, started)
     result = JobResult(
         ok=problem is None and not toolbox.with_status("failed", "held"),
-        summary=toolbox.summary or f"Stopped early: {problem}",
+        summary=toolbox.summary or f"Stopped early: {problem}. {toolbox.what_is_left()}",
         refused=toolbox.refused, parts=toolbox.job(),
         steps=sum(e["kind"] == "tool" for e in toolbox.log.events),
         seconds=round(robot.cell.time - started, 1),

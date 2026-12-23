@@ -134,8 +134,9 @@ Found in the Week 2 AI tests: the robot lost sight of parts, found them again un
 - [x] Score the count in the benchmark too: it must match what is really in the bins
 - [x] Look before touching: the wrist camera checks that the right color is under the cup, and the robot aims again if not. Found on the way: when the queue moved during the reach, the robot could pick up a neighbor and put it in the wrong bin
 - [x] The simulated cup holds the part that it covers most, not the first one in the list
-- [ ] Repeat the ten AI requests, to see that the AI's written reports are right too (about 25 cents; agree a limit first)
+- [x] Repeat some of the AI requests, to see that the AI's written reports are right too: 4 of 4 reports right, for 19 cents. The other six wait for the 100-task benchmark
 - [ ] A neighbor of the *same* color can still be picked by mistake: compare the shape, or look at the held part, if chaos mode shows that it matters
+- [ ] Look before touching also when catching a part that rides on the belt; so far only for parts that stand still
   - *Done when:* the 30 recorded jobs and the ten requests end with no part counted twice or wrongly reported as lost
 
 ### 3.1 Safety shield
@@ -174,8 +175,8 @@ Found in the Week 2 AI tests: the robot lost sight of parts, found them again un
 - [x] Ask one short question when the request is unclear and a wrong guess would matter; otherwise state the assumption
 - [x] Show the plan before the first move (offline planner)
 - [ ] Show a plan first with the AI planner too. It decides step by step, so this needs one more AI call
-- [ ] If the AI cannot be reached during a job: put down a held part safely, go home, and report what is left
-- [ ] Say why in plain words on the page ("your AI credit has run out"), and offer to finish the job with the free planner
+- [x] If the AI cannot be reached during a job: put down a held part safely on a free spot on the table, go home, and report what is left
+- [x] Say why in plain words on the page ("your AI credit has run out"), and offer to finish the job with the free planner. What the AI already did counts, and there is no offer if the free planner does not understand the instruction
   - *Done when:* tests stop a job in every phase (look, inspect, pick, carry, place) and while the AI is thinking, and cut off the AI while a part is held
 
 **🎬 Week 3 demo:** speak "sort everything on the belt"; chaos knocks a part off; the robot notices, finds it, and finishes; the shield blocks one unsafe move on screen.

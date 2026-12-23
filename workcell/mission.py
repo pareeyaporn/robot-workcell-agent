@@ -104,10 +104,16 @@ def follow(events: Iterable[dict]) -> Board:
                 why="Now: " + "; ".join(event["plan"]) + "." if event.get("plan") else
                 "You gave this instruction during the job.", kind=kind))
             continue
+        if kind == "planner":
+            board.planner = event["planner"]
+            board.steps.append(Step(event["step"], event["time"], "ok",
+                                    "The free planner took over", kind=kind,
+                                    why=f"{event['why'][0].upper()}{event['why'][1:]}."))
+            continue
         mark = "thinking"
         if kind == "tool":
             tool, given, result = event["tool"], event["args"], event["result"]
-            part = given.get("part_id", board.held if tool == "place" else None)
+            part = given.get("part_id", board.held if tool in ("place", "put_back") else None)
             mark = "ok" if result["ok"] else "failed"
             if result.get("error") == "unsafe":
                 mark = "blocked"
@@ -162,6 +168,11 @@ def _update_parts(board: Board, tool: str, given: dict, result: dict, part: str 
         if row:
             row["now"] = f"bin {given['bin']}" if result["ok"] else "lost"
         board.held = None
+    if tool == "put_back":
+        if row:
+            row["now"] = "waiting" if result["ok"] else row["now"]
+        if result["ok"]:
+            board.held = None
     if tool == "skip" and result["ok"] and row:
         row["now"] = f"left ({given['reason']})"
 
@@ -174,18 +185,20 @@ ERRORS = {
     "not_seen": "The part had moved.",
     "unreachable": "The arm cannot reach that spot.",
     "no_answer": "There was no answer in time.",
+    "no_room": "There is no free spot on the table.",
 }
 DOING = {"look": "Looking over the cell", "inspect": "Checking {part}",
          "pick": "Picking up {part}", "place": "Placing in {bin}", "skip": "Leaving {part}",
          "wait": "Waiting for the belt", "home": "Moving the arm aside", "report": "Finishing",
-         "ask": "Waiting for your answer"}
+         "ask": "Waiting for your answer", "put_back": "Putting the part down on the table"}
 DONE = {"look": "Looked over the cell", "inspect": "Checked {part}", "pick": "Picked up {part}",
         "place": "Placed in {bin}", "skip": "Left {part}", "wait": "Waited",
-        "home": "Moved the arm aside", "report": "Finished"}
+        "home": "Moved the arm aside", "report": "Finished",
+        "put_back": "Put {part} back on the table"}
 FAILED = {"look": "Could not look", "inspect": "Could not check {part}",
           "pick": "Could not pick up {part}", "place": "Could not place it in {bin}",
           "skip": "Could not leave {part}", "home": "Could not move aside",
-          "ask": "Asked a question"}
+          "ask": "Asked a question", "put_back": "Could not put the part down"}
 
 
 def _fill(phrase: str, board: Board, given: dict, part: str | None) -> str:
