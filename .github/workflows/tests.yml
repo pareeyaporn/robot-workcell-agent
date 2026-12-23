@@ -18,11 +18,11 @@ jobs:
           - test_kinematics test_safety test_skills test_belt_picking
           - test_smoke test_scene test_cell test_demo test_mission
           - test_live test_server test_views test_operator test_lost_ai
-          - test_chaos test_demos
+          - test_chaos test_demos test_accuracy
           - test_perception
           - test_inspection
           - test_agent
-          - test_share test_bench test_benchmark test_run_benchmark test_voice
+          - test_share test_bench test_benchmark test_run_benchmark test_voice test_results
     env:
       MUJOCO_GL: egl
     steps:

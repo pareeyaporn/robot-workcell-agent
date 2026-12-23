@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 232" width="760" height="232" role="img" aria-label="Tasks done right in chaos mode" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+<rect width="760" height="232" fill="#ffffff"/>
+<text x="24" y="34" font-size="17" fill="#191919" text-anchor="start" font-weight="600" stroke="#ffffff" stroke-width="4" paint-order="stroke">Tasks done right in chaos mode</text>
+<text x="24" y="55" font-size="13" fill="#666666" text-anchor="start" font-weight="400" stroke="#ffffff" stroke-width="4" paint-order="stroke">The 100 tasks without AI. At every pick, each kind of trouble has this chance</text>
+<path d="M210 70V198" stroke="#e6e6e6"/>
+<text x="210" y="216" font-size="12" fill="#666666" text-anchor="middle" font-weight="400" stroke="#ffffff" stroke-width="4" paint-order="stroke">0%</text>
+<path d="M330 70V198" stroke="#e6e6e6"/>
+<text x="330" y="216" font-size="12" fill="#666666" text-anchor="middle" font-weight="400" stroke="#ffffff" stroke-width="4" paint-order="stroke">25%</text>
+<path d="M450 70V198" stroke="#e6e6e6"/>
+<text x="450" y="216" font-size="12" fill="#666666" text-anchor="middle" font-weight="400" stroke="#ffffff" stroke-width="4" paint-order="stroke">50%</text>
+<path d="M570 70V198" stroke="#e6e6e6"/>
+<text x="570" y="216" font-size="12" fill="#666666" text-anchor="middle" font-weight="400" stroke="#ffffff" stroke-width="4" paint-order="stroke">75%</text>
+<path d="M690 70V198" stroke="#e6e6e6"/>
+<text x="690" y="216" font-size="12" fill="#666666" text-anchor="middle" font-weight="400" stroke="#ffffff" stroke-width="4" paint-order="stroke">100%</text>
+<text x="198" y="89.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400" stroke="#ffffff" stroke-width="4" paint-order="stroke">Nothing goes wrong</text>
+<path d="M210 78h423.2a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-423.2z" fill="#257de0"/>
+<text x="644.2" y="89.5" font-size="12" fill="#666666" text-anchor="start" font-weight="400" stroke="#ffffff" stroke-width="4" paint-order="stroke">89 of 100</text>
+<text x="198" y="121.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400" stroke="#ffffff" stroke-width="4" paint-order="stroke">10% chance</text>
+<path d="M210 110h423.2a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-423.2z" fill="#257de0"/>
+<text x="644.2" y="121.5" font-size="12" fill="#666666" text-anchor="start" font-weight="400" stroke="#ffffff" stroke-width="4" paint-order="stroke">89 of 100</text>
+<text x="198" y="153.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400" stroke="#ffffff" stroke-width="4" paint-order="stroke">25% chance</text>
+<path d="M210 142h413.6a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-413.6z" fill="#257de0"/>
+<text x="634.6" y="153.5" font-size="12" fill="#666666" text-anchor="start" font-weight="400" stroke="#ffffff" stroke-width="4" paint-order="stroke">87 of 100</text>
+<text x="198" y="185.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400" stroke="#ffffff" stroke-width="4" paint-order="stroke">50% chance</text>
+<path d="M210 174h384.8a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-384.8z" fill="#257de0"/>
+<text x="605.8" y="185.5" font-size="12" fill="#666666" text-anchor="start" font-weight="400" stroke="#ffffff" stroke-width="4" paint-order="stroke">81 of 100</text>
+</svg>
