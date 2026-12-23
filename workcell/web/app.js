@@ -25,7 +25,7 @@ function connect() {
   socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
   socket.binaryType = "arraybuffer";
   socket.onopen = () => { connected = true; mode = "live"; showMode(); choose(); };
-  socket.onclose = () => { connected = false; showState(); setTimeout(connect, 1000); };
+  socket.onclose = () => { connected = false; hearing = false; talkState(); showState(); setTimeout(connect, 1000); };
   socket.onmessage = async ({data}) => {
     if (typeof data === "string") return answered(JSON.parse(data));
     try { await receive(data); } finally { send("next"); }
@@ -58,6 +58,10 @@ async function receive(data) {
 
 function show() {
   showState(); showScore(); showSteps(); showParts(); showThoughts(); showMessage(); showSetup(); showRoutines();
+  if (now.question?.question !== questioned) {
+    questioned = now.question?.question;
+    if (questioned && mode === "live") say(questioned);
+  }
   const paused = !now.playing;
   $("pause").textContent = $("play").textContent = paused ? "Play" : "Pause";
   $("speed").textContent = `${now.speed}×`;
@@ -69,6 +73,7 @@ function show() {
     else if (running && running === now.job && board.state !== "running") {
       running = null;
       if (["done", "unfinished"].includes(board.state)) finishCard(board);
+      if (board.state === "refused") say(board.summary);
     }
   }
 }
@@ -217,19 +222,24 @@ function card(html) {
 }
 
 function answered(reply) {
-  if (reply.problem) said = `<b>That did not work</b><p>${esc(reply.problem)}</p>`;
-  else if (reply.question) {
-    unclear = reply.answers;
-    said = question(reply.question, Object.keys(reply.answers), "data-clear");
-  } else if (reply.refused) said = `<b>Not started</b><p>${esc(reply.refused)}</p>`;
-  else {
-    asked = reply;
+  if (reply.heard) return heard(reply.heard);
+  if (reply.problem) {
+    said = `<b>That did not work</b><p>${esc(reply.problem)}</p>`; hearing = false; talkState();
+  } else if (reply.question) {
+    unclear = reply.answers; doubt = question(reply.question, Object.keys(reply.answers), "data-clear");
+    said = spokenText(reply.text) + doubt;
+    say(reply.question);
+  } else if (reply.refused) {
+    unclear = null; said = `${spokenText(reply.text)}<b>Not started</b><p>${esc(reply.refused)}</p>`; say(reply.refused);
+  } else {
+    unclear = null; asked = reply;
     const plan = reply.ai ? `<p>The AI decides each step as it goes, so there is no list to show first. ` +
       `Every motion still has to pass the safety shield.</p><p>Its calls are billed to your Claude developer ` +
       `account: about 4 cents per instruction when measured, plus the close-ups.</p>` :
       `<p>Nothing moves until you press Start.</p><ol>${reply.plan.map(s => `<li>${esc(s)}</li>`).join("")}</ol>`;
-    card(`<h2>${reply.ai ? "Let the AI plan this?" : "Here is the plan"}</h2>${plan}<div class="do">` +
-      `<button class="go" data-do="start">Start</button><button data-do="cancel">Cancel</button></div>`);
+    const voice = spoken?.text === reply.text;
+    card(`${voice ? iHeard() : ""}<h2>${reply.ai ? "Let the AI plan this?" : "Here is the plan"}</h2>${plan}<div class="do">` +
+      `<button class="go" data-do="start">Start</button>${voice ? FIX : '<button data-do="cancel">Cancel</button>'}</div>`);
   }
   if (now.board) show();
 }
@@ -241,6 +251,8 @@ function finishCard(board) {
   }
   const time = Math.round(board.seconds), took = (time >= 60 ? `${Math.floor(time / 60)} min ` : "") + `${time % 60} s`;
   const sorted = Object.entries(count).sort().map(([bin, n]) => `${n} to ${bin}`).join(", ") || "Nothing was moved";
+  say(`${board.state === "done" ? "Job done" : "I could not finish the job"}. ${Object.entries(count).sort().map(([bin, n]) =>
+    `${n} ${n === 1 ? "part" : "parts"} to ${bin === "Reject" ? "the reject bin" : `bin ${bin}`}`).join(", ") || "Nothing was moved"}.`);
   const pictures = board.steps.filter(s => s.damaged && s.image).map(s =>
     `<figure><img src="/jobs/${encodeURIComponent(now.job)}/${esc(s.image)}" alt=""><figcaption>${esc(s.text)}</figcaption></figure>`);
   card(`<h2>${board.state === "done" ? "Job done" : "Not finished"}</h2><p>${esc(sorted)}, in ${took}.</p>` +
@@ -253,7 +265,13 @@ $("card").onclick = ({target}) => {
   const what = target.dataset.do;
   if (!what) return;
   card("");
-  if (what === "start") { opened.clear(); send("run", {text: asked.text, ai: asked.ai}); }
+  if (what === "start") { opened.clear(); byVoice = !!spoken; send("run", {text: asked.text, ai: asked.ai}); }
+  if (what === "change" || what === "answer") { byVoice = true; send(what, {text: spoken.text}); }
+  if (what === "put_down") send("put_down", {bin: spoken.text.toLowerCase() === "reject" ? "reject" : spoken.text});
+  if (what === "fix") { $("text").value = spoken.text; $("text").focus(); $("text").select(); }
+  if (what === "retry") { $("talk").focus(); listen(); }
+  if (["start", "change", "answer", "put_down"].includes(what)) $("text").value = "";
+  spoken = null;
   asked = null;
   if (what === "again") openReplay(now.job);
   if (now.board) showState();
@@ -298,6 +316,7 @@ function isFree() { // whether a new job can start
 }
 $("form").onsubmit = event => {
   event.preventDefault();
+  spoken = null; byVoice = false;
   const text = $("text").value.trim();
   if (!text) return $("text").focus();
   if (/^stop[.! ]*$/i.test(text)) { $("text").value = ""; return stop(); }
@@ -312,7 +331,8 @@ $("brain").onclick = ({target}) => {
   if (button) { ai = !!button.dataset.ai; press("brain", b => b === button); }
 };
 $("msg").onclick = ({target}) => {
-  const {bin, answer, clear} = target.dataset;
+  const {bin, answer, clear, test: next} = target.dataset;
+  if (next) { testing += +next; askSentence(); }
   if (bin) send("put_down", {bin});
   if (answer) send("answer", {text: answer});
   if (clear) { said = null; $("text").value = unclear[clear]; send("plan", {text: unclear[clear], ai: false}); }
@@ -320,11 +340,182 @@ $("msg").onclick = ({target}) => {
 
 function stop() {
   send("stop");
+  hush(); spoken = null;
   asked = null; card("");
   if (mode === "replay") setMode("live");
   big(false);
 }
 $("stop").onclick = stop;
+
+// --- voice -------------------------------------------------------------------------------
+
+// Press once to speak, and again (or Enter) when done. What was heard is shown first, and
+// nothing happens until you agree. The only exception is "stop".
+const FIX = '<button data-do="fix">Fix the words</button><button data-do="retry">Try again</button>';
+let mic = null; // the recording that is being made
+let hearing = false; // waiting for its text
+let spoken = null; // what was heard, until you agree or not
+let questioned; // the question of the running job, to say it once
+let doubt = ""; // the question before the start, to show it again
+let asking = []; // the short answers that made sense when you spoke
+let byVoice = false; // whether the job was started by voice, so that the robot speaks too
+
+const spokenText = text => spoken?.text === text ? iHeard() : "";
+function iHeard() {
+  const fixes = spoken.fixes.map(([was, is]) => `“${esc(was)}” to “${esc(is)}”`).join(", ");
+  return `<div class="heard"><small>I heard</small><q>${esc(spoken.text)}</q>${fixes ? `<small>Changed ${fixes}</small>` : ""}</div>`;
+}
+
+function tell(title, text) {
+  said = `<b>${esc(title)}</b><p>${esc(text)}</p>`;
+  if (testing < test.length) return askSentence(`${said}<div></div>`); // keep the sentence to say in view
+  if (now.board) showMessage();
+}
+
+function talkState() {
+  const state = mic ? mic.recorder ? "on" : "wait" : hearing ? "wait" : "";
+  $("talk").dataset.mic = state;
+  $("talk").disabled = hearing;
+  $("talk").querySelector("span").textContent = mic ? mic.recorder ? "Listening: press when done" : "Starting" :
+    hearing ? "Understanding" : "Talk";
+}
+
+async function listen() {
+  if (mic || hearing || mode === "replay") return;
+  if (!connected) return tell("I cannot listen", "There is no connection to the server. Is it still running?");
+  hush(); // so that the robot does not hear itself
+  if (testing >= test.length) said = null; // the sentence to say stays
+  const mine = mic = {sound: [], over: false, recorder: null};
+  talkState();
+  try {
+    if (!navigator.mediaDevices) throw new DOMException("", "NotFoundError");
+    mine.stream = await navigator.mediaDevices.getUserMedia({audio: {channelCount: 1, echoCancellation: true, noiseSuppression: true}});
+  } catch (problem) {
+    mic = null; talkState();
+    const why = {NotAllowedError: "Your browser blocks the microphone for this page. Allow it in the address bar, then try again.",
+      NotFoundError: "I found no microphone.", NotReadableError: "Another program is using the microphone."}[problem.name];
+    return tell("I cannot listen", `${why ?? problem.message} You can always type instead.`);
+  }
+  if (mine.over) { // stopped while the browser was still asking
+    silence(mine); mic = null; talkState();
+    return tell("The microphone is ready", "Press Talk, then speak.");
+  }
+  try {
+    const recorder = new MediaRecorder(mine.stream);
+    recorder.ondataavailable = ({data}) => mine.sound.push(data);
+    recorder.onstop = () => understand(mine);
+    recorder.start();
+    mine.recorder = recorder;
+  } catch (problem) {
+    silence(mine); mic = null; talkState();
+    return tell("I cannot listen", "The microphone did not start. Try again, or type instead.");
+  }
+  mine.limit = setTimeout(finish, 18000);
+  talkState();
+}
+
+function talk() { if (mic) finish(); else listen(); }
+
+function finish(forget = false) {
+  if (!mic || mic.over) return;
+  const mine = mic;
+  mine.over = true; mine.forget = forget;
+  clearTimeout(mine.limit);
+  if (mine.recorder) setTimeout(() => mine.recorder.stop(), 250); // people press a little early
+}
+
+function silence(recording) { for (const track of recording.stream.getTracks()) track.stop(); }
+
+async function understand(recording) {
+  silence(recording);
+  mic = null; hearing = !recording.forget; talkState();
+  if (recording.forget) return testing < test.length ? askSentence() : undefined;
+  try {
+    const context = new AudioContext({sampleRate: 16000}); // what the speech model needs
+    const sound = await context.decodeAudioData(await new Blob(recording.sound).arrayBuffer());
+    context.close();
+    const samples = Int16Array.from(sound.getChannelData(0), v => Math.max(-1, Math.min(1, v)) * 32767);
+    const bytes = new Uint8Array(samples.buffer);
+    let text = "";
+    for (let i = 0; i < bytes.length; i += 8192) text += String.fromCharCode(...bytes.subarray(i, i + 8192));
+    if (!connected) throw new Error("There is no connection to the server.");
+    send("hear", {sound: btoa(text), options: asking = choices(), number: testing < test.length ? testing + 1 : 0});
+  } catch (problem) {
+    hearing = false; talkState();
+    if (problem.name === "EncodingError") return tell("Please say that again", "The recording was empty. Press Talk, speak, then press again.");
+    tell("I cannot listen", `${problem.message} You can always type instead.`);
+  }
+}
+
+function choices() { // the short answers that would make sense now
+  if (now.question) return now.question.options;
+  if (now.holding && !now.doing) return ["A", "B", "Reject"];
+  return unclear ? Object.keys(unclear) : [];
+}
+
+function heard(reply) {
+  hearing = false; talkState();
+  if (testing < test.length) return tested(reply);
+  const options = asking; asking = [];
+  const again = text => { said = `<b>Please say that again</b><p>${esc(text)}</p>${options.length && unclear && doubt ? `<div></div>${doubt}` : ""}`; if (now.board) showMessage(); };
+  if (reply.problem) return again(reply.problem);
+  if (/^stop\b/i.test(reply.text) && reply.text.length < 20) return stop();
+  if (options.length && !options.includes(reply.text) && reply.text.split(" ").length < 4) return again(`I heard “${reply.text}”.`);
+  spoken = reply;
+  $("text").value = reply.text;
+  const agree = (what, title) => card(`${iHeard()}<h2>${title}</h2><div class="do"><button class="go" data-do="${what}">Yes</button>${FIX}</div>`);
+  if (now.question) agree("answer", "Is that your answer?");
+  else if (options.includes(reply.text) && unclear?.[reply.text]) {
+    spoken = {...reply, text: unclear[reply.text]};
+    send("plan", {text: spoken.text, ai: false});
+  } else if (now.holding && !now.doing) {
+    if (options.includes(reply.text)) agree("put_down", `Put the part in ${reply.text === "Reject" ? "the reject bin" : `bin ${reply.text}`}?`);
+    else tell("I am still holding a part", "Say A, B or reject first.");
+  } else if (now.doing && now.board.state === "running") agree("change", "Change the job to this?");
+  else if (isFree()) send("plan", {text: reply.text, ai});
+  else showMessage();
+}
+
+function hush() { window.speechSynthesis?.cancel(); }
+function say(text) { // only if you spoke first, and never while listening
+  if (!(byVoice || spoken) || !$("replies").checked || mic || !window.speechSynthesis) return;
+  const voice = speechSynthesis.getVoices().filter(v => v.localService && v.lang.startsWith("en"));
+  if (!voice.length) return; // the other voices send the text over the internet
+  const words = new SpeechSynthesisUtterance(text);
+  words.voice = voice.find(v => v.default) ?? voice[0];
+  hush(); speechSynthesis.speak(words);
+}
+window.speechSynthesis?.getVoices(); // some browsers only start loading them now
+
+$("talk").onclick = talk;
+addEventListener("keydown", event => { // Enter: done speaking. Escape: forget it
+  if (!mic || !["Enter", "Escape"].includes(event.key)) return;
+  event.preventDefault(); event.stopPropagation();
+  finish(event.key === "Escape");
+}, true);
+addEventListener("blur", () => finish());
+$("replies").checked = localStorage.getItem("replies") !== "off";
+$("replies").onchange = () => { localStorage.setItem("replies", $("replies").checked ? "on" : "off"); hush(); };
+// The voice test (--voice-test): say ten sentences. They are saved, and the robot does nothing.
+let test = [], testing = 0; // the sentences, and which one is next
+function askSentence(before = "") {
+  said = before + (testing < test.length ? `<b>Voice test, ${testing + 1} of ${test.length}</b><p>Press Talk, say this, then press again:</p>` +
+    `<div class="heard"><q>${esc(test[testing])}</q></div><p>This recording is saved on this computer.</p>` :
+    "<b>Voice test done</b><p>Thank you. All sentences are saved.</p>");
+  if (now.board) showMessage();
+}
+function tested(reply) {
+  const text = reply.text || reply.written, good = !reply.problem;
+  said = `<div class="heard"><small>${good ? "I heard" : esc(reply.problem)}</small>${text ? `<q>${esc(text)}</q>` : ""}</div>` +
+    `<div>${good || text ? '<button data-test="1">Next</button>' : ""}<button data-test="0">Say it again</button></div>`;
+  showMessage();
+}
+fetch("/api/voice").then(reply => reply.json()).then(reply => {
+  test = reply.test;
+  if (!test.length) return;
+  $("privacy").innerHTML = "<b>Voice test: the sentences you say are saved on this computer.</b>";
+  askSentence();
+});
 
 // --- cameras -----------------------------------------------------------------------------
 
@@ -488,6 +679,7 @@ document.addEventListener("fullscreenchange", () => { if (!document.fullscreenEl
 addEventListener("keydown", event => {
   if (event.metaKey || event.ctrlKey || event.altKey || /INPUT|SELECT/.test(event.target.tagName)) return;
   if (event.key.toLowerCase() === "s") return stop();
+  if (event.key.toLowerCase() === "v") { if (!event.repeat) talk(); return; }
   for (const id of ["drawer", "shows"]) if (event.key === "Escape" && $(id).open) return $(id).close();
   if (views[event.key - 1]) pick(views[event.key - 1].view);
   if (event.key === "ArrowLeft") turn(15, 0);

@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+import numpy as np
 import uvicorn
 from starlette.applications import Starlette
 from starlette.middleware import Middleware
@@ -30,6 +31,7 @@ from starlette.routing import Mount, Route, WebSocketRoute
 from starlette.staticfiles import StaticFiles
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
+from workcell.bench import INSTRUCTIONS
 from workcell.chaos import FAULTS
 from workcell.demos import DEMOS
 from workcell.layout import BINS
@@ -40,6 +42,7 @@ from workcell.recording import SceneSettings
 from workcell.replay import Player, Scene, saved_jobs
 from workcell.routines import Routines
 from workcell.views import LABELS, ORBITS
+from workcell.voice import Heard, Listener, VoiceError, Whisper, decode, keep, understand
 
 WEB = Path(__file__).parent / "web"
 HOSTS = ["127.0.0.1", "localhost"]
@@ -51,11 +54,14 @@ class Session:
     """One open page."""
 
     def __init__(self, socket: WebSocket, live: LiveCell, player: Player,
-                 routines: Routines):
+                 routines: Routines, listener: Listener, recordings: Path | None):
         self._socket = socket
         self._live = live
         self._player = player
         self._routines = routines
+        self._listener = listener
+        self._recordings = recordings
+        self._hearing: asyncio.Task | None = None
         self._replaying = False
         self._ready = asyncio.Event()  # the page has dealt with the last message
         self._ready.set()
@@ -67,6 +73,7 @@ class Session:
             "run": self._run,
             "change": lambda r: live.change(_instruction(r)),
             "answer": lambda r: live.answer(_instruction(r)),
+            "hear": self._hear,
             "save_routine": self._save_routine,
             "forget_routine": lambda r: routines.forget(str(r["text"])),
             "stop": lambda r: live.stop_job(),
@@ -100,9 +107,12 @@ class Session:
         except (WebSocketDisconnect, json.JSONDecodeError):
             pass
         finally:
-            sending.cancel()
-            with contextlib.suppress(asyncio.CancelledError, WebSocketDisconnect, RuntimeError):
-                await sending
+            for task in (sending, self._hearing):
+                if task:
+                    task.cancel()
+                    with contextlib.suppress(asyncio.CancelledError, WebSocketDisconnect,
+                                             RuntimeError):
+                        await task
 
     # --- requests -------------------------------------------------------------------
 
@@ -117,6 +127,27 @@ class Session:
             return {"question": unclear.question, "text": text, "answers": unclear.answers}
         except Refused as refusal:
             return {"refused": str(refusal), "text": text}
+
+    def _hear(self, request: dict) -> None:
+        """Turn a recording into text. That takes seconds, so the answer comes later. The page
+        shows it first: hearing something never moves the robot."""
+        if self._hearing and not self._hearing.done():
+            raise ValueError("I am still listening to the last recording")
+        sound = decode(str(request["sound"]))
+        options = [str(option) for option in request.get("options", [])][:10]
+        number = int(request.get("number", 0))
+        self._hearing = asyncio.create_task(self._understand(sound, options, number))
+
+    async def _understand(self, sound: np.ndarray, options: list[str], number: int) -> None:
+        try:
+            heard = await asyncio.to_thread(understand, sound, self._listener, options)
+            if self._recordings and number:
+                await asyncio.to_thread(keep, self._recordings, sound, heard, number)
+        except VoiceError as problem:
+            heard = Heard(problem=str(problem))
+        except Exception as problem:  # whatever the speech model does, typing still works
+            heard = Heard(problem=f"Listening failed: {problem}")
+        await self._socket.send_text(json.dumps({"heard": asdict(heard)}))
 
     def _save_routine(self, request: dict) -> dict | None:
         """Only saves what can run as it is, so that one click is enough."""
@@ -275,8 +306,11 @@ def _instruction(request: dict) -> str:
     return text
 
 
-def make_app(jobs: Path, settings: SceneSettings = SceneSettings(), height: int = 720) -> Starlette:
-    """The web app. `height` is that of the large view, in pixels."""
+def make_app(jobs: Path, settings: SceneSettings = SceneSettings(), height: int = 720,
+             listener: Listener | None = None, recordings: Path | None = None) -> Starlette:
+    """The web app. `height` is that of the large view, in pixels. With a folder for `recordings`,
+    the page asks for test sentences and saves them there. Otherwise, no speech is saved."""
+    listener = listener or Whisper()
     jobs.mkdir(parents=True, exist_ok=True)
     routines = Routines(jobs / "routines.json")
 
@@ -297,7 +331,7 @@ def make_app(jobs: Path, settings: SceneSettings = SceneSettings(), height: int 
             return
         await socket.accept()
         await Session(socket, socket.app.state.live, socket.app.state.player,
-                      routines).run()
+                      routines, listener, recordings).run()
 
     async def list_jobs(request) -> JSONResponse:
         return JSONResponse(await asyncio.to_thread(saved_jobs, jobs))
@@ -306,6 +340,9 @@ def make_app(jobs: Path, settings: SceneSettings = SceneSettings(), height: int 
         return JSONResponse([{"id": d.id, "group": d.group, "name": d.name, "about": d.about,
                               "text": d.text, "ai": d.ai} for d in DEMOS])
 
+    async def about_voice(request) -> JSONResponse:
+        return JSONResponse({"test": [i.text for i in INSTRUCTIONS] if recordings else []})
+
     async def list_views(request) -> JSONResponse:
         return JSONResponse([{"view": view, "label": label, "turns": view in ORBITS}
                              for view, label in LABELS.items()])
@@ -313,6 +350,7 @@ def make_app(jobs: Path, settings: SceneSettings = SceneSettings(), height: int 
     return Starlette(
         routes=[WebSocketRoute("/ws", connect), Route("/api/jobs", list_jobs),
                 Route("/api/views", list_views), Route("/api/demos", list_demos),
+                Route("/api/voice", about_voice),
                 Mount("/jobs", StaticFiles(directory=jobs)),
                 Mount("/", StaticFiles(directory=WEB, html=True))],
         middleware=[Middleware(TrustedHostMiddleware, allowed_hosts=HOSTS)], lifespan=lifespan)
@@ -321,12 +359,17 @@ def make_app(jobs: Path, settings: SceneSettings = SceneSettings(), height: int 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Mission control, in your browser")
     parser.add_argument("--port", type=int, default=8501)
-    port = parser.parse_args().port
+    parser.add_argument("--voice-test", type=Path, metavar="FOLDER",
+                        help="ask for ten spoken sentences and save them in this folder")
+    args = parser.parse_args()
+    port = args.port
     jobs = Path(os.environ.get("WORKCELL_JOBS", "outputs/jobs"))
     print(f"Mission control: http://127.0.0.1:{port}  (Ctrl+C stops it)")
     # Only this computer can connect.
-    uvicorn.run(make_app(jobs), host="127.0.0.1", port=port, log_level="warning",
-                ws_per_message_deflate=False, timeout_graceful_shutdown=2)
+    if args.voice_test:
+        print(f"Voice test: the sentences you say are saved in {args.voice_test}")
+    uvicorn.run(make_app(jobs, recordings=args.voice_test), host="127.0.0.1", port=port,
+                log_level="warning", ws_per_message_deflate=False, timeout_graceful_shutdown=2)
 
 
 if __name__ == "__main__":

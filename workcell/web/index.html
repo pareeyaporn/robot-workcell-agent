@@ -27,6 +27,7 @@
 <form id="form"><input id="text" aria-label="What should the robot do?" placeholder="Tell the robot what to do" autocomplete="off" maxlength="500">
 <div class="seg" id="brain"><button type="button" data-ai="" aria-pressed="true" title="Understands common wording">Offline, free</button><button type="button" data-ai="1" aria-pressed="false" title="Understands freer wording. Billed to your Claude developer account">AI, about 4¢</button></div>
 <button type="button" id="keep" title="Save this instruction, to run it again with one click">Save</button>
+<button type="button" id="talk" title="Press, speak, and press again when done. Keys: V to start, Enter when done, Escape to forget it"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4"/></svg><span>Talk</span></button>
 <button class="go" id="run">Run</button></form></div>
 <div id="transport" hidden><select id="job" aria-label="Saved job"></select><button id="play">Pause</button>
 <label><span id="ticks"></span><input id="seek" type="range" min="0" step="0.05" aria-label="Position in the job"></label><span id="clock"></span></div></footer>
@@ -44,6 +45,8 @@
 <label title="How likely each kind of fault is, every time the robot picks up a part">Chaos <span><input id="chaos" type="range" min="0" max="50" step="5"><output data-unit=" %"></output></span></label>
 <label>Kind of trouble <select id="fault"><option value="all">All kinds</option><option value="slip">Parts slip off the cup</option><option value="knocked">Parts knocked off the table</option><option value="blocked">Bin lids close</option><option value="unclear">Blurred or noisy pictures</option><option value="bumped">Camera bumped</option><option value="belt">Belt changes speed</option></select></label>
 <div class="do"><button id="new" class="go">New scene</button><button id="random">Random scene</button></div>
+<h3>Voice</h3><p id="privacy">The microphone is on only while the button says Listening, and for 18 seconds at most. Your speech is turned into text on this computer, and is not saved.</p>
+<label>Spoken replies <span><input id="replies" type="checkbox" checked></span></label>
 <h3>Move parts by hand</h3><p>The robot does not use its cameras here: the simulator tells it where the part is.</p>
 <label>Part <select id="part"></select></label>
 <label>Bin <select id="bin"><option>A</option><option>B</option><option value="reject">Reject</option></select></label>

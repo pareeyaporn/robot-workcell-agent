@@ -1,0 +1,3 @@
+# Only for talking to the robot. Install with: pip install -r requirements-voice.txt
+# Then get the speech model once (about 150 MB): python -m workcell.voice
+faster-whisper==1.2.1

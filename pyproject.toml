@@ -21,6 +21,7 @@ workcell = ["assets/**/*", "web/*"]
 [tool.setuptools.dynamic]
 dependencies = { file = ["requirements.txt"] }
 optional-dependencies.dev = { file = ["requirements-dev.txt"] }
+optional-dependencies.voice = { file = ["requirements-voice.txt"] }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -42,5 +43,5 @@ files = ["workcell"]
 check_untyped_defs = true
 
 [[tool.mypy.overrides]]
-module = ["mujoco.*", "imageio.*", "cv2.*"]
+module = ["mujoco.*", "imageio.*", "cv2.*", "faster_whisper.*"]
 ignore_missing_imports = true

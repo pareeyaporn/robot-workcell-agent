@@ -179,10 +179,22 @@ Found in the Week 2 AI tests: the robot lost sight of parts, found them again un
   - *Done when:* faults noticed and faults fixed are both measured, for each fault alone and at chaos levels 0%, 10%, and 25%
 
 ### 3.3 Voice
-- [ ] Push-to-talk audio → faster-whisper (local) → instruction text (reuse the voice-agent pipeline)
-- [ ] Say or show what was understood before moving ("red parts to A, damaged to reject"), since "A" and "B" are easily misheard
-- [ ] Spoken summary at the end of a job (text-to-speech), with an option to turn it off
-- [ ] Test with real voices, also with background noise. Stop stays a button: a spoken "stop" may be misheard, so it is only an extra
+Local and free: faster-whisper with its English base model. Keep that part easy to swap, so that another model (such as Moonshine) can be tried on the same recordings.
+- [x] Press a button on the dashboard, speak, and press again (first built as hold-to-talk, which was not convenient) → faster-whisper (local) → instruction text
+- [x] Confirm before moving: show what was heard and the plan, with Go, Fix and Try again. Needed because a mistake can still make sense: "move *to* red parts to A" (two) moves every red part
+- [x] Correct common mishearings ("be" → B, "read" → red), and show each correction
+- [x] Silence and noise: Whisper can invent words, so an empty, very short or unclear recording does nothing
+- [x] Voice during a job too: change the instruction, and answer the robot's question
+- [x] Spoken summary at the end of a job (text-to-speech), with an option to turn it off
+- [x] The microphone is off while the robot speaks, so that it does not hear itself
+- [x] Privacy: listen only between the two presses, for 18 seconds at most, and never save recordings, unless that is turned on for a test
+- [x] Clear messages when the microphone is blocked or missing, or the speech model is not downloaded. Typing always still works
+- [x] Voice is optional: a separate install, so that the project and its tests run without it
+- [x] Hints about the expected words. With five computer voices and ten sentences they helped most in strong noise: 44 of 50 right, against 25 without. In quiet: 48 against 46. If the model starts to repeat the hint, it listens again without it
+- [x] A voice test: the page asks for ten sentences (`--voice-test`), and `python -m workcell.bench voice` scores the words, the instructions and the waiting time. One computer voice in quiet: 10 of 10 carried out correctly
+- [x] Score the ten sentences with a real voice. One speaker: 98 of 102 words right; 7 of 10 instructions right at first, and 10 of 10 on the same recordings after two new corrections ("damage parts", and "good, red parts")
+- [x] Stop stays a button: a spoken "stop" may be misheard, so it is only an extra
+- [ ] New recordings that the corrections were not made from, with background noise and more than one speaker
   - *Done when:* 10 spoken test instructions transcribed and executed correctly
 
 ### 3.4 Staying in control (build this first)
@@ -196,7 +208,7 @@ Found in the Week 2 AI tests: the robot lost sight of parts, found them again un
 - [x] Say why in plain words on the page ("your AI credit has run out"), and offer to finish the job with the free planner. What the AI already did counts, and there is no offer if the free planner does not understand the instruction
   - *Done when:* tests stop a job in every phase (look, inspect, pick, carry, place) and while the AI is thinking, and cut off the AI while a part is held
 
-**🎬 Week 3 demo:** speak "sort everything on the belt"; chaos knocks a part off; the robot notices, finds it, and finishes; the shield blocks one unsafe move on screen.
+**🎬 Week 3 demo:** speak "sort everything on the belt"; the robot asks which bins, and the answer is spoken too; chaos knocks a part off; the robot notices, finds it, and finishes; the shield blocks one unsafe move on screen.
 
 ---
 
@@ -233,7 +245,7 @@ Found in the Week 2 AI tests: the robot lost sight of parts, found them again un
 - [x] Routines: save favorite instructions, and run them again with one click
 - [x] Demos menu: 14 scenes that start with one click, with one for each kind of trouble (`workcell/demos.py`)
 - [x] Setup: choose which kind of trouble chaos mode may cause
-- [ ] Input: microphone button (needs 3.3)
+- [x] Input: microphone button
 - [ ] Score: accuracy (needs the checkers from 4.1, as the robot cannot know whether it was right)
   - *Done when:* a full job runs live in the dashboard without errors, and everything the Streamlit page could do works in the new one
 

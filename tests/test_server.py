@@ -1,5 +1,6 @@
 """Mission control, over a real connection as a browser makes it."""
 
+import base64
 import json
 import socket
 import threading
@@ -7,6 +8,7 @@ import time
 import urllib.error
 import urllib.request
 
+import numpy as np
 import pytest
 import uvicorn
 from websockets.exceptions import InvalidStatus
@@ -14,6 +16,7 @@ from websockets.sync.client import connect
 
 from workcell.recording import SceneSettings
 from workcell.server import make_app
+from workcell.voice import VoiceError, Words
 
 
 class Page:
@@ -57,12 +60,30 @@ class Page:
         raise AssertionError("timed out")
 
 
+class Ear:
+    """Stands in for the speech model."""
+
+    def __init__(self):
+        self.says = "Move to red parts to A."
+
+    def words(self, sound, hint=""):
+        if isinstance(self.says, Exception):
+            raise self.says
+        return Words(self.says, -0.2)
+
+
 @pytest.fixture
-def port(tmp_path):
+def ear():
+    return Ear()
+
+
+@pytest.fixture
+def port(tmp_path, ear):
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         number = probe.getsockname()[1]
-    app = make_app(tmp_path, SceneSettings(seed=3, n_parts=2, belt=False), height=180)
+    app = make_app(tmp_path, SceneSettings(seed=3, n_parts=2, belt=False), height=180,
+                   listener=ear)
     server = uvicorn.Server(uvicorn.Config(app, port=number, log_level="error",
                                            timeout_graceful_shutdown=1))
     thread = threading.Thread(target=server.run)
@@ -238,3 +259,25 @@ def test_the_demo_without_a_planner_moves_parts(page):
     page.send("speed", speed=4.0)
     page.send("demo", id="week1")
     page.wait_for(lambda now: any(p["where"] == "bin A" for p in now["parts"]), timeout=90)
+
+
+SPEECH = base64.b64encode((3000 * np.sin(np.arange(16_000) / 10)).astype("<i2")).decode()
+
+
+def test_speech_becomes_a_proposal_and_moves_nothing(page, ear, tmp_path):
+    heard = page.ask("hear", sound=SPEECH)["heard"]
+    assert heard["text"] == "Move two red parts to A" and heard["fixes"] == [["to", "two"]]
+    assert not heard["problem"]
+    ear.says = "Bee."
+    assert page.ask("hear", sound=SPEECH, options=["A", "B", "Reject"])["heard"]["text"] == "B"
+    page.receive()
+    assert page.now["doing"] is None and not page.now["board"]["instruction"]
+    assert not list(tmp_path.rglob("*.wav"))  # nothing is saved unless you ask for it
+
+
+def test_when_listening_fails_the_page_says_why(page, ear):
+    for ear.says in (VoiceError("Voice is not installed"), RuntimeError("out of memory")):
+        heard = page.ask("hear", sound=SPEECH)["heard"]
+        assert str(ear.says) in heard["problem"] and not heard["text"]
+    assert "That did not work" in page.ask("hear", sound="not sound")["problem"]
+    assert page.ask("plan", text="put the red parts in bin A")["plan"]
