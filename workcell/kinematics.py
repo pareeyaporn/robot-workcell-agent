@@ -159,6 +159,15 @@ class Kinematics:
         assert best is not None  # there is always at least one guess
         return best
 
+    def postures(self, position, near: np.ndarray, count: int = 80) -> list[np.ndarray]:
+        """Other joint angles that put the cup tip there, the ones closest to `near` first.
+
+        Close to its own base the arm has to fold in ways that `inverse` does not try.
+        """
+        guesses = np.random.default_rng(0).uniform(self.lower, self.upper, (count, N_JOINTS))
+        found = [self._descend(np.asarray(position, dtype=float), None, g, g) for g in guesses]
+        return sorted((s.qpos for s in found if s.ok), key=lambda q: np.abs(q - near).max())
+
     def _descend(self, position, yaw, guess, nominal, exact: bool = False,
                  iterations: int = 150) -> IKSolution:
         qpos = np.clip(guess, self.lower, self.upper)

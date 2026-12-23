@@ -259,3 +259,47 @@ def test_picks_up_a_dropped_part_that_stands_on_the_wall_of_a_bin(seed, bin_name
     assert np.hypot(seen[part]["x"] - x, seen[part]["y"] - y) < 0.01
     assert robot.pick_part(part).ok
     assert robot.place("B").ok and cell.truth_bin_of(name) == "B"
+
+
+def part_near_the_base(x, y, seed=3, **robot_options):
+    cell = Workcell(seed, 2, belt=False, varied=True)
+    name = list(cell.truth_parts)[0]
+    put(cell, name, x, y, 0.0202)
+    robot = Robot(cell, **robot_options)
+    part = min(robot.look().details["parts"], key=lambda p: np.hypot(p["x"] - x, p["y"] - y))
+    return cell, robot, name, part["id"]
+
+
+@pytest.mark.parametrize(("x", "y"), [
+    (0.071, 0.277), (0.136, 0.225), (0.122, 0.257), (0.14, 0.26), (0.20, 0.18), (0.27, -0.10)])
+def test_reaches_parts_near_its_own_base(x, y):
+    """Dropped parts ended up at the first four spots, and the usual posture does not get there."""
+    cell, robot, name, part = part_near_the_base(x, y)
+    verdict = robot.inspect(part)
+    assert verdict.ok, verdict
+    assert verdict.details["defect"] == (cell.truth_parts[name].defect is not None)
+    robot.look()
+    assert robot.pick_part(part).ok
+    assert robot.place("B").ok and cell.truth_bin_of(name) == "B"
+
+
+def test_can_stop_and_go_on_near_its_own_base():
+    cell, robot, name, part = part_near_the_base(0.136, 0.225)
+    for wait in (0.6, 1.5, 2.5, 3.5):
+        moment = cell.time + wait
+        robot.should_stop = lambda: cell.time >= moment
+        with pytest.raises(Stopped):
+            robot.pick_part(part)
+        robot.should_stop = lambda: False
+        assert robot.home().ok
+        robot.look()
+        if cell.attached:
+            break
+    assert cell.attached or robot.pick_part(part).ok
+    assert robot.place("A").ok and cell.truth_bin_of(name) == "A"
+
+
+def test_says_so_when_a_part_is_too_close_to_its_base():
+    _, robot, _, part = part_near_the_base(0.16, 0.10)
+    assert robot.pick_part(part).error == "unreachable"
+    assert robot.home().ok

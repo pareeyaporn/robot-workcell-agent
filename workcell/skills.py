@@ -82,6 +82,7 @@ FALL_TIME = 0.19  # seconds that a part takes to fall from travel height to the 
 ENTRIES = [(dx, dy) for dx in (0.0, 0.06, 0.10) for dy in (-0.14, -0.12)]
 DETOURS: list[tuple[tuple[float, float], ...]] = [
     (), ((0.55, 0.18),), ((0.60, 0.12),), ((0.45, 0.15),)]
+FROM_FURTHER_OUT = (1.2, 1.4)  # where to fold over from, as multiples of the distance
 SERVO_LAG = 0.1  # seconds; the arm's damping gain divided by its stiffness gain
 
 
@@ -130,6 +131,8 @@ class Robot:
         self._tracker = Tracker()
         self._held: SeenPart | None = None  # the part in the cup, if `look` had found it
         self._counts = {name: self.cell.bin_count(name) for name in BINS}  # that it knows of
+        self._way_back: list[Trajectory] = []  # out of an unusual posture
+        self._way_down: list[np.ndarray] = []  # in that posture
         self._target: str | None = None  # the part that the cup is meant to touch
 
     def path_ahead(self, points: int = 24) -> np.ndarray:
@@ -337,7 +340,7 @@ class Robot:
             raise _Failed("not_seen", message="the part has moved; look again", part=part_id)
         return part
 
-    def _inspect(self, part_id: str) -> dict:
+    def _inspect(self, part_id: str, moved: bool = False) -> dict:
         part = self._known(part_id)
         if self.cell.attached:
             raise _Failed("already_holding", message="the held part blocks the wrist camera")
@@ -347,9 +350,24 @@ class Robot:
             image = self._photograph_moving(part, top)
         else:
             x, y = part.position_at(self.cell.time)
-            tip = self._aim_wrist_camera(x, y, top)
-            self._move_above(tip[0], tip[1])
-            self._move_straight(tip)
+            try:
+                tip = self._aim_wrist_camera(x, y, top)
+                folded = not self._reaches(*tip)
+            except _Failed:
+                folded = True
+            if folded:
+                try:
+                    self._fold_over(x, y, INSPECT_HEIGHT, look_at=top)
+                except _Failed as failure:
+                    if moved or failure.result.error != "unreachable":
+                        raise
+                    # The cup may still get there: bring the part to where it can be seen.
+                    self._pick_part(part_id)
+                    self._put_back()
+                    return self._inspect(part_id, moved=True)
+            else:
+                self._move_above(tip[0], tip[1])
+                self._move_straight(tip)
             image = self._photograph(part, top)
         if not shows_part(image, part.color):
             self._tracker.lose(part)
@@ -445,11 +463,15 @@ class Robot:
             raise _Failed("already_holding", message="place the held part first")
         if not np.isfinite([x, y]).all():
             raise _Failed("unreachable", message="the position is not a number", x=x, y=y)
-        self._move_above(x, y)
-        on_belt = (self.cell.belt_speed > 0
-                   and self.shield.belt_x[0] <= x <= self.shield.belt_x[1])
         # It lies on another part, or on the wall of a bin.
         lift = layer * PART_HEIGHT + (part.raised if part else 0.0)
+        folded = not self._reaches(x, y, LOWEST_PICK + lift)
+        if folded:
+            self._fold_over(x, y, LOWEST_PICK + lift)
+        else:
+            self._move_above(x, y)
+        on_belt = (self.cell.belt_speed > 0
+                   and self.shield.belt_x[0] <= x <= self.shield.belt_x[1])
         surface = (BELT_TOP if on_belt else 0.0) + PART_HEIGHT + lift
         higher = self._on_top(x, y, surface)
         seen: list[str] = []
@@ -465,7 +487,13 @@ class Robot:
                 seen.append(self._under_cup(x, y, surface, part))
             return "on_top" in seen  # stop before the cup pushes against it
 
-        self._move_straight((x, y, APPROACH_HEIGHT + lift), until=check)
+        try:
+            self._move_straight((x, y, APPROACH_HEIGHT + lift), until=check)
+        except _Failed as failure:
+            if folded or failure.result.error != "unreachable":
+                raise
+            self._fold_over(x, y, LOWEST_PICK + lift)  # it was a close call
+            self._move_straight((x, y, APPROACH_HEIGHT + lift), until=check)
         if part and seen == ["on_top"]:
             self._rise()
             return self._pick(*higher, part, layer=1)
@@ -703,6 +731,49 @@ class Robot:
             swing = Trajectory(path)
         self._follow(swing, until)
 
+    def _reaches(self, x: float, y: float, z: float) -> bool:
+        """Whether the arm gets from above a point straight down to it in its usual posture."""
+        above = self._kinematics.inverse((x, y, TRAVEL_HEIGHT))
+        return above.ok and self._kinematics.straight_path(above.qpos, (x, y, z)) is not None
+
+    def _fold_over(self, x: float, y: float, z: float, look_at: float | None = None) -> None:
+        """Move above a point close to the robot's base, in a posture that gets down to z there.
+        With `look_at`, go down too, to where the wrist camera sees the point at that height."""
+        self._rise()
+
+        def allowed(motion: Trajectory, load: float = PART_HEIGHT) -> bool:
+            return self.shield.check(motion, self._kinematics, motion.qpos(0.0), load,
+                                     self._loose) is None
+
+        for above in self._kinematics.postures((x, y, TRAVEL_HEIGHT), self._qpos):
+            down = self._kinematics.straight_path(above, (x, y, z))
+            for _ in range(4 if look_at is not None else 0):
+                if down is None:
+                    break
+                eye, view = self._kinematics.camera_pose("wrist", down[-1])
+                seen = eye + view * (look_at - eye[2]) / view[2]
+                tip = self._kinematics.forward(down[-1])[0][:2] + (x, y) - seen[:2]
+                over = self._kinematics.inverse((*tip, TRAVEL_HEIGHT), start=down[0])
+                down = (self._kinematics.straight_path(over.qpos, (*tip, z)) if over.ok else None)
+            if down is None or not allowed(Trajectory(down), load=0.0):
+                continue
+            ways = [[Trajectory([self._qpos, down[0]])]]
+            for reach in FROM_FURTHER_OUT:  # around the base, then straight in
+                out = self._kinematics.forward(down[0])[0] * (reach, reach, 1.0)
+                path = self._kinematics.straight_path(down[0], out)
+                if path is not None:
+                    ways.append([Trajectory([self._qpos, path[-1]]), Trajectory(path[::-1])])
+            for swings in ways:
+                if all(map(allowed, swings)):  # as if with a part, as it may be on the way back
+                    back = [Trajectory(m.waypoints[::-1]) for m in reversed(swings)]
+                    self._way_back, self._way_down = back, list(down)
+                    for swing in swings:
+                        self._follow(swing)
+                    if look_at is not None:
+                        self._follow(Trajectory(down))
+                    return
+        raise _Failed("unreachable", message="the arm cannot get down to that point", x=x, y=y)
+
     def _carry_above(self, x: float, y: float, bin_name: str, until: Callable[[], bool]) -> None:
         """Bring a part above a bin by the quickest way on which it cannot fall into another."""
         self._rise()
@@ -761,7 +832,21 @@ class Robot:
     def _rise(self) -> None:
         tip, _ = self._kinematics.forward(self._qpos)
         if tip[2] < TRAVEL_HEIGHT - 0.01:
-            self._move_straight((tip[0], tip[1], TRAVEL_HEIGHT))
+            try:
+                self._move_straight((tip[0], tip[1], TRAVEL_HEIGHT))
+            except _Failed:
+                up = [q for q in self._way_down[::-1]  # so go up the way it came down
+                      if self._kinematics.forward(q)[0][2] > tip[2] + 0.005]
+                if not up:
+                    raise
+                self._follow(Trajectory([self._qpos, *up]))
+        self._way_down = []
+        way_back, self._way_back = self._way_back, []
+        for motion in way_back:  # to the usual posture, which other motions are planned from
+            swing = Trajectory([self._qpos, *motion.waypoints[1:]])
+            if self._problem(swing):  # it was stopped somewhere on the way
+                swing = Trajectory([self._qpos, HOME_QPOS])
+            self._follow(swing)
 
     def _move_straight(self, position, min_duration: float = 0.0, until=None) -> None:
         path = self._kinematics.straight_path(self._qpos, position)

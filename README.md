@@ -23,7 +23,7 @@
 | 🎙️ | Voice: press a button and speak, check what it heard, hear the answer | ✅ Works; scored with one real voice so far |
 | 📊 | Benchmark | ⬜ Planned |
 
-Weeks 1 and 2 of 4 are done. Everything planned for Week 3 (safety, chaos mode, voice) is built and scored, with two small points still open. Week 4 is the full benchmark. See [TASKS.md](TASKS.md) for the plan. To try it now, go to [Run it](#-run-it).
+Weeks 1 and 2 of 4 are done. Everything planned for Week 3 (safety, chaos mode, voice) is built and scored, with one small point still open. Week 4 is the full benchmark. See [TASKS.md](TASKS.md) for the plan. To try it now, go to [Run it](#-run-it).
 
 ## 🎯 The goal
 
@@ -279,8 +279,8 @@ In chaos mode, each of six kinds of trouble can strike at every pick. The robot 
 | Chance of each kind, per pick | Jobs done right | Faults that affected the job | Noticed | Fixed, of those that can be |
 |---|---|---|---|---|
 | 0% | 10 of 10 | 0 | | |
-| 10% | 20 of 20 | 28 | 27 | 24 of 24 |
-| 25% | 18 of 20 | 72 | 70 | 47 of 64 |
+| 10% | 19 of 20 | 22 | 22 | 17 of 21 |
+| 25% | 19 of 20 | 58 | 57 | 49 of 55 |
 
 **With and without AI**, at 25% in the same 20 scenes ([with AI](docs/results/chaos_ai_mixed.json), [without](docs/results/chaos_offline_earlier_scenes.json)):
 
@@ -291,39 +291,39 @@ In chaos mode, each of six kinds of trouble can strike at every pick. The robot 
 
 One bug was found and fixed in these scenes with the free planner, so its 20 of 20 is flattering. The AI missed two: a part fell off the belt to where the arm cannot reach, and in one job it put two blue parts away before the green one it was told to do first. It said so both times. The order was checked afterwards, in the recorded jobs, and the AI ran before the newest fixes. The faults differ because the AI makes other moves.
 
-**One kind at a time, without AI**, at 50% ([raw results](docs/results/chaos_offline_each_fault.json), 10 jobs per row; the slips are in new scenes with the newest version, the others are from the version before):
+**One kind at a time, without AI**, at 50% ([raw results](docs/results/chaos_offline_each_fault.json), 10 jobs per row, 20 for the slips; the slips are in new scenes with the newest version, the others are from an earlier version):
 
 | Fault | Jobs done right | Affected the job | Noticed | Fixed |
 |---|---|---|---|---|
-| A part slips off the cup | 8 of 10 | 34 | 34 | 20 |
+| A part slips off the cup | 18 of 20 | 61 | 61 | 58 |
 | A part is knocked off the table | 10 of 10 | 9 | 7 | cannot be |
 | A bin's lid closes | 10 of 10 | 5 | 5 | 5 |
 | Overhead picture blurred or noisy | 10 of 10 | 14 | 14 | 14 |
 | Overhead camera bumped | 10 of 10 | 18 | 18 | 18 |
 | Belt changes speed | 10 of 10 | 16 | 16 | 16 |
 
-**Did the last fixes help?** The newest fixes tell two tightly touching parts apart, find a dropped part that stands on the wall of a bin, and keep known damage in mind. The same scenes, without AI ([before](docs/results/chaos_offline_before_last_fixes.json), [after](docs/results/chaos_offline_earlier_scenes.json)):
+**Did the last fixes help?** With the newest fixes, the arm also reaches dropped parts near its own base, by folding in another way. The robot recognizes a lost part again after the belt changed speed, and is surer about which part it dropped, so that known damage is not forgotten. The same scenes, without AI ([before](docs/results/chaos_offline_before_last_fixes.json), [after](docs/results/chaos_offline_earlier_scenes.json)):
 
-| | Earlier scenes, where the failures were found | | New scenes | |
+| | Earlier scenes, some used to find the failures | | New scenes | |
 |---|---|---|---|---|
 | | Before | After | Before | After |
-| Mixed, 10% | 39 of 40 | 40 of 40 | 20 of 20 | 20 of 20 |
-| Mixed, 25% | 38 of 40 | 40 of 40 | 18 of 20 | 18 of 20 |
-| Slips only, 50% | 20 of 20 | 20 of 20 | 8 of 10 | 8 of 10 |
+| Mixed, 10% | not repeated | not repeated | 19 of 20 | 19 of 20 |
+| Mixed, 25% | 78 of 80 | 80 of 80 | 19 of 20 | 19 of 20 |
+| Slips only, 50% | 46 of 50 | 49 of 50 | 17 of 20 | 18 of 20 |
 
-All known failures are gone, but these situations are rare. In the new scenes, every job ended the same way before and after, so they show no gain.
+Five of the six known failures are gone. In the new scenes the gain is one job, which can be luck: these situations are rare.
 
 - "Fixed" means that the whole job came out right, or for a slip, that the part got where it belonged. So when one slip spoils a job, the other faults in it count as not fixed either.
 - A part on the floor is out of reach. It does not count against the job, and counts as noticed if the robot reports a part as lost.
 - With this few jobs, a difference of one or two can be luck. An earlier change is clearer: since the arm carries parts around the other bins and not over them, no slipping part fell into a wrong bin, where 7 did in 50 jobs before ([raw results](docs/results/chaos_offline_before_carrying_around.json)).
-- **What still goes wrong,** in the four new jobs that failed: in three, the robot dropped parts that it could not reach or find again, and it said so. In the fourth, one part was counted twice.
+- **What still goes wrong,** in the four new jobs that failed: in three, the robot lost sight of a part or could not reach it, and it said so. In the fourth, a dropped part had landed in the right bin, but the robot reported it as lost.
 - The checks look at where the parts end up, and at the order when the instruction gives one ("one green, then three blue").
-- The arm cannot reach parts that fall close to its own base (within about 28 cm). It reports them as failed.
+- The arm cannot reach parts that fall very close to its own base (within about 25 cm). It reports them as failed. Where only the camera on the arm cannot look, it moves the part to a free spot and inspects it there.
 - A separate check of the simulation found no collision, no joint above its speed limit, and no arm over the operator area in any of these jobs.
 
 ```bash
-python -m workcell.bench chaos --level 0.25 --seed 18100           # also --seed 18200, --level 0.1; --ai costs money
-python -m workcell.bench chaos --level 0.5 --seed 18000 --fault slip      # the other kinds: --seed 16000
+python -m workcell.bench chaos --level 0.25 --seed 20100           # also --seed 20200, --level 0.1; --ai costs money
+python -m workcell.bench chaos --level 0.5 --seed 20000 --fault slip      # also --seed 20300; the other kinds: --seed 16000
 ```
 
 ### Week 3: speaking instead of typing

@@ -5,7 +5,7 @@
 
 ## 🎯 Definition of done (v1)
 - [x] A spoken instruction runs a full job end to end: parts on the belt get inspected and sorted ("good parts to A, damaged parts to reject": 8 of 8, 4 of them from the belt)
-- [x] Chaos mode: the robot recovers from injected failures, with the recovery rate measured (new scenes, without AI: 47 of 64 fixable faults at 25%)
+- [x] Chaos mode: the robot recovers from injected failures, with the recovery rate measured (new scenes, without AI: 49 of 55 fixable faults at 25%)
 - [ ] Safety shield refuses all unsafe tasks in the benchmark
 - [ ] 100-task benchmark run; results and the model comparison published in the README
 - [x] Mission-control dashboard works live
@@ -121,7 +121,7 @@ Found when reviewing Week 2. All the AI runs together have a spending limit, agr
 
 ## Week 3: 🛡️ Make it safe, robust, and talkative (safety, chaos, voice)
 
-**Status (23 December 2026):** every feature of Week 3 is built, tested and scored. Two boxes stay open: dropped parts that the arm cannot reach, or that are counted twice (3.2), and voice recordings from more people (3.3).
+**Status (23 December 2026):** every feature of Week 3 is built, tested and scored. One box stays open: more voice recordings (3.3).
 
 **Build order:** 3.0 reports you can trust → the rest of 3.4 → 3.1 → 3.2 → 3.3. Chaos mode makes parts really go missing, so the robot's own count must be right first.
 
@@ -184,7 +184,10 @@ Found in the Week 2 AI tests: the robot lost sight of parts, found them again un
 - [x] Find and pick up a dropped part that stands on the wall of a bin: right in 175 of 180 pictures. In 7 of 180 pictures without one, it thought there was one
 - [x] If the AI inspects a dropped part again, a look at its undamaged side no longer replaces the damage it knew about
 - [x] The scoring checks the order too ("one green, then three blue")
-- [ ] Dropped parts that the arm could not reach or find again spoiled 3 of 50 new jobs, and a part counted twice spoiled 1
+- [x] Dropped parts that the arm could not reach spoiled some jobs. It now folds in other ways to reach them, down to about 25 cm from its base, and moves a part that its camera cannot look at. Closer than that, it says that it cannot
+- [x] A lost belt part keeps its id when the belt changed speed since, so that it is not counted twice
+- [x] After a drop, a similar part elsewhere no longer makes the robot forget known damage, if that part cannot be the one it found
+- [x] Scored on scenes never used before: 19 of 20 at 10%, 19 of 20 at 25%, and 18 of 20 with slips only (17 before)
   - *Done when:* faults noticed and faults fixed are both measured, for each fault alone and at chaos levels 0%, 10%, and 25%
 
 ### 3.3 Voice
