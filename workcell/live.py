@@ -16,6 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
+from workcell.chaos import ChaoticWorkcell
 from workcell.inspection import check_close_up
 from workcell.log import EventLog
 from workcell.mission import doing, draw_parts, follow, last_seen, where_now
@@ -85,12 +86,14 @@ class LiveCell:
         self._thread = threading.Thread(target=self._run, name="live-cell", daemon=True)
         self._thread.start()
 
-    def reset(self, settings: SceneSettings) -> None:
-        """Generate a new scene; it appears in the next snapshot."""
+    def reset(self, settings: SceneSettings, *jobs: tuple) -> None:
+        """Generate a new scene; it appears in the next snapshot. `jobs` start as soon as it does,
+        so the same demo goes the same way each time."""
         with self._lock:
             self._pending = settings
             self._requested += 1
             self._jobs.clear()
+            self._jobs.extend(jobs)
 
     def wait_until_ready(self, timeout: float = 10.0) -> Snapshot:
         """Wait for the latest requested scene (or its error) to show."""
@@ -288,6 +291,9 @@ class LiveCell:
             self._step = {"tool": tool, "args": arguments}
 
         log = self._job_log = EventLog(path, on_event, on_start)
+        cell = robot.cell
+        if isinstance(cell, ChaoticWorkcell):  # for people to see; the robot is not told
+            cell.on_fault = lambda fault: log.add("fault", cell.time, **fault)
         try:
             operator = self._operator = Operator()
             result = run_job(planner, instruction, robot, log, operator,

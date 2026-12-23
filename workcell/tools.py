@@ -78,7 +78,7 @@ class JobPart:
     id: str
     color: str
     shape: str
-    status: str = "todo"  # todo, held, done, skipped, failed or lost
+    status: str = "todo"  # todo, held, done, skipped, failed, lost or misplaced
     defect: str | None = None  # None until inspected, then "none" or the type
     bin: str | None = None
     tries: int = 0
@@ -128,7 +128,7 @@ class Toolbox:
 
     def tally(self) -> dict:
         """How many parts ended up where, counted from the job memory: the numbers to report."""
-        bins = Counter(p.bin for p in self.with_status("done"))
+        bins = Counter(p.bin for p in self.with_status("done", "misplaced"))
         rest = Counter(p.status for p in self.parts.values() if p.status != "done")
         return {"parts_seen": len(self.parts), "in_bins": dict(bins), **rest}
 
@@ -211,6 +211,9 @@ class Toolbox:
         for part in self.with_status("held"):
             if result["ok"]:
                 part.status, part.bin = "done", bin
+            elif result["error"] == "wrong_bin":
+                part.status, part.bin = "misplaced", result["fell_into"]
+                part.note = f"slipped on the way to {bin}"
             elif not self.robot.cell.attached:  # if it is seen again, it is still to do
                 part.status, part.note = "lost", result["error"]
         return result
@@ -270,7 +273,8 @@ class Toolbox:
                 for name, count in sorted(self.tally()["in_bins"].items())]
         text = f"Done: {', '.join(said)}." if said else "No part is in a bin yet."
         for word, status in (("Still to do", "todo"), ("Still in the cup", "held"),
-                             ("Lost from view", "lost"), ("Failed", "failed")):
+                             ("Lost from view", "lost"), ("Failed", "failed"),
+                             ("Fell into the wrong bin", "misplaced")):
             parts = [f"{p.color} {p.shape}" for p in self.with_status(status)]
             if parts:
                 text += f" {word}: {', '.join(parts)}."
@@ -407,7 +411,7 @@ def run_job(
             and toolbox.actions < toolbox.max_actions):
         problem = _hand_over(backup, instruction, toolbox, problem, started)
     result = JobResult(
-        ok=problem is None and not toolbox.with_status("failed", "held"),
+        ok=problem is None and not toolbox.with_status("failed", "held", "misplaced"),
         summary=toolbox.summary or f"Stopped early: {problem}. {toolbox.what_is_left()}",
         refused=toolbox.refused, parts=toolbox.job(),
         steps=sum(e["kind"] == "tool" for e in toolbox.log.events),

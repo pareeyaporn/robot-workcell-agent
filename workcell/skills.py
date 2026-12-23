@@ -33,7 +33,17 @@ from workcell.layout import (
     PARTS_X,
     PARTS_Y,
 )
-from workcell.perception import BELT_END, IMAGE_SIZE, Camera, SeenPart, Tracker, detect_parts
+from workcell.perception import (
+    BELT_END,
+    IMAGE_SIZE,
+    Camera,
+    SeenPart,
+    Tracker,
+    check_camera,
+    detect_parts,
+    is_clear,
+    lid_closed,
+)
 from workcell.safety import Shield
 
 TRAVEL_HEIGHT = 0.22  # cup tip height when moving across the table
@@ -47,6 +57,7 @@ PRESS = 0.001  # aim slightly below the part's top, to be sure of touching it
 STOP_TIME = 0.06  # seconds to ease to a stop at least, and longer if the arm moves fast
 BRAKING = 0.8  # how much of the joints' acceleration limits an early stop may use
 PART_HEIGHT = 2 * PART_HALF_HEIGHT
+CLEAR_WITHIN = 12.0  # seconds to keep trying for a clear overhead picture
 CATCH_Y = (-0.34, 0.34)  # the stretch of belt where moving parts are caught
 CATCH_HOVER = 0.16  # cup tip height while waiting for a moving part
 LOOK_FRAMES = 5  # images per look, to measure how fast parts move
@@ -121,6 +132,8 @@ class Robot:
         `details["parts"]` lists them, each with an id that stays the same from look to
         look. Parts that the arm hides are remembered, with `visible` set to False. A part with
         `refound` was lost for a while: it may be another one that looks the same.
+        `was_unclear` says that some pictures were too blurred or noisy and were taken again, and
+        `camera_moved` that the camera is not where it was, which is now taken into account.
         """
         result = self._run(self._look)
         for part in result.details.get("parts", []):
@@ -208,11 +221,22 @@ class Robot:
         return SkillResult(True, None, {**details, "seconds": round(self.cell.time - started, 2)})
 
     def _look(self) -> dict:
-        frames = []
-        for i in range(LOOK_FRAMES):
-            if i:
+        frames: list[tuple[float, list]] = []
+        notes: dict[str, bool] = {}
+        give_up = self.cell.time + CLEAR_WITHIN
+        while len(frames) < LOOK_FRAMES:
+            if frames:
                 self._wait(LOOK_INTERVAL)
-            image = self.cell.render("overhead", *IMAGE_SIZE)
+            while not is_clear(image := self.cell.render("overhead", *IMAGE_SIZE)):
+                if self.cell.time > give_up:
+                    raise _Failed("camera_unclear", message="the overhead picture is not clear")
+                notes["was_unclear"] = True
+                frames.clear()  # how fast parts move is measured over evenly spaced pictures
+                self._wait(0.25)
+            moved = check_camera(image, self._camera)
+            if moved:
+                self._camera, notes["camera_moved"] = moved, True
+                frames.clear()
             found = detect_parts(image, self._camera)
             if self.cell.attached:  # the part in the cup is not on the table
                 found = [d for d in found if not self._hidden(d.x, d.y, cup_only=True)]
@@ -227,7 +251,7 @@ class Robot:
                 "x": round(x, 4), "y": round(y, 4), "on_belt": part.on_belt,
                 "speed": round(part.speed, 4), "visible": part.seen_at == now,
             })
-        return {"parts": parts}
+        return {"parts": parts, **notes}
 
     def _hidden(self, x: float, y: float, cup_only: bool = False) -> bool:
         """Whether the arm is between the overhead camera and a point on the table."""
@@ -340,7 +364,7 @@ class Robot:
             if failure.result.error == "nothing_there":
                 self._tracker.lose(part)  # it is not where it was
             elif failure.result.error == "dropped":
-                self._tracker.lose(part, within=np.inf)
+                self._lose_held(part)
             raise
         self._tracker.forget(part_id)
         self._held = part
@@ -386,6 +410,7 @@ class Robot:
         if not found:
             raise _Failed("nothing_there", message="the cup touched no part", x=x, y=y)
         if not self.cell.attached:
+            self._wait(0.6)  # until it has landed, or its shape is easily misread
             raise _Failed("dropped", message="the part came off while lifting", x=x, y=y)
         return {"x": x, "y": y}
 
@@ -469,10 +494,30 @@ class Robot:
         cx, cy = BINS[bin_name].center
         x = cx + (0.035 if slot in (1, 2) else -0.035)
         y = cy + (0.035 if slot >= 2 else -0.035)
-        self._move_above(x, y)
-        self._move_straight((x, y, (layer + 1) * PART_HEIGHT + 0.025))
+        counts = {name: self.cell.bin_count(name) for name in BINS}
+
+        def came_off() -> bool:
+            return not self.cell.attached
+
+        self._move_above(x, y, until=came_off)
+        if self.cell.attached:
+            image = self.cell.render("wrist", *CLOSE_UP_SIZE)
+            camera = Camera(*self.cell.camera_calibration("wrist"), CLOSE_UP_SIZE)
+            if lid_closed(image, camera, BINS[bin_name].center):
+                raise _Failed("bin_blocked", bin=bin_name, message="the bin's lid is closed; the "
+                              "part is still in the cup. Wait a little, then place it again")
+            self._move_straight((x, y, (layer + 1) * PART_HEIGHT + 0.025), until=came_off)
         held, self._held = self._held, None
         if not self.cell.attached:
+            self._wait(0.6)  # until it has landed
+            into = next((n for n in BINS if self.cell.bin_count(n) > counts[n]), None)
+            self._rise()
+            if into == bin_name:
+                return {"bin": bin_name, "parts_in_bin": self.cell.bin_count(bin_name),
+                        "came_off": True}
+            if into:
+                raise _Failed("wrong_bin", bin=bin_name, fell_into=into, message="the part came "
+                              f"off on the way and fell into {into}, where it cannot be picked")
             self._lose_held(held)
             raise _Failed("dropped", message="the part came off on the way", bin=bin_name)
         self.cell.suction_off()
@@ -520,7 +565,9 @@ class Robot:
 
     def _lose_held(self, held: SeenPart | None) -> None:
         if held:
-            self._tracker.lose(held, within=np.inf)
+            tip, _ = self._kinematics.forward(self._qpos)
+            self._tracker.lose(replace(held, x=float(tip[0]), y=float(tip[1]), speed=0.0,
+                                       seen_at=self.cell.time), within=np.inf)
 
     # --- motion ---------------------------------------------------------------------
 
@@ -528,7 +575,8 @@ class Robot:
     def _qpos(self) -> np.ndarray:
         return self.cell.joint_positions()
 
-    def _move_above(self, x: float, y: float) -> None:
+    def _move_above(self, x: float, y: float,
+                    until: Callable[[], bool] | None = None) -> None:
         """Rise, then cross the table at travel height."""
         target = self._kinematics.inverse((x, y, TRAVEL_HEIGHT))
         if not target.ok:
@@ -542,7 +590,7 @@ class Robot:
             if path is None:
                 raise _Failed("unsafe", message=problem)
             swing = Trajectory(path)
-        self._follow(swing)
+        self._follow(swing, until)
 
     def _problem(self, trajectory: Trajectory, load: float | None = None) -> str | None:
         """What the safety shield has against a motion, if anything."""

@@ -115,6 +115,7 @@ function showScore() {
 function look(step) {
   if (step.mark === "stopped") return "cut";
   if (step.mark === "failed" || step.mark === "blocked") return "bad";
+  if (step.mark === "fault") return "dmg";
   if (step.damaged) return "dmg";
   return ["look", "home", "skip", "thinking"].includes(step.kind) ? "quiet" : "";
 }
@@ -487,7 +488,7 @@ document.addEventListener("fullscreenchange", () => { if (!document.fullscreenEl
 addEventListener("keydown", event => {
   if (event.metaKey || event.ctrlKey || event.altKey || /INPUT|SELECT/.test(event.target.tagName)) return;
   if (event.key.toLowerCase() === "s") return stop();
-  if (event.key === "Escape" && $("drawer").open) return $("drawer").close();
+  for (const id of ["drawer", "shows"]) if (event.key === "Escape" && $(id).open) return $(id).close();
   if (views[event.key - 1]) pick(views[event.key - 1].view);
   if (event.key === "ArrowLeft") turn(15, 0);
   if (event.key === "ArrowRight") turn(-15, 0);
@@ -496,23 +497,26 @@ addEventListener("keydown", event => {
 
 // --- setup -------------------------------------------------------------------------------
 
-const SCENE = ["seed", "n_parts", "belt", "belt_speed", "spawn_interval"];
+const SCENE = ["seed", "n_parts", "belt", "belt_speed", "spawn_interval", "chaos", "fault"];
 function fillScene() {
   const s = now.settings;
   $("seed").value = s.seed; $("n_parts").value = s.n_parts; $("belt").checked = s.belt;
   $("belt_speed").value = Math.round(s.belt_speed * 100); $("spawn_interval").value = s.spawn_interval;
+  $("chaos").value = Math.round(s.chaos * 100); $("fault").value = s.fault;
   sceneChanged();
 }
 function sceneChanged() {
   for (const output of $("drawer").querySelectorAll("output"))
     output.textContent = output.previousElementSibling.value + (output.dataset.unit ?? "");
   $("belt_speed").disabled = $("spawn_interval").disabled = !$("belt").checked;
+  $("fault").disabled = !+$("chaos").value;
 }
 function newScene(seed) {
   opened.clear(); said = null; asked = null; card("");
   if (mode === "replay") setMode("live");
   send("scene", {seed, n_parts: +$("n_parts").value, belt: $("belt").checked,
-    belt_speed: $("belt_speed").value / 100, spawn_interval: +$("spawn_interval").value});
+    belt_speed: $("belt_speed").value / 100, spawn_interval: +$("spawn_interval").value,
+    chaos: $("chaos").value / 100, fault: $("fault").value});
 }
 function showSetup() {
   if (!$("drawer").open || mode !== "live") return;
@@ -524,7 +528,31 @@ function showSetup() {
   $("truth").innerHTML = table(["Part", "Damage", "Where"], now.parts.map(p => [["", `${p.part.replace("_", " ")}, ${p.color} ${p.shape}`],
     [p.defect === "none" ? "" : "w", cap(p.defect)], ["", cap(p.where)]]));
 }
-$("gear").onclick = () => { if (now.settings) fillScene(); shownTruth = ""; $("drawer").show(); }; // not modal: Stop stays in reach
+$("gear").onclick = () => { $("shows").close(); if (now.settings) fillScene(); shownTruth = ""; $("drawer").show(); }; // not modal: Stop stays in reach
+
+// --- demos -------------------------------------------------------------------------------
+
+$("demos").onclick = async () => {
+  $("drawer").close();
+  const list = await (await fetch("/api/demos")).json();
+  const groups = [...new Set(list.map(d => d.group))];
+  $("list").innerHTML = groups.map(group => `<h3>${esc(group)}</h3>` + list.filter(d => d.group === group).map(d =>
+    `<button data-demo="${d.id}"><b>${esc(d.name)}${d.ai ? " · about 4¢" : ""}</b><span>${esc(d.about)}</span>` +
+    `${d.text ? `<q>${esc(d.text)}</q>` : ""}</button>`).join("")).join("");
+  $("shows").show(); // not modal: Stop stays in reach
+};
+$("list").onclick = ({target}) => {
+  const id = target.closest("[data-demo]")?.dataset.demo;
+  if (!id) return;
+  $("shows").close();
+  said = null;
+  if (now.doing || now.waiting) { said = "<b>Still working</b><p>Press Stop first, or wait until this job is done.</p>"; return showMessage(); }
+  opened.clear(); asked = null; card("");
+  if (mode === "replay") setMode("live");
+  send("demo", {id});
+};
+$("hide").onclick = () => $("shows").close();
+
 $("shut").onclick = () => $("drawer").close();
 for (const id of SCENE) $(id).addEventListener("input", sceneChanged);
 $("new").onclick = () => newScene(+$("seed").value);

@@ -31,6 +31,8 @@ expected to be, not where it was seen. If a part is hidden or missing, use home,
 The arm can also hide a new part that you have never seen, so do the same before you decide that \
 no more parts are coming.
 - After a failure, look again and try again. Give up on a part after three tries.
+- If place says bin_blocked, the lid is closed and you still hold the part: wait 2 to 5 seconds \
+and place it again, for up to half a minute. Do not use another bin instead.
 - New parts arrive on the belt every 15 seconds or so. If the instruction covers them, keep \
 looking, with short waits, until no new part has appeared for 20 seconds. If it asks for a \
 number of parts, stop when you have them.

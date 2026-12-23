@@ -81,6 +81,6 @@ def test_says_what_happened_and_why():
 
 def test_the_same_failure_again_is_one_line():
     late = {"ok": False, "error": "too_late"}
-    steps = follow([*JOB[:2], *(tool(n, float(n), "inspect", {"part_id": "p2"}, late)
+    steps = follow([*JOB[:2], *(tool(n, 10.0 + n, "inspect", {"part_id": "p2"}, late)
                                 for n in (3, 4, 5))]).steps
-    assert [(s.time, s.tries) for s in steps] == [(10.0, 1), (3.0, 3)]
+    assert [(s.time, s.tries) for s in steps] == [(10.0, 1), (13.0, 3)]

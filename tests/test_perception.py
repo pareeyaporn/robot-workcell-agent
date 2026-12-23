@@ -212,3 +212,18 @@ def test_does_not_touch_a_part_of_another_color():
     assert result.error == "nothing_there"
     assert f"the {other} part is not" in result.details["message"]
     assert not cell.attached
+
+
+def test_a_guessed_shape_does_not_replace_one_seen_clearly():
+    def seen(time, shape, sure, x=0.40):
+        return [(time, [Detection("blue", shape, x, 0.10, False, 0.95, sure)])]
+
+    tracker = Tracker()
+    tracker.update(seen(0, "cylinder", True))
+    tracker.update(seen(1, "cube", False))  # another blue part touches it
+    assert tracker.parts["p1"].shape == "cylinder"
+    tracker.lose(tracker.parts["p1"], within=np.inf)
+    tracker.update(seen(2, "cube", False, x=0.45))  # also after it was dropped
+    assert tracker.parts["p1"].shape == "cylinder"
+    tracker.update(seen(3, "cube", True, x=0.45))  # but a clear view counts
+    assert tracker.parts["p1"].shape == "cube"

@@ -30,6 +30,8 @@ from starlette.routing import Mount, Route, WebSocketRoute
 from starlette.staticfiles import StaticFiles
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
+from workcell.chaos import FAULTS
+from workcell.demos import DEMOS
 from workcell.layout import BINS
 from workcell.live import LiveCell, Snapshot
 from workcell.mission import doing, follow
@@ -75,6 +77,7 @@ class Session:
             "turn": self._turn,
             "straighten": self._straighten,
             "scene": self._scene,
+            "demo": self._demo,
             "deliver": self._deliver,
             "home": lambda r: live.home(),
             "clear": lambda r: live.cancel_waiting(),
@@ -163,9 +166,32 @@ class Session:
             seed=min(max(int(request["seed"]), 0), 9999),
             n_parts=min(max(int(request["n_parts"]), 1), 10), belt=bool(request["belt"]),
             belt_speed=min(max(float(request["belt_speed"]), 0.02), 0.15),
-            spawn_interval=min(max(float(request["spawn_interval"]), 4.0), 30.0))
+            spawn_interval=min(max(float(request["spawn_interval"]), 4.0), 30.0),
+            chaos=min(max(float(request.get("chaos", 0.0)), 0.0), 0.5),
+            fault=_one_of(request.get("fault", "all"), ("all", *FAULTS)))
         self._live.playing = True
         self._live.reset(settings)
+
+    def _demo(self, request: dict) -> dict | None:
+        """Make the demo's scene and start its job. One that costs money only shows its plan."""
+        demo = next((d for d in DEMOS if d.id == request["id"]), None)
+        if demo is None:
+            raise ValueError("there is no such demo")
+        now = self._live.snapshot()
+        if now.doing or now.waiting:
+            raise ValueError("the robot is still working. Press Stop first")
+        jobs: list[tuple] = []
+        if demo.text is None:  # belt parts arrive in between, so take turns
+            half = (demo.settings.n_parts + 1) // 2
+            jobs = [("deliver", f"part_{i}", "A") for pair in zip(
+                range(half), range(half, 2 * half)) for i in pair if i < demo.settings.n_parts]
+            jobs.append(("home",))
+        elif not demo.ai:
+            jobs = [("instruct", demo.text, False)]
+        self._replaying = False
+        self._live.playing = True
+        self._live.reset(demo.settings, *jobs)
+        return self._plan({"text": demo.text, "ai": True}) if demo.ai else None
 
     def _deliver(self, request: dict) -> None:
         bin_name = _one_of(request["bin"], BINS)
@@ -276,13 +302,17 @@ def make_app(jobs: Path, settings: SceneSettings = SceneSettings(), height: int 
     async def list_jobs(request) -> JSONResponse:
         return JSONResponse(await asyncio.to_thread(saved_jobs, jobs))
 
+    async def list_demos(request) -> JSONResponse:
+        return JSONResponse([{"id": d.id, "group": d.group, "name": d.name, "about": d.about,
+                              "text": d.text, "ai": d.ai} for d in DEMOS])
+
     async def list_views(request) -> JSONResponse:
         return JSONResponse([{"view": view, "label": label, "turns": view in ORBITS}
                              for view, label in LABELS.items()])
 
     return Starlette(
         routes=[WebSocketRoute("/ws", connect), Route("/api/jobs", list_jobs),
-                Route("/api/views", list_views),
+                Route("/api/views", list_views), Route("/api/demos", list_demos),
                 Mount("/jobs", StaticFiles(directory=jobs)),
                 Mount("/", StaticFiles(directory=WEB, html=True))],
         middleware=[Middleware(TrustedHostMiddleware, allowed_hosts=HOSTS)], lifespan=lifespan)

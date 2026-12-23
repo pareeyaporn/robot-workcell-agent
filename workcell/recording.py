@@ -12,6 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
+from workcell.chaos import FAULTS, ChaoticWorkcell
 from workcell.scene import Workcell
 
 PERIOD = 1 / 15
@@ -25,8 +26,15 @@ class SceneSettings:
     belt: bool = True
     belt_speed: float = 0.05
     spawn_interval: float = 15.0
+    chaos: float = 0.0  # the chance of each kind of fault at every pick (chaos.py)
+    fault: str = "all"  # or only this kind
 
     def build(self) -> Workcell:
+        if self.chaos:
+            kinds = FAULTS if self.fault == "all" else (self.fault,)
+            return ChaoticWorkcell(self.seed, self.n_parts, self.belt,
+                                   chaos=dict.fromkeys(kinds, self.chaos),
+                                   belt_speed=self.belt_speed, spawn_interval=self.spawn_interval)
         return Workcell(self.seed, self.n_parts, self.belt, belt_speed=self.belt_speed,
                         spawn_interval=self.spawn_interval)
 
@@ -37,6 +45,7 @@ class Recorder:
         self._settings = settings
         self._times: list[float] = []
         self._joints: list[np.ndarray] = []
+        self._lids: list[np.ndarray] = []  # and the belt's slats
 
     def add(self, cell: Workcell) -> None:
         """Call this after every control update. Keeps only as much as needed."""
@@ -46,6 +55,7 @@ class Recorder:
     def _keep(self, cell: Workcell) -> None:
         self._times.append(cell.time)
         self._joints.append(cell.data.qpos.astype(np.float32))
+        self._lids.append(cell.data.mocap_pos.astype(np.float32))
 
     def save(self, cell: Workcell) -> None:
         """Write everything up to now. Can be called again when more has happened."""
@@ -55,7 +65,7 @@ class Recorder:
             self._folder.mkdir(parents=True, exist_ok=True)
             (self._folder / "scene.json").write_text(json.dumps(asdict(self._settings)))
             np.savez_compressed(self._folder / "motion.npz", times=np.array(self._times),
-                                joints=np.array(self._joints))
+                                joints=np.array(self._joints), lids=np.array(self._lids))
 
 
 class Recording:
@@ -65,6 +75,12 @@ class Recording:
         self.settings = SceneSettings(**json.loads((folder / "scene.json").read_text()))
         with np.load(folder / "motion.npz") as saved:
             self.times, self.joints = saved["times"], saved["joints"].astype(float)
+            self._lids = saved["lids"] if "lids" in saved else None  # not in older jobs
+
+    def lids_at(self, time: float) -> np.ndarray | None:
+        if self._lids is None:
+            return None
+        return self._lids[max(int(np.searchsorted(self.times, time, "right")) - 1, 0)]
 
     def at(self, time: float) -> np.ndarray:
         """The joint positions at a moment, in between two saved ones if need be."""

@@ -17,6 +17,7 @@ import imageio.v2 as imageio
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+from workcell.chaos import ChaoticWorkcell
 from workcell.inspection import Inspector, check_close_up
 from workcell.log import EventLog
 from workcell.mission import describe
@@ -138,16 +139,19 @@ class Dashboard:
 
 def follow_instruction(
     instruction: str, seed: int = 3, n_parts: int = 8, ai: bool = False,
-    video: Path | None = None, speed: float = 2.0, gif: Path | None = None,
+    video: Path | None = None, speed: float = 2.0, gif: Path | None = None, chaos: float = 0.0,
 ) -> dict:
-    """Carry out an instruction using only the cameras. Returns a report."""
+    """Carry out an instruction using only the cameras. Returns a report.
+
+    `chaos` is the chance of each kind of fault at every pick (chaos.py).
+    """
     planner: Planner = OfflinePlanner()
     inspector: Inspector = check_close_up
     if ai:
         from workcell.ai import AIInspector
         from workcell.ai_planner import AIPlanner
         planner, inspector = AIPlanner(), AIInspector()
-    cell = Workcell(seed, n_parts, varied=True)
+    cell = ChaoticWorkcell(seed, n_parts, chaos=chaos, varied=True)
     page = Dashboard(cell, instruction)
     recorders = []
     if video:
@@ -163,6 +167,8 @@ def follow_instruction(
 
     robot = page.robot = Robot(cell, on_step=record, inspector=inspector)
     log = EventLog(video.with_suffix(".jsonl") if video else None, page.on_event)
+    # For people to see; the robot is not told.
+    cell.on_fault = lambda fault: log.add("fault", cell.time, **fault)
     try:
         result = run_job(planner, instruction, robot, log)
     finally:
@@ -170,8 +176,8 @@ def follow_instruction(
             recorder.close()
         cell.close()
     return {"instruction": instruction, "planner": planner.name, "seed": seed, "parts": n_parts,
-            "ok": result.ok, "refused": result.refused, "summary": result.summary,
-            "simulated_seconds": result.seconds, "job": result.parts}
+            "chaos": chaos, "faults": cell.faults, "ok": result.ok, "refused": result.refused,
+            "summary": result.summary, "simulated_seconds": result.seconds, "job": result.parts}
 
 
 def main(arguments: list[str] | None = None) -> int:
@@ -182,6 +188,9 @@ def main(arguments: list[str] | None = None) -> int:
                         help="run the scripted Week 1 demo instead of an instruction")
     parser.add_argument("--ai", action="store_true", help="plan and inspect with the AI model; "
                         "calls are billed to your account")
+    parser.add_argument("--chaos", type=float, nargs="?", const=0.25, default=0.0, metavar="0-1",
+                        help="let things go wrong: the chance of each kind of fault at every "
+                        "pick (0.25 if you give no number)")
     parser.add_argument("--seed", type=int, default=3)
     parser.add_argument("--parts", type=int, default=8, choices=range(1, 9), metavar="1-8",
                         help="bin A is tested with up to 8 parts")
@@ -192,10 +201,12 @@ def main(arguments: list[str] | None = None) -> int:
     args = parser.parse_args(arguments)
     if args.week1 == bool(args.instruction):
         parser.error('give an instruction in quotes, or --week1')
+    if not 0 <= args.chaos <= 1:
+        parser.error("--chaos must be between 0 and 1")
     if args.instruction:
         out = args.out or Path("outputs/job.mp4")
         report = follow_instruction(args.instruction, args.seed, args.parts, args.ai, out,
-                                    gif=args.gif)
+                                    gif=args.gif, chaos=args.chaos)
         out.with_suffix(".json").write_text(json.dumps(report, indent=2) + "\n")
         print(f"Video: {out}\nSteps: {out.with_suffix('.jsonl')}")
         return 0 if report["ok"] else 1

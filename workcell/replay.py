@@ -184,7 +184,7 @@ class Player:
                 now = min(max(now, start), end)
                 if now >= end:
                     self._playing = False
-                cell.show(now, recording.at(now))
+                cell.show(now, recording.at(now), recording.lids_at(now))
                 self.scene = self._draw(cell, painter, story, now, str(opened))
                 due = max(due + 1 / FPS, time.monotonic() - 1 / FPS)
                 self._stop.wait(max(0.0, due - time.monotonic()))

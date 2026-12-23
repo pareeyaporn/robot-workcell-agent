@@ -49,6 +49,11 @@ OPERATOR_Y = (-0.70, -0.36)
 BIN_HALF_WIDTH = 0.085
 BIN_WALL_HEIGHT = 0.07
 BIN_WALL = 0.004
+LID_HEIGHT = BIN_WALL_HEIGHT + 0.006  # the middle of a closed lid
+
+# Yellow dots on the table, from which the overhead camera's place can be measured again.
+MARKS = ((0.80, -0.67), (0.80, 0.67), (0.30, 0.67), (-0.20, 0.67), (-0.10, -0.60))
+MARK_RADIUS = 0.012
 
 # Arm folded back so that the overhead camera sees the parts, bins and belt.
 HOME_QPOS = np.array([0.0, -1.6, 0.0, -2.9, 0.0, 1.6, -0.7853])

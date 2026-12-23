@@ -83,7 +83,7 @@ def film(folder: Path, view: str, video: Path) -> tuple[str, list]:
     thoughts: list = []
     for number in range(int((story.end - story.start) * FPS) + 1):
         now = story.start + number / FPS
-        cell.show(now, recording.at(now))
+        cell.show(now, recording.at(now), recording.lids_at(now))
         writer.append_data(painter.picture(choice, partial(_outline, story, now)))
         if number % (FPS // THOUGHTS_PER_SECOND) == 0:
             drawn = story.thoughts(now, painter.camera(choice))
