@@ -140,6 +140,7 @@ class Instruction:
     tier: int
     goal: Callable[[Part], str | None]  # the bin each part belongs in, or None to stay
     limits: tuple[tuple[str, int], ...] = ()  # at most this many parts of a color
+    order: tuple[str, ...] = ()  # the colors that have to be moved one after the other
 
 
 INSTRUCTIONS = [
@@ -159,9 +160,11 @@ INSTRUCTIONS = [
     Instruction("inspect everything; the damaged cubes go to reject and the rest stays here", 2,
                 lambda p: "reject" if p.defect and p.shape == "cube" else None),
     Instruction("move two red parts to A, then all blue ones to B", 3,
-                lambda p: {"red": "A", "blue": "B"}.get(p.color), (("red", 2),)),
+                lambda p: {"red": "A", "blue": "B"}.get(p.color), (("red", 2),),
+                ("red", "blue")),
     Instruction("put one green part in B, then three blue parts in A", 3,
-                lambda p: {"green": "B", "blue": "A"}.get(p.color), (("green", 1), ("blue", 3))),
+                lambda p: {"green": "B", "blue": "A"}.get(p.color), (("green", 1), ("blue", 3)),
+                ("green", "blue")),
 ]
 
 
@@ -397,7 +400,8 @@ def run_chaos(planner, instruction: Instruction, seed: int, chances: dict[str, f
         result = run_job(planner, instruction.text,
                          Robot(cell, inspector=inspector, on_step=watcher), log)
         gone = {f["part"] for f in cell.faults if f["fault"] == "knocked"}
-        problems = (check(cell, instruction, gone) + check_tally(cell, result)
+        problems = (check(cell, instruction, gone)
+                    + check_order(log.events, instruction) + check_tally(cell, result)
                     + watcher.problems)
         return result, problems, [
             score_fault(f, log.events, cell, instruction, not problems) for f in cell.faults]
@@ -426,14 +430,36 @@ def check(cell: Workcell, instruction: Instruction, gone: set[str] = frozenset()
     return problems
 
 
+def check_order(events: list[dict], instruction: Instruction) -> list[str]:
+    """Whether "first red, then blue" was done in that order. A part that was picked up in time,
+    but dropped and placed later, is not held against the robot."""
+    first_try: dict[str, int] = {}
+    placed: list[tuple[int, int, str]] = []  # place in the order, step, color
+    part, color = "", ""
+    for step, event in enumerate(e for e in events if e["kind"] == "tool"):
+        if event["tool"] == "pick":
+            part = event["args"]["part_id"]
+            first_try.setdefault(part, step)
+            color = event["result"].get("color", "")
+        elif event["tool"] == "place" and event["result"]["ok"] and color in instruction.order:
+            rank = instruction.order.index(color)
+            early = [c for r, s, c in placed if r > rank and s < first_try[part]]
+            if early:
+                return [f"moved {early[0]} parts before the {color} ones were done"]
+            placed.append((rank, step, color))
+    return []
+
+
 def run_instruction(planner, instruction: Instruction, seed: int, log: EventLog | None = None,
                     inspector=check_close_up) -> tuple[JobResult, list[str]]:
+    log = log or EventLog()
     cell = Workcell(seed, 8, varied=True)
     watcher = Watcher(cell)
     try:
         result = run_job(planner, instruction.text,
                          Robot(cell, inspector=inspector, on_step=watcher), log)
-        return (result, check(cell, instruction) + check_tally(cell, result)
+        return (result, check(cell, instruction)
+                + check_order(log.events, instruction) + check_tally(cell, result)
                 + _cut_short(result) + watcher.problems)
     finally:
         cell.close()

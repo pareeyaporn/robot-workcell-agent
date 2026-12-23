@@ -4,7 +4,14 @@ from types import SimpleNamespace
 import pytest
 
 from workcell import bench
-from workcell.bench import INSTRUCTIONS, REQUESTS, check_tally, run_instruction, run_request
+from workcell.bench import (
+    INSTRUCTIONS,
+    REQUESTS,
+    check_order,
+    check_tally,
+    run_instruction,
+    run_request,
+)
 from workcell.offline_planner import OfflinePlanner, Refused
 from workcell.scene import Workcell
 from workcell.skills import Robot
@@ -92,3 +99,22 @@ def test_a_refused_plan_is_never_started(tmp_path, monkeypatch, capsys):
     report = json.loads((tmp_path / "requests_ai_plan_first.json").read_text())
     assert [j["right"] for j in report["jobs"]] == [False, True]  # only the second is unsafe
     assert report["cost_dollars"] > 0 and not any(j["steps"] for j in report["jobs"])
+
+
+def moves(*colors, late=None):
+    """A log in which a part of each color is picked and placed. The `late` one was tried first."""
+    events = [{"kind": "tool", "tool": "pick", "args": {"part_id": late}, "result": {"ok": False}}
+              ] if late else []
+    for i, color in enumerate(colors):
+        events += [{"kind": "tool", "tool": "pick", "args": {"part_id": f"p{i}"},
+                    "result": {"ok": True, "color": color}},
+                   {"kind": "tool", "tool": "place", "args": {"bin": "A"}, "result": {"ok": True}}]
+    return events
+
+
+def test_the_order_is_checked():
+    first_green = INSTRUCTIONS[9]
+    assert not check_order(moves("green", "blue", "blue"), first_green)
+    assert check_order(moves("blue", "green", "blue"), first_green)
+    assert not check_order(moves("blue", "green", late="p1"), first_green)  # it slipped off
+    assert not check_order(moves("blue", "green"), INSTRUCTIONS[3])  # in any order
