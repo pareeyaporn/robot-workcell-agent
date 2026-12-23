@@ -134,7 +134,7 @@ Below, each component says what is built (✅), partly built (🟡) or planned (
   - ✅ `place(bin)` → move, lower, release, verify the part landed in the bin
   - ✅ `home()` → fold the arm out of the overhead camera's view
   - ✅ `look()` → parts on the table and belt, with id, color, shape, position, speed
-  - ✅ `pick_part(id)` → pick a part that `look` found, wherever it has moved to since
+  - ✅ `pick_part(id)` → pick a part that `look` found, wherever it has moved to since. The wrist camera checks that it is under the cup before touching
   - ✅ `inspect(part_id)` → wrist-camera close-up and a defect verdict with confidence
   - ✅ `report(summary)`, and `skip` and `wait` for the planner
 - ✅ **Motion:** damped-least-squares inverse kinematics, smooth trajectories, and grasp timing that predicts where a moving part will be. The arm's measured acceleration and torque stay within the real Panda's limits.
@@ -142,7 +142,7 @@ Below, each component says what is built (✅), partly built (🟡) or planned (
 - ✅ **Planner agent:**
   - ✅ an offline rule-based planner for common instructions, which needs no API key. It says so when it does not understand, and does not guess.
   - ✅ an LLM with tool calling, using the same tools. The belt keeps moving while it thinks.
-  - ✅ a job memory (what's done, what's left) and an event log of every step
+  - ✅ a job memory (what's done, what's left, and a count of the parts in each bin) and an event log of every step
 - 🟡 **Safety shield:** checks every motion before the arm moves, and refuses unsafe ones with a reason.
   - ✅ joint limits, speed, workspace bounds, table clearance, and no low sideways motion except along the belt
   - ⬜ predicted collisions, forbidden zones (for example "never pass over the operator area"), a maximum number of actions
@@ -187,7 +187,7 @@ From the overhead image only, over 50 seeds with varied light and shades of colo
 
 | Measurement | Result |
 |---|---|
-| Color and shape both right | 330 of 333 visible parts, 3 missed, no false detections |
+| Color and shape both right | 333 of 333 visible parts, no false detections |
 | Position error | 0.4 mm average, 0.8 mm worst |
 | Belt speed error | 1.2% worst |
 | Parts sorted into bins by color, 4 seeds at the usual belt pace and 4 with a piled-up belt | 64 of 64 |
@@ -226,7 +226,7 @@ Each row compares both on the same scenes, with varied light and faint as well a
 **What went wrong on the way**
 - The first instructions to the AI inspector told it that labels are harmless. It then took 4 chips for labels, and 14 of 27 dents for holes or buttons that belong there. The scores above are from the improved instructions. The table close-ups are of new parts; the belt scenes are the same as in the first try.
 - On its first ten scenes, in an earlier test, the AI planner scored 8 of 10, because the arm was hiding parts from the overhead camera. That was fixed in the robot's skills.
-- Two of the AI's reports were wrong, although every part was in a bin. After "sort by color" it reported one part as lost, and after "clean up the table" it reported two. When the robot loses sight of a part and finds it again, it takes it for a new one, and still lists the old one as lost. Fixing this comes first in Week 3.
+- Two of the AI's reports were wrong, although every part was in a bin. After "sort by color" it reported one part as lost, and after "clean up the table" it reported two. When the robot loses sight of a part and finds it again, it took it for a new one, and still listed the old one as lost. That is fixed since: parts keep their names, and the job counts for itself. The AI's written reports have not been measured again yet.
 - When the offline planner does not understand, it does nothing and says so.
 
 The simple check also found 43 of 43 damaged parts in 40 tight piles at the end of the belt, with 2 false alarms in 148 close-ups. That was not measured with the AI.
