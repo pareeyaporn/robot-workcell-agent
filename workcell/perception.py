@@ -197,10 +197,13 @@ def detect_parts(image: np.ndarray, camera: Camera) -> list[Detection]:
         outlines, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
         for outline in outlines:
             pieces = _split_touching(outline, camera)
-            for piece in pieces:
-                detection = _recognize(piece, color, camera)
-                if detection is not None:
-                    found.append(replace(detection, sure=len(pieces) == 1))
+            parts = [p for piece in pieces if (p := _recognize(piece, color, camera))]
+            if pieces and not parts:  # one lying on another of its color looks like a tall part
+                tall = _recognize(outline[:, 0], color, camera, layers=2)
+                parts = [replace(tall, score=min(tall.score, CLEAR_SCORE - 0.01))] if tall else []
+                found += [replace(p, sure=False) for p in parts]
+            else:
+                found += [replace(p, sure=len(pieces) == 1) for p in parts]
     return found
 
 
@@ -220,7 +223,8 @@ def _surface(camera: Camera, pixel) -> tuple[bool, float]:
     return on_belt, BELT_TOP if on_belt else 0.0
 
 
-def _silhouette(shape: str, x, y, yaw, bottom: float, camera: Camera) -> np.ndarray:
+def _silhouette(shape: str, x, y, yaw, bottom: float, camera: Camera,
+                layers: int = 1) -> np.ndarray:
     """The outline that a part would have in the image."""
     if shape == "cube":
         angles, radius = yaw + np.pi / 4 + np.arange(4) * np.pi / 2, CUBE_HALF_WIDTH * np.sqrt(2)
@@ -228,7 +232,7 @@ def _silhouette(shape: str, x, y, yaw, bottom: float, camera: Camera) -> np.ndar
         angles, radius = np.arange(32) * np.pi / 16, CYLINDER_RADIUS
     ring = np.stack([x + radius * np.cos(angles), y + radius * np.sin(angles)], axis=1)
     corners = [np.column_stack([ring, np.full(len(ring), z)])
-               for z in (bottom, bottom + 2 * PART_HALF_HEIGHT)]
+               for z in (bottom, bottom + 2 * PART_HALF_HEIGHT * layers)]
     return cv2.convexHull(camera.to_pixels(np.vstack(corners)).astype(np.float32))[:, 0]
 
 
@@ -255,8 +259,13 @@ def _split_touching(outline: np.ndarray, camera: Camera) -> list[np.ndarray]:
     return [pixels[labels[:, 0] == i] for i in range(count)]
 
 
-def _recognize(points: np.ndarray, color: str, camera: Camera) -> Detection | None:
-    """Work out which shape, where, best explains a blob."""
+def _recognize(points: np.ndarray, color: str, camera: Camera,
+               layers: int = 1) -> Detection | None:
+    """Work out which shape, where, best explains a blob.
+
+    With two `layers`, the upper part is reported where it would seem to be if it were lying on
+    the surface, as for a part on one of another color. The robot finds out when it gets close.
+    """
     hull = cv2.convexHull(points.astype(np.float32))[:, 0]
     origin = np.floor(hull.min(axis=0)) - 12
     size = np.ceil(hull.max(axis=0) - origin).astype(int) + 12
@@ -265,12 +274,13 @@ def _recognize(points: np.ndarray, color: str, camera: Camera) -> Detection | No
     seen, center = _fill(hull, origin, size)
     on_belt, bottom = _surface(camera, center)
     # Seen from an angle, a part's outline is centered on its middle height.
-    middle = bottom + PART_HALF_HEIGHT
+    middle = bottom + PART_HALF_HEIGHT * layers
     x, y = camera.to_plane(center, middle)
     best: tuple | None = None
     options = [("cylinder", 0.0)] + [("cube", np.radians(a)) for a in range(0, 90, 5)]
     for shape, yaw in options:
-        model, model_center = _fill(_silhouette(shape, x, y, yaw, bottom, camera), origin, size)
+        model, model_center = _fill(_silhouette(shape, x, y, yaw, bottom, camera, layers),
+                                    origin, size)
         score = (seen & model).sum() / max((seen | model).sum(), 1)
         if best is None or score > best[0]:
             best = (score, shape, model_center)
@@ -278,6 +288,10 @@ def _recognize(points: np.ndarray, color: str, camera: Camera) -> Detection | No
     score, shape, model_center = best
     correction = camera.to_plane(center, middle) - camera.to_plane(model_center, middle)
     x, y = x + correction[0], y + correction[1]
+    if layers > 1:
+        eye, top = camera.position, bottom + 2 * PART_HALF_HEIGHT
+        x, y = eye[:2] + (np.array([x, y]) - eye[:2]) * (eye[2] - top) / (
+            eye[2] - top - 2 * PART_HALF_HEIGHT)
     if score < MIN_SCORE or (on_belt and y < VISIBLE_Y):
         return None
     return Detection(color, shape, float(x), float(y), bool(on_belt), float(score))
@@ -328,6 +342,7 @@ class Tracker:
         # Parts that were lost and found again. They may have been mixed up with a similar part,
         # so what was known about them, such as damage, has to be checked again.
         self.refound: set[str] = set()
+        self.certain: set[str] = set()  # those of them that cannot be another part
         self._lost: dict[str, tuple[SeenPart, float]] = {}  # and how far away each may be
         self._missed: dict[str, int] = {}
         self._next = 1
@@ -353,8 +368,16 @@ class Tracker:
         found_again = {part_id: missing[part_id][0] for part_id in found.values()}
         for place, part_id in found.items():
             matched[rest[place]] = part_id
-            self._lost.pop(part_id, None)
             self.refound.add(part_id)
+            # It came off the cup. No new parts appear on the table, so if nothing else of its
+            # color is missing or turned up there, it is the same one.
+            color = missing[part_id][0].color
+            if (part_id in self._lost and missing[part_id][1] == np.inf
+                    and not sightings[rest[place]].on_belt
+                    and sum(p.color == color for p, _ in missing.values()) == 1
+                    and sum(sightings[i].color == color for i in rest) == 1):
+                self.certain.add(part_id)
+            self._lost.pop(part_id, None)
         for i, sighting in enumerate(sightings):
             if i not in matched:
                 matched[i] = f"p{self._next}"
@@ -388,6 +411,7 @@ class Tracker:
         self.parts.pop(part_id, None)
         self._missed.pop(part_id, None)
         self.refound.discard(part_id)
+        self.certain.discard(part_id)
 
     def correct_shape(self, part: SeenPart) -> None:
         """Seen from close by, a part has the other shape. It may also be another part, so what
@@ -395,6 +419,7 @@ class Tracker:
         other = "cylinder" if part.shape == "cube" else "cube"
         self.parts[part.id] = replace(part, shape=other, sure=True, seen_close=True)
         self.refound.add(part.id)
+        self.certain.discard(part.id)
 
     def lose(self, part: SeenPart, within: float = NUDGE) -> None:
         """A part is not where it should be. It keeps its id if it turns up again."""
@@ -416,7 +441,13 @@ def _same(sighting: SeenPart, part: SeenPart, time: float) -> float | None:
               and beside and y - 0.14 < sighting.y < y + 0.02)
     # When a part is taken from the queue, those behind it move up.
     moved_up = part.on_belt and not part.speed and beside and y - 0.02 < sighting.y < y + 0.14
-    if not (distance < allowed or queued or moved_up):
+    # The belt changed speed since: the part is somewhere between where the old and the new speed
+    # would have taken it.
+    ridden = sorted(part.y + v * (sighting.seen_at - part.seen_at)
+                    for v in (part.speed, sighting.speed))
+    new_speed = (part.speed and sighting.speed and beside
+                 and ridden[0] - 0.02 < sighting.y < ridden[1] + 0.02)
+    if not (distance < allowed or queued or moved_up or new_speed):
         return None
     # Squares, so that two parts that both moved up a little beat one that moved up a lot:
     # parts in a queue keep their order.

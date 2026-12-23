@@ -31,6 +31,8 @@ from starlette.routing import Mount, Route, WebSocketRoute
 from starlette.staticfiles import StaticFiles
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
+from workcell.ai import AIError
+from workcell.ai_planner import MAX_PLAN, preview
 from workcell.bench import INSTRUCTIONS
 from workcell.chaos import FAULTS
 from workcell.demos import DEMOS
@@ -62,6 +64,7 @@ class Session:
         self._listener = listener
         self._recordings = recordings
         self._hearing: asyncio.Task | None = None
+        self._previewing: asyncio.Task | None = None
         self._replaying = False
         self._ready = asyncio.Event()  # the page has dealt with the last message
         self._ready.set()
@@ -70,6 +73,7 @@ class Session:
         self._requests: dict[str, Callable[[dict], Any]] = {
             "next": lambda r: self._ready.set(),
             "plan": self._plan,
+            "preview": self._preview,
             "run": self._run,
             "change": lambda r: live.change(_instruction(r)),
             "answer": lambda r: live.answer(_instruction(r)),
@@ -107,7 +111,7 @@ class Session:
         except (WebSocketDisconnect, json.JSONDecodeError):
             pass
         finally:
-            for task in (sending, self._hearing):
+            for task in (sending, self._hearing, self._previewing):
                 if task:
                     task.cancel()
                     with contextlib.suppress(asyncio.CancelledError, WebSocketDisconnect,
@@ -127,6 +131,25 @@ class Session:
             return {"question": unclear.question, "text": text, "answers": unclear.answers}
         except Refused as refusal:
             return {"refused": str(refusal), "text": text}
+
+    def _preview(self, request: dict) -> None:
+        """Ask the AI for its plan. That costs one call and takes seconds, so the answer comes
+        later. Nothing moves."""
+        if self._previewing and not self._previewing.done():
+            raise ValueError("the AI is still thinking about the last plan")
+        self._previewing = asyncio.create_task(self._ask_for_a_plan(_instruction(request)))
+
+    async def _ask_for_a_plan(self, text: str) -> None:
+        answer: dict[str, Any] = {"text": text, "ai": True}
+        try:
+            answer["plan"] = await asyncio.to_thread(preview, text)
+        except Refused as refusal:
+            answer["refused"] = str(refusal)
+        except AIError as problem:
+            answer["problem"] = f"No plan: {problem}."
+        except Exception as problem:  # the job can still be started without a plan
+            answer["problem"] = f"No plan: {problem}"
+        await self._socket.send_text(json.dumps({"previewed": answer}))
 
     def _hear(self, request: dict) -> None:
         """Turn a recording into text. That takes seconds, so the answer comes later. The page
@@ -164,7 +187,11 @@ class Session:
     def _run(self, request: dict) -> None:
         self._replaying = False
         self._live.playing = True
-        self._live.instruct(_instruction(request), ai=request.get("ai") is True)
+        text, plan = _instruction(request), request.get("plan") or []
+        if not isinstance(plan, list) or len(plan) > MAX_PLAN or not all(
+                isinstance(step, str) and len(step) <= MAX_INSTRUCTION for step in plan):
+            raise ValueError("that is not a plan")
+        self._live.instruct(text, ai=request.get("ai") is True, plan=plan)
 
     def _play(self, request: dict) -> None:
         if self._replaying:

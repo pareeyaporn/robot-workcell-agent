@@ -32,7 +32,7 @@ from workcell.chaos import FAULTS, ChaoticWorkcell
 from workcell.inspection import InspectionError, Verdict, check_close_up
 from workcell.kinematics import MAX_JOINT_SPEED, N_JOINTS, Kinematics
 from workcell.log import EventLog
-from workcell.offline_planner import OfflinePlanner
+from workcell.offline_planner import OfflinePlanner, Refused
 from workcell.safety import Shield
 from workcell.scene import Part, Workcell
 from workcell.skills import Robot
@@ -442,6 +442,27 @@ def run_instruction(planner, instruction: Instruction, seed: int, log: EventLog 
 # --- command line ---------------------------------------------------------------------
 
 
+def plan_first(planner, instruction: str) -> tuple[Any, dict]:
+    """Ask the AI for its plan, as the dashboard can. Returns a planner that keeps to it, and
+    what to note about it. Everything the AI says no to is not started."""
+    from workcell.ai import AIError
+    from workcell.ai_planner import preview
+
+    tokens: dict[str, int] = {}
+    note: dict = {"plan": [], "plan_refused": None}
+    began = time.perf_counter()
+    try:
+        note["plan"] = planner.agreed = preview(
+            instruction, planner._client, planner.model, planner.effort, tokens)
+    except Refused as refusal:
+        note["plan_refused"], planner.agreed = str(refusal), []
+    except AIError as problem:
+        note["plan_problem"], planner.agreed = str(problem), []
+    note |= {"plan_seconds": round(time.perf_counter() - began, 1),
+             "plan_cost_dollars": round(cost(planner.model, tokens), 5)}
+    return planner, note
+
+
 def main(arguments: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m workcell.bench", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -458,6 +479,8 @@ def main(arguments: list[str] | None = None) -> int:
                         help="with --ai: start nothing new after spending this much (default 2)")
     parser.add_argument("--ai-inspection", action="store_true",
                         help="let the AI judge the close-ups of instructions or requests too")
+    parser.add_argument("--plan-first", action="store_true", help="with requests --ai: have the "
+                        "AI show its plan first, then keep to it. Refused plans are not started")
     parser.add_argument("--belt", action="store_true", help="close-ups on the moving belt")
     parser.add_argument("--harder", action="store_true",
                         help="close-ups with stains, dents and harmless marks")
@@ -471,6 +494,9 @@ def main(arguments: list[str] | None = None) -> int:
     kind = "ai" if args.ai else "offline"
     if args.ai_inspection:
         kind += "_with_ai_inspection" if args.ai else "_planner_with_ai_inspection"
+    if args.plan_first and not (args.ai and args.what == "requests"):
+        parser.error("--plan-first needs requests --ai")
+    kind += "_plan_first" * args.plan_first
     kind += "_belt" * args.belt + "_harder" * args.harder
     if args.what == "chaos":
         kind += f"_{args.fault or 'mixed'}_{round(100 * args.level)}"
@@ -551,6 +577,16 @@ def main(arguments: list[str] | None = None) -> int:
                          "word_errors": word_errors(instruction.text, heard.written)}
                 instruction = replace(instruction, text=heard.text)
                 result, problems = run(planner, instruction, seed, log, inspector)
+            elif args.plan_first:
+                planner, extra = plan_first(planner, instruction.text)
+                total += extra["plan_cost_dollars"]
+                if extra["plan_refused"]:
+                    result = JobResult(ok=True, summary=extra["plan_refused"], refused=True,
+                                       parts=[], steps=0, seconds=0.0)
+                    problems = ["did nothing, although this can be done"] * (
+                        instruction.problems is not None)
+                else:
+                    result, problems = run(planner, instruction, seed, log, inspector)
             else:
                 result, problems = run(planner, instruction, seed, log, inspector)
             total += cost(planner.model, result.tokens) if args.ai else 0.0

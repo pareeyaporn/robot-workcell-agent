@@ -223,6 +223,8 @@ function card(html) {
 
 function answered(reply) {
   if (reply.heard) return heard(reply.heard);
+  if (reply.previewed) return previewed(reply.previewed);
+  if (reply.problem && asked?.thinking) return previewed({text: asked.text, problem: reply.problem});
   if (reply.problem) {
     said = `<b>That did not work</b><p>${esc(reply.problem)}</p>`; hearing = false; talkState();
   } else if (reply.question) {
@@ -233,13 +235,31 @@ function answered(reply) {
     unclear = null; said = `${spokenText(reply.text)}<b>Not started</b><p>${esc(reply.refused)}</p>`; say(reply.refused);
   } else {
     unclear = null; asked = reply;
-    const plan = reply.ai ? `<p>The AI decides each step as it goes, so there is no list to show first. ` +
+    const plan = reply.ai ? `<p>The AI decides each step as it goes. It can show you its plan first, for the price of one more call. ` +
       `Every motion still has to pass the safety shield.</p><p>Its calls are billed to your Claude developer ` +
       `account: about 4 cents per instruction when measured, plus the close-ups.</p>` :
       `<p>Nothing moves until you press Start.</p><ol>${reply.plan.map(s => `<li>${esc(s)}</li>`).join("")}</ol>`;
     const voice = spoken?.text === reply.text;
     card(`${voice ? iHeard() : ""}<h2>${reply.ai ? "Let the AI plan this?" : "Here is the plan"}</h2>${plan}<div class="do">` +
-      `<button class="go" data-do="start">Start</button>${voice ? FIX : '<button data-do="cancel">Cancel</button>'}</div>`);
+      `<button class="go" data-do="start">Start</button>${reply.ai ? '<button data-do="preview">Show its plan first</button>' : ""}${voice ? FIX : '<button data-do="cancel">Cancel</button>'}</div>`);
+  }
+  if (now.board) show();
+}
+
+// The AI's plan arrives seconds after asking for it. By then the card may be gone.
+function previewed(reply) {
+  if (!asked?.thinking || asked.text !== reply.text) return;
+  const start = `<div class="do"><button class="go" data-do="start">Start</button><button data-do="cancel">Cancel</button></div>`;
+  if (reply.refused) {
+    asked = null; card("");
+    said = `<b>The AI would not do this</b><p>${esc(reply.refused)}</p>`; say(reply.refused);
+  } else if (reply.problem) {
+    asked = {text: reply.text, ai: true};
+    card(`<h2>No plan to show</h2><p>${esc(reply.problem)}</p><p>You can still let the AI start without one.</p>${start}`);
+  } else {
+    asked = reply;
+    card(`<h2>Here is the AI's plan</h2><p>It has not looked yet, so it may adapt when it sees the parts. Nothing moves ` +
+      `until you press Start.</p><ol>${reply.plan.map(s => `<li>${esc(s)}</li>`).join("")}</ol>${start}`);
   }
   if (now.board) show();
 }
@@ -264,8 +284,14 @@ function finishCard(board) {
 $("card").onclick = ({target}) => {
   const what = target.dataset.do;
   if (!what) return;
+  if (what === "preview") {
+    byVoice = !!spoken; spoken = null; asked.thinking = true;
+    send("preview", {text: asked.text});
+    return card(`<h2>The AI is making a plan</h2><p>This takes a few seconds. Nothing moves.</p><div class="do"><button data-do="cancel">Cancel</button></div>`);
+  }
   card("");
-  if (what === "start") { opened.clear(); byVoice = !!spoken; send("run", {text: asked.text, ai: asked.ai}); }
+  if (what === "start") { opened.clear(); byVoice = !!spoken || (byVoice && !!asked.plan && asked.ai);
+    send("run", {text: asked.text, ai: asked.ai, ...(asked.ai && asked.plan ? {plan: asked.plan} : {})}); }
   if (what === "change" || what === "answer") { byVoice = true; send(what, {text: spoken.text}); }
   if (what === "put_down") send("put_down", {bin: spoken.text.toLowerCase() === "reject" ? "reject" : spoken.text});
   if (what === "fix") { $("text").value = spoken.text; $("text").focus(); $("text").select(); }

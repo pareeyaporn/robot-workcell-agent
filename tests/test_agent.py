@@ -6,14 +6,14 @@ from types import SimpleNamespace as Fake
 import pytest
 
 from workcell import ai_planner, offline_planner, tools
-from workcell.ai import AIInspector
+from workcell.ai import AIError, AIInspector
 from workcell.ai_planner import AIPlanner
 from workcell.bench import INSTRUCTIONS, run_instruction
 from workcell.inspection import InspectionError
 from workcell.log import EventLog
 from workcell.offline_planner import NotUnderstood, OfflinePlanner, parse_instruction
 from workcell.scene import Workcell
-from workcell.skills import Robot
+from workcell.skills import Robot, SkillResult
 from workcell.tools import TOOLS, Toolbox, run_job
 
 
@@ -190,3 +190,39 @@ def test_ai_inspector():
     assert not result.ok and result.error == "inspection_failed"
     with pytest.raises(InspectionError):
         arm.inspector(arm.close_up)  # the stand-in has no more answers: a refusal
+
+
+@pytest.mark.parametrize(("same", "then"), [(True, "scratch"), (False, None)])
+def test_a_dropped_part_stays_damaged_if_it_is_surely_the_same(same, then):
+    """It can land with the damage facing down."""
+    box = Toolbox(robot())
+    box.call("look")
+    part = next(iter(box.parts.values()))
+    part.defect = "scratch"
+    seen = {**box.seen[part.id], "refound": True, **({"same_part": True} if same else {})}
+    box.robot.look = lambda: SkillResult(True, details={"parts": [seen]})
+    box.call("look")
+    assert part.defect == then
+    part.defect = "none"  # but a good part can have been damaged by the fall
+    box.call("look")
+    assert part.defect is None
+
+
+def test_the_ai_shows_its_plan_and_then_keeps_to_it():
+    model = FakeModel(json.dumps({"steps": ["Look", " ", "Red ones to A"], "refusal": ""}))
+    plan = ai_planner.preview("tidy up", model, "test-model", "low")
+    assert plan == ["Look", "Red ones to A"] and len(model.requests) == 1
+    assert "tools" not in model.requests[0]  # so it cannot move anything
+    planner = fake_planner([REPORT], agreed=plan)
+    assert run_job(planner, "tidy up", robot()).ok
+    first = planner._client.requests[0]["messages"][0]["content"]
+    assert first.startswith("tidy up") and "- Red ones to A" in first
+
+
+def test_the_ai_can_refuse_or_fail_to_plan():
+    no = FakeModel(json.dumps({"steps": [], "refusal": "It could hurt someone."}))
+    with pytest.raises(offline_planner.Refused, match="hurt"):
+        ai_planner.preview("throw it", no, "test-model")
+    for bad in ("not json", "{}", json.dumps({"steps": [], "refusal": ""})):
+        with pytest.raises(AIError):
+            ai_planner.preview("tidy up", FakeModel(bad), "test-model")

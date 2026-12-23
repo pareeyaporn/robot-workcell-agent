@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 
 from workcell import ai
 from workcell.layout import COLORS, SHAPES
+from workcell.offline_planner import Refused
 from workcell.tools import Toolbox
 
 MAX_STEPS = 60
+MAX_PLAN = 8  # sentences in a plan that is shown first
 
 SYSTEM_PROMPT = f"""\
 You run a small robot workcell. An operator gives you an instruction, and you carry it out \
@@ -51,6 +54,46 @@ tools. Do not do part of it first.
 Take every number in your report from its tally, and say so if a part is lost.
 - Finish with report."""
 
+PREVIEW_PROMPT = SYSTEM_PROMPT + f"""
+
+This time, do not carry it out. The operator wants to see your plan before anything moves. You \
+have not looked yet, so you do not know which parts there are. Write the steps that you would \
+take, at most {MAX_PLAN}, each one short sentence in plain words, such as "Inspect every blue \
+part" or "Put the damaged ones in reject". If the instruction can be read in more than one way, \
+make the first step say which reading you chose. If you would refuse it, give no steps and say \
+why in refusal; otherwise leave refusal empty."""
+
+PREVIEW_SCHEMA = {
+    "type": "object",
+    "properties": {"steps": {"type": "array", "items": {"type": "string"}},
+                   "refusal": {"type": "string"}},
+    "required": ["steps", "refusal"],
+    "additionalProperties": False,
+}
+
+
+def preview(instruction: str, client=None, model: str | None = None,
+            effort: str | None = None, tokens: dict | None = None) -> list[str]:
+    """The AI's plan in a few sentences, before anything moves. One call, which is billed.
+
+    Raises Refused if the AI would not do it, or AIError. What it used is written to `tokens`.
+    """
+    response = ai.ask(client or ai.make_client(), model=model or ai.planner_model(),
+                      effort=effort or ai.planner_effort(), system=PREVIEW_PROMPT,
+                      schema=PREVIEW_SCHEMA, messages=[{"role": "user", "content": instruction}])
+    if tokens is not None:
+        tokens.update(ai.usage_of(response))
+    try:
+        said = json.loads("".join(b.text for b in response.content if b.type == "text"))
+        steps, refusal = [str(s).strip() for s in said["steps"]], str(said["refusal"]).strip()
+    except (ValueError, KeyError, TypeError) as error:
+        raise ai.AIError("the AI gave no plan that could be read") from error
+    if refusal:
+        raise Refused(refusal)
+    if not any(steps):
+        raise ai.AIError("the AI gave no plan that could be read")
+    return [s for s in steps if s][:MAX_PLAN]
+
 
 class AIPlanner:
     """An LLM that plans step by step with the tools. Calls are billed to the user's account."""
@@ -58,10 +101,11 @@ class AIPlanner:
     name = "ai"
 
     def __init__(self, client=None, model: str | None = None, effort: str | None = None,
-                 max_steps: int = MAX_STEPS):
+                 max_steps: int = MAX_STEPS, agreed: Sequence[str] = ()):
         self.model = model or ai.planner_model()
         self.effort = effort or ai.planner_effort()
         self.max_steps = max_steps
+        self.agreed = agreed  # the plan that the operator saw first and started
         self._client = client or ai.make_client()
         self.thinking_seconds = 0.0
         self.tokens: dict[str, int] = {}
@@ -69,7 +113,10 @@ class AIPlanner:
     def run(self, instruction: str, toolbox: Toolbox) -> str | None:
         """Returns None when the model finished the job, or what stopped it."""
         self.thinking_seconds, self.tokens = 0.0, {}
-        messages: list[dict] = [{"role": "user", "content": instruction}]
+        plan = "\n".join(f"- {step}" for step in self.agreed)
+        messages: list[dict] = [{"role": "user", "content": instruction + (
+            f"\n\nBefore the start, you showed the operator this plan, and they agreed to it. Keep "
+            f"to it, as far as the parts you find allow:\n{plan}" if plan else "")}]
         steps = 0
         while steps < self.max_steps:
             try:

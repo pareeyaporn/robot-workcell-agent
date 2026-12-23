@@ -112,10 +112,11 @@ class LiveCell:
         with self._lock:
             self._jobs.append(("home",))
 
-    def instruct(self, instruction: str, ai: bool = False) -> None:
-        """Have a planner carry out an instruction. With `ai`, calls are billed."""
+    def instruct(self, instruction: str, ai: bool = False, plan: Sequence[str] = ()) -> None:
+        """Have a planner carry out an instruction. With `ai`, calls are billed, and it keeps to
+        the `plan` that it showed before, if any."""
         with self._lock:
-            self._jobs.append(("instruct", instruction, ai))
+            self._jobs.append(("instruct", instruction, ai, *([tuple(plan)] if plan else [])))
 
     def change(self, instruction: str) -> None:
         """Change the instruction of the job that is running. The arm finishes its step first."""
@@ -269,14 +270,15 @@ class LiveCell:
         finally:
             self._doing = self._step = None
 
-    def _carry_out(self, robot: Robot, instruction: str, ai: bool) -> str:
+    def _carry_out(self, robot: Robot, instruction: str, ai: bool,
+                   plan: Sequence[str] = ()) -> str:
         """Run a planner from instruction to report. Returns a line for the list of jobs."""
         planner: Planner = OfflinePlanner()
         robot.inspector, robot.close_up = check_close_up, None
         if ai:
             from workcell.ai import AIInspector
             from workcell.ai_planner import AIPlanner
-            planner, robot.inspector = AIPlanner(), AIInspector()
+            planner, robot.inspector = AIPlanner(agreed=plan), AIInspector()
         path = self._recorder = self._job = None
         if self._save_to:
             path = self._save_to / f"{datetime.now():%Y-%m-%d_%H-%M-%S}" / "job.jsonl"
