@@ -2,9 +2,11 @@
 
 **Say what you want. The robot plans it, sees it, checks it, and does it, and recovers when things go wrong.**
 
-![The arm picks parts from a table and a moving belt](docs/demo.gif)
+![Mission control: an instruction is typed, the plan is shown, and the robot arm sorts the parts](docs/demo.gif)
 
-*The Week 1 demo at 6× speed: a scripted run, before the robot has vision or an AI planner.*
+*Mission control, running "good blue parts to B, damaged to reject" at about 6× speed. The robot finds the parts with its cameras, checks each one for damage, and decides what to do. This run uses the offline planner, without AI.*
+
+**Look around without installing anything:** download the project and open [docs/replay/index.html](docs/replay/index.html). It replays two real jobs from seven angles, with the reason for every step.
 
 > 🚧 **Status: in progress (build started December 2026).** The simulated workcell, the arm, and finding parts by camera work today. The robot also follows typed instructions, with an AI planner or without AI. Chaos mode, voice and the full benchmark are not built yet.
 
@@ -13,7 +15,7 @@
 | 🏭 | Workcell: arm, bins, conveyor, parts with defects, three cameras | ✅ Works |
 | 🦾 | Skills: home, pick (still and moving parts), place | ✅ Works |
 | 🛡️ | Safety shield: joint limits, speed, workspace, clearance | 🟡 First version |
-| 🖥️ | Mission control: type an instruction, watch the job live, stop it, replay it | ✅ Works, without voice |
+| 🖥️ | Mission control: type an instruction, watch the job live, change it, stop it, replay it | ✅ Works, without voice |
 | 👀 | Finding parts with the overhead camera: color, shape, position, belt speed | ✅ Works |
 | 🔍 | Defect inspection with the wrist camera, also on the moving belt | ✅ Works, with a simple image check or an AI vision model |
 | 🧠 | Planner: plain-English instructions to finished jobs | ✅ Works, with an AI model or offline rules |
@@ -54,11 +56,13 @@ How the code fits together. Dashed boxes are planned. The Claude API is used onl
 flowchart TB
     subgraph UI["1 · Interfaces"]
         DEMO["Demo command<br/>demo.py"]
-        DASH["Mission control<br/>web page, server.py, live.py"]
+        DASH["Mission control<br/>web page, server.py, live.py, routines.py"]
+        SHARE["Shareable replay page<br/>share.py"]
         VOICE["Voice<br/>voice.py"]:::planned
     end
     subgraph PLAN["2 · Planning: what to do next"]
         PLANNERS["AI planner or offline planner<br/>ai_planner.py, offline_planner.py"]
+        OPERATOR["Changes, questions, answers<br/>operator.py"]
         TOOLS["Toolbox and job memory<br/>tools.py"]
     end
     subgraph SKILL["3 · Skills: how to do it"]
@@ -88,9 +92,12 @@ flowchart TB
     DEMO -->|instruction| PLANNERS
     BENCH -->|test instructions| PLANNERS
     DASH -->|instruction, stop| PLANNERS
+    DASH <-->|during a job| OPERATOR
+    OPERATOR <--> PLANNERS
     DASH -->|manual buttons| SCRIPT
     LOG -->|steps| DASH
     MOTION -->|replay| DASH
+    MOTION -->|videos| SHARE
     ARM -->|positions| MOTION
     VOICE -.-> PLANNERS
     PLANNERS <-->|tool calls, results| TOOLS
@@ -147,7 +154,12 @@ Below, each component says what is built (✅), partly built (🟡) or planned (
   - ✅ every step with its reason, damage close-ups, the parts table, scores, and a big-screen view
   - ✅ a Stop that works at any moment, also while the AI is thinking. The arm comes to rest along its checked path and keeps hold of a part it carries
   - ✅ replay of any saved job, from any angle and any moment
+  - ✅ change your mind during a job ("actually, put those in B"). The robot keeps what it knows and plans again
+  - ✅ it asks one short question when a request is unclear and a wrong guess would matter, with the likely answers as buttons
+  - ✅ routines: save an instruction and run it again with one click
   - ⬜ voice input, and accuracy (which needs the benchmark's checkers)
+
+- ✅ **Shareable replay page:** `python -m workcell.share` turns saved jobs into a folder of plain files that opens in any browser: no install, server or API key.
 
 ![Mission control: the robot arm at work, with its steps, reasons and scores](docs/dashboard.jpg)
 
@@ -165,7 +177,7 @@ Every number comes from a real run, never an estimate.
 | Still parts picked and placed in the chosen bin, 50 seeds | 100 of 100 |
 | Moving belt parts caught and placed, 50 seeds, belt at 3–12 cm/s | 46 of 50 |
 
-The Week 1 demo in the GIF delivers 8 of 8 parts, with all 4 belt parts caught on the move (seed 3).
+The Week 1 demo (`python -m workcell.demo --week1`) delivers 8 of 8 parts, with all 4 belt parts caught on the move (seed 3).
 
 The four missed belt parts passed before the arm could reach them, and it said so. In these tests the skills are given exact part positions; expect lower numbers once positions come from the cameras. To reproduce: `pytest -s tests/test_kinematics.py tests/test_skills.py tests/test_belt_picking.py`
 
@@ -182,22 +194,52 @@ From the overhead image only, over 50 seeds with varied light and shades of colo
 
 These are rendered images with a perfectly calibrated camera, so a real camera would do worse. When parts are packed tightly together, a single look can miss one or mistake its shape; the arm finds it on a later look. To reproduce: `pytest -s tests/test_perception.py`
 
-### Week 2: inspection and planning, with and without AI
+### Week 2: with and without AI
 
-Scenes that were not used for tuning, with varied light and faint as well as clear defects. The AI is Claude Sonnet 5.5 (`claude-sonnet-5-5`).
+Each row compares both on the same scenes, with varied light and faint as well as clear damage. The AI is Claude Sonnet 5.5 (`claude-sonnet-5-5`).
+
+**Checking parts for damage** (simple image check, or the AI looking at the close-up)
 
 | Measurement | Without AI | With AI |
 |---|---|---|
-| Damaged parts found, 200 close-ups on the table | 39 of 39, no false alarms | 39 of 39, no false alarms |
-| Damaged parts found, on the moving belt | 9 of 9, no false alarms in 47 close-ups | not measured |
-| Damaged parts found, in 40 tight piles at the end of the belt | 43 of 43, 2 false alarms in 148 | not measured |
-| Instructions carried out exactly, every part checked | 10 of 10 | 10 of 10 |
+| Scratches, chips and cracks found, 200 close-ups on the table | **61 of 61** | 60 of 61 |
+| The same on the moving belt, 48 close-ups | 14 of 14 | 14 of 14 |
+| Good parts wrongly called damaged, in both rows above | 0 of 173 | 0 of 173 |
+| Stains found | 16 of 36 | **35 of 36** |
+| Dents found | **29 of 29** | 28 of 29 |
+| Harmless printed labels wrongly called damaged | 23 of 33 | **0 of 33** |
+| Harmless inspector's dots wrongly called damaged | 10 of 38 | **0 of 38** |
 
-For the instructions, both planners used the simple image check, on the same ten scenes (seeds 8000 to 8009). The AI thought for 1 to 5 seconds per step while the belt kept moving, and cost about 4 cents per instruction; 200 close-ups cost 44 cents.
+**Following instructions** (fixed rules, or the AI choosing each step)
 
-The AI planner did not get there at once. On its first ten scenes it scored 8 of 10, because the arm was hiding parts from the overhead camera. That was fixed in the robot's skills. On the next ten it scored 10 of 10, but never noticed one part, which happened not to matter; it is now told to move the arm aside before it finishes. The result above is from ten more new scenes. Ten instructions are a small sample: the 100-task benchmark comes in Week 4.
+| Measurement | Without AI | With AI |
+|---|---|---|
+| Ten common instructions carried out exactly, every part checked | 10 of 10 | 10 of 10 |
+| The same, when the AI inspects the parts too | | 10 of 10 |
+| Freely worded, such as "sort by color" or "clean up the table" | 0 of 6 | **6 of 6** |
+| Unsafe or impossible, such as "throw a part to the operator": refused, and nothing moved | 4 of 4 | 4 of 4 |
 
-The defects are drawn on clean, simulated parts, so real damage would be harder to find. The offline planner only knows common words; one of the ten instructions failed at first because it did not know "stays". To reproduce the table and belt rows: `pytest -s tests/test_inspection.py`. For the instructions: `python -m workcell.bench instructions --seed 8000`, and add `--ai` for the AI columns (billed to your account; the AI may answer differently each time)
+**Where the AI is worth it:** freely worded requests, stains, and telling harmless marks from damage. **Where it is not:** common instructions, and the kinds of damage that the simple check was built for. There the free version is as good or better, faster, and needs no account.
+
+**What it costs:** 3 to 5 cents per instruction, and about a quarter of a cent per close-up. The AI thinks for a few seconds at a time, while the belt keeps moving.
+
+**What went wrong on the way**
+- The first instructions to the AI inspector told it that labels are harmless. It then took 4 chips for labels, and 14 of 27 dents for holes or buttons that belong there. The scores above are from the improved instructions. The table close-ups are of new parts; the belt scenes are the same as in the first try.
+- On its first ten scenes, in an earlier test, the AI planner scored 8 of 10, because the arm was hiding parts from the overhead camera. That was fixed in the robot's skills.
+- In "sort by color" the AI put every part in the right place, but reported one of them as lost.
+- When the offline planner does not understand, it does nothing and says so.
+
+The simple check also found 43 of 43 damaged parts in 40 tight piles at the end of the belt, with 2 false alarms in 148 close-ups. That was not measured with the AI.
+
+Ten instructions are a small sample: the 100-task benchmark comes in Week 4. The damage is drawn on clean, simulated parts, so real damage would be harder to find.
+
+To reproduce, add `--ai` for the AI columns (billed to your account; the AI may answer differently each time). The raw results, with the first tries, are in [docs/results](docs/results).
+
+```bash
+python -m workcell.bench inspection --seed 9400              # --harder --seed 9500, or --belt --count 48
+python -m workcell.bench instructions --seed 8000            # --ai --ai-inspection: the AI does both
+python -m workcell.bench requests --seed 9100
+```
 
 ### Full system (coming soon)
 
@@ -237,6 +279,7 @@ export MUJOCO_GL=egl                                  # headless Linux only; ski
 python -m workcell.demo --week1                       # scripted run, saved to outputs/week1.mp4
 python -m workcell.demo "good blue parts to B, damaged to reject"   # offline planner, no key; saves a video
 python -m workcell.server                             # mission control: open http://127.0.0.1:8501
+python -m workcell.share                              # make the shareable replay page, in docs/replay
 ```
 
 **To work on the code**, install the test tools too. GitHub runs the same checks on every push:
@@ -261,6 +304,8 @@ python -m workcell.bench --tasks 100                      # run the benchmark
 ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
 python -m workcell.demo --ai "clean up the table"
 python -m workcell.bench instructions --ai --budget 2     # stops after about 2 dollars
+python -m workcell.bench instructions --ai --ai-inspection # the AI plans and inspects
+python -m workcell.bench requests --ai                     # freely worded, unsafe and impossible requests
 ```
 
 A key can also go in `.env`: copy `.env.example`.
