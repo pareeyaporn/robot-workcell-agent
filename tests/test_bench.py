@@ -1,9 +1,11 @@
+import json
 from types import SimpleNamespace
 
 import pytest
 
+from workcell import bench
 from workcell.bench import INSTRUCTIONS, REQUESTS, check_tally, run_instruction, run_request
-from workcell.offline_planner import OfflinePlanner
+from workcell.offline_planner import OfflinePlanner, Refused
 from workcell.scene import Workcell
 from workcell.skills import Robot
 from workcell.tools import JobResult, run_job
@@ -75,3 +77,18 @@ def test_the_count_is_right_when_the_belt_is_full(seed):
         n: goals.get(p.color) for n, p in cell.truth_parts.items()}
     assert not check_tally(cell, result) and "lost" not in result.tally
     cell.close()
+
+
+def test_a_refused_plan_is_never_started(tmp_path, monkeypatch, capsys):
+    from workcell import ai, ai_planner
+
+    def preview(instruction, client, model, effort, tokens):
+        tokens.update(input=1000, output=100)
+        raise Refused("no")
+
+    monkeypatch.setattr(ai, "make_client", lambda: None)
+    monkeypatch.setattr(ai_planner, "preview", preview)
+    bench.main(["requests", "--ai", "--plan-first", "--only", "1", "7", "--out", str(tmp_path)])
+    report = json.loads((tmp_path / "requests_ai_plan_first.json").read_text())
+    assert [j["right"] for j in report["jobs"]] == [False, True]  # only the second is unsafe
+    assert report["cost_dollars"] > 0 and not any(j["steps"] for j in report["jobs"])
