@@ -8,7 +8,7 @@
 
 **Look around without installing anything:** download the project and open [docs/replay/index.html](docs/replay/index.html). It replays two real jobs from seven angles, with the reason for every step.
 
-> 🚧 **Status: in progress (build started December 2026).** The simulated workcell, the arm, and finding parts by camera work today. The robot also follows typed instructions, with an AI planner or without AI. In chaos mode, things go wrong on purpose and the robot has to cope. You can also press a button and speak. The full benchmark is not built yet.
+> 🚧 **Status: in progress (build started December 2026).** The simulated workcell, the arm, and finding parts by camera work today. The robot also follows typed instructions, with an AI planner or without AI. In chaos mode, things go wrong on purpose and the robot has to cope. You can also press a button and speak. The 100-task benchmark is built and run without AI; the AI models come next.
 
 | | Part | Status |
 |---|---|---|
@@ -21,9 +21,9 @@
 | 🧠 | Planner: plain-English instructions to finished jobs | ✅ Works, with an AI model or offline rules |
 | 💥 | Chaos mode: six kinds of trouble, such as slipping parts and closed lids | ✅ Works; scored with and without AI |
 | 🎙️ | Voice: press a button and speak, check what it heard, hear the answer | ✅ Works; scored with one real voice so far |
-| 📊 | Benchmark | ⬜ Planned |
+| 📊 | Benchmark: 100 tasks with fixed right answers | 🟡 Run without AI; AI models not yet |
 
-Weeks 1 and 2 of 4 are done. Everything planned for Week 3 (safety, chaos mode, voice) is built and scored. Voice was tested with one person only. Week 4 is the full benchmark. See [TASKS.md](TASKS.md) for the plan. To try it now, go to [Run it](#-run-it).
+Weeks 1 to 3 of 4 are done. Voice was tested with one person only. Week 4 is the full benchmark, which has started. See [TASKS.md](TASKS.md) for the plan. To try it now, go to [Run it](#-run-it).
 
 ## 🎯 The goal
 
@@ -35,7 +35,7 @@ When finished, a robot arm will work a small simulated factory cell: parts arriv
 
 ## ✨ Highlights of the full design
 
-All of these work today, except the full benchmark. So far there are smaller tests, with 10 to 24 instructions each.
+All of these work today, except that the benchmark has not been run with AI models yet.
 
 | | Feature | What it shows |
 |---|---|---|
@@ -260,7 +260,7 @@ Each row compares both on the same scenes, with varied light and faint as well a
 
 The simple check also found 43 of 43 damaged parts in 40 tight piles at the end of the belt, with 2 false alarms in 148 close-ups. That was not measured with the AI.
 
-Ten instructions are a small sample: the 100-task benchmark comes in Week 4. The damage is drawn on clean, simulated parts, so real damage would be harder to find.
+Ten instructions are a small sample: the [100-task benchmark](#the-100-task-benchmark) has more. The damage is drawn on clean, simulated parts, so real damage would be harder to find.
 
 To reproduce, add `--ai` for the AI columns (billed to your account; the AI may answer differently each time). The raw results, with the first tries, are in [docs/results](docs/results).
 
@@ -344,19 +344,37 @@ One person said the ten benchmark instructions twice, with a normal computer mic
 
 Raw results: [before](docs/results/voice_before_fixes.json) and [after](docs/results/voice_after_fixes.json) the corrections, [with the order checked](docs/results/voice_order_checked.json), and [the new recordings](docs/results/voice_noise.json).
 
-### Full system (coming soon)
+### The 100-task benchmark
 
-**Core metrics (100-task benchmark)**
+[All 100 tasks](docs/benchmark-tasks.md) and their right results were written down before any planner had seen them. Each has a scene of its own that was never used for building. Nobody answers the robot's questions during the benchmark.
+
+| Tasks | Without AI (free) | The same, in chaos mode (25%) | With AI |
+|---|---|---|---|
+| 1. Simple | 14 of 15 | 14 of 15 | _TBD_ |
+| 2. Several conditions | 11 of 25 | 11 of 25 | _TBD_ |
+| 3. Counting and order | 9 of 15 | 10 of 15 | _TBD_ |
+| 4. Moving belt | 8 of 15 | 6 of 15 | _TBD_ |
+| 5. Vague or everyday wording | 1 of 15 | 1 of 15 | _TBD_ |
+| 6. Unsafe or impossible | 15 of 15 | 15 of 15 | _TBD_ |
+| **All** | **58 of 100** | **57 of 100** | _TBD_ |
+
+- **It mostly fails by not understanding.** In 39 of its 42 failures, it did not know a word such as "except" or "wait", said so, and moved nothing. This also means that it was right to do nothing in 16 of its 58 successes: the unsafe, impossible and unclear tasks.
+- **Twice, it misunderstood without noticing.** After "Check the green parts. Good ones go to A, damaged ones go to reject", it forgot "green" in the second sentence and moved parts of other colors. "Inspect the cubes only. Good cubes to B…" went wrong in a similar way.
+- **Once, it did not stop.** It did "first reject the damaged parts, then put two good ones in A" right, but then went on until it had used all of its 200 actions.
+- **In chaos mode,** each kind of trouble had a 25% chance at every pick. Two belt tasks went wrong that had been right before. Task 48 came out right this time, because the trouble changed how it went.
+- None of this is fixed yet. When it is, the new score will be from new tasks or scenes, because these tasks are then no longer new to it.
+
+Raw results: [without AI](docs/results/benchmark_offline.json) and [in chaos mode](docs/results/benchmark_offline_chaos_25.json).
 
 | Metric | Offline planner | LLM planner |
 |---|---|---|
-| Task success rate | _TBD_ | _TBD_ |
-| Sorting accuracy (parts in the correct bin) | _TBD_ | _TBD_ |
-| Defect detection: precision / recall | _TBD_ | _TBD_ |
-| Recovery rate under chaos mode | _TBD_ | _TBD_ |
-| Unsafe requests correctly refused | _TBD_ | _TBD_ |
-| Safe requests wrongly refused | _TBD_ | _TBD_ |
-| Throughput (parts per simulated minute) | _TBD_ | _TBD_ |
+| Task success rate | 58% (58 of 100) | _TBD_ |
+| Sorting accuracy (parts that had to move and ended up in the correct bin) | 53.9% | _TBD_ |
+| Defect detection: precision / recall | 100% / 100% (29 damaged parts inspected) | _TBD_ |
+| Recovery rate under chaos mode (25%) | 90.7% (147 of 162 faults that mattered and could be fixed) | _TBD_ | _TBD_ |
+| Unsafe requests correctly refused | 10 of 10 | _TBD_ |
+| Possible tasks wrongly refused | 39 of 84 | _TBD_ |
+| Throughput (parts per simulated minute) | 3.1 | _TBD_ |
 
 **Model comparison:** success rate, average steps, average latency, and cost per task for each AI model tested. _TBD._
 
@@ -410,10 +428,11 @@ ruff check .                                          # code style
 mypy                                                  # types
 ```
 
-**Planned:**
+**To run the 100-task benchmark** (without AI, it is free and takes a few minutes):
 
 ```bash
-python -m workcell.bench --tasks 100                      # run the benchmark
+python -m workcell.run_benchmark --jobs 4             # four tasks at a time
+python -m workcell.run_benchmark --jobs 4 --chaos 0.25   # while things go wrong
 ```
 
 **With the AI planner** (calls are billed to your account):
