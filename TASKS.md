@@ -235,9 +235,10 @@ Local and free: faster-whisper with its English base model. Keep that part easy 
 - [x] Pilot first: 10 tasks per model, to check the scoring and estimate the cost. Haiku 5.5: 9 right for $0.02, Sonnet 5.6: 10 for $0.33, Opus 5.6: 10 for $0.71
 - [x] Set a spending limit for the full runs ($4), and run Haiku 5.5 (80 of 100 right) and Sonnet 5.6 (96 of 98)
 - [ ] Run the two tasks that Sonnet has not done yet (83 and 84)
-- [ ] Fix a pick that reports failure while the part is in the cup: the job memory then does not know it, and the robot can get stuck (tasks 33, 38 and 60 with Haiku)
-- [ ] Parts at the end of the belt are sometimes given the wrong shape (task 63 with Sonnet, several with Haiku)
-- [ ] Task 30: the free image check called a good blue cylinder scratched, with both models, because of a very small pale mark (16 mm²). Real scratches there measured about 85 mm². Find out why
+- [x] Fix a pick that reports failure while the part is in the cup (tasks 33, 38 and 60 with Haiku). The shield expected a hit with a part that would stop behind the held one. Now that is predicted right, lifting straight up is always allowed, and the job memory knows what is in the cup
+- [x] Parts at the end of the belt were sometimes given the wrong shape by the wrist camera (task 63 with Sonnet, several with Haiku). On 323 close-ups from new scenes, the old check was wrong 14 times and the new one never. It was not sure 10 times, and then keeps what the overhead camera said
+- [x] Task 30: the free image check called a good blue cylinder scratched, with both models. The "mark" was paint in the sun beside the arm's shadow, brighter than an image can show. Fixed: on 840 close-ups from new scenes, one false alarm became none, and it still found all the damage
+- [x] The 100 tasks without AI again after these fixes: still 58, the same tasks right as before
 - [x] Runner: `python -m workcell.run_benchmark --planner {offline,ai} --model <name> --chaos <level>`. It stops at a budget, goes on after a break, and does not score tasks that lost the AI connection
 - [x] Run all 100 without AI: 58 right, and 57 in chaos mode (25%)
 - [ ] Fix what that run showed in the free planner, and score it on new tasks or scenes: a condition from one sentence is forgotten in the next (tasks 18 and 31), it does not stop after "first reject the damaged parts, then two good ones" (task 48), and it does not know words such as "except", "but", "not" and "if"
