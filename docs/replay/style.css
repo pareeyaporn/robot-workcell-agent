@@ -107,3 +107,6 @@ form #keep{min-height:44px}button:disabled{opacity:.45;cursor:default}
 .shared #stage .main.wide{cursor:default}a.button{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:var(--raise);color:var(--ink);text-decoration:none}a.button:hover{border-color:var(--soft)}
 @media(max-width:520px){#angles{font-size:0}#angles::after{content:"Views";font-size:15px}}
 .shared #job{flex:0 1 340px}.shared #clock{min-width:92px;text-align:right;color:var(--soft)}.shared #steps .note{padding:8px;font-size:14px;margin:0}.shared #picker button{min-height:36px}
+#talk{display:inline-flex;align-items:center;gap:8px;min-height:44px;touch-action:manipulation;user-select:none;-webkit-user-select:none}#talk svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#talk[data-mic=on]{background:var(--cyan);border-color:var(--cyan);color:#06222b;font-weight:600}#talk[data-mic=wait]{color:var(--soft)}
+.heard{margin-bottom:16px}.heard small{display:block;color:var(--soft);font-size:14px}.heard q{display:block;font-size:19px;color:var(--cyan)}#msg .heard{display:block;margin:0 0 12px}
