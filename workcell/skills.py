@@ -23,7 +23,7 @@ from workcell.inspection import (
     crop_close_up,
     shows_part,
 )
-from workcell.kinematics import BeltCatch, Kinematics, Trajectory
+from workcell.kinematics import MAX_JOINT_ACCELERATION, BeltCatch, Kinematics, Trajectory
 from workcell.layout import (
     BELT_TOP,
     BINS,
@@ -44,7 +44,8 @@ CENTERED = 0.85  # how much of a ring around the cup's target must have the part
 APPROACH_SPEED = 0.06  # m/s, on average
 SEARCH_SPEED = 0.015  # m/s, when no part was where its top should be
 PRESS = 0.001  # aim slightly below the part's top, to be sure of touching it
-STOP_TIME = 0.06  # seconds to ease to a stop after touching something
+STOP_TIME = 0.06  # seconds to ease to a stop at least, and longer if the arm moves fast
+BRAKING = 0.8  # how much of the joints' acceleration limits an early stop may use
 PART_HEIGHT = 2 * PART_HALF_HEIGHT
 CATCH_Y = (-0.34, 0.34)  # the stretch of belt where moving parts are caught
 CATCH_HOVER = 0.16  # cup tip height while waiting for a moving part
@@ -197,7 +198,7 @@ class Robot:
             pool.shutdown(wait=False)  # when stopped, do not wait for the answer
 
     def _run(self, skill, *args) -> SkillResult:
-        if self._kinematics.model is not self.cell.model:  # the scene was reset
+        if self._kinematics.source is not self.cell.model:  # the scene was reset
             self._start_scene()
         started = self.cell.time
         try:
@@ -596,7 +597,8 @@ class Robot:
         """Slow down along the same (already checked) path until at rest."""
         self._motion = None
         dt = self.cell.control_period
-        steps = round(STOP_TIME / dt)
+        needed = np.abs(trajectory.qvel(moment)) / (BRAKING * MAX_JOINT_ACCELERATION)
+        steps = int(np.ceil(max(STOP_TIME, needed.max()) / dt))
         for i in range(1, steps + 1):
             rate = 1 - i / steps
             moment = min(moment + rate * dt, trajectory.duration)

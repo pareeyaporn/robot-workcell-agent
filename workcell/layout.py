@@ -41,6 +41,11 @@ BELT_TOP = 0.012
 BELT_SPAWN_Y = -0.56  # inside the feeder, out of sight of the cameras
 FEEDER_Y = (-0.66, -0.48)
 
+# Where a person may reach in: (min, max) in x and y, marked on the table with yellow tape. The
+# arm never crosses it, at any height.
+OPERATOR_X = (-0.20, 0.42)
+OPERATOR_Y = (-0.70, -0.36)
+
 BIN_HALF_WIDTH = 0.085
 BIN_WALL_HEIGHT = 0.07
 BIN_WALL = 0.004

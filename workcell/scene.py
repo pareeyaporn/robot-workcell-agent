@@ -33,6 +33,8 @@ from workcell.layout import (
     HARMLESS_MARKS,
     HOME_QPOS,
     MIN_PART_SPACING,
+    OPERATOR_X,
+    OPERATOR_Y,
     PART_HALF_HEIGHT,
     PART_MASS,
     PARTS_X,
@@ -401,6 +403,14 @@ def _add_room(spec) -> None:
     # Cabinet under the table; parts waiting for the belt are hidden inside it.
     _visual(world, name="cabinet", type=_BOX, size=[0.51, 0.68, 0.355], pos=[0.30, 0, -0.395],
             material="dark")
+    (left, right), (near, far) = OPERATOR_X, OPERATOR_Y
+    middle, tape = [(left + right) / 2, (near + far) / 2], 0.006
+    for x, y, half in ((middle[0], near, [(right - left) / 2, tape]),
+                       (middle[0], far, [(right - left) / 2, tape]),
+                       (left, middle[1], [tape, (far - near) / 2]),
+                       (right, middle[1], [tape, (far - near) / 2])):
+        _visual(world, type=_BOX, size=[*half, 0.0004], pos=[x, y, 0.0004],
+                rgba=[0.93, 0.75, 0.10, 1])
     world.add_light(
         name="key", pos=[0.9, -0.9, 2.2], dir=[-0.35, 0.42, -1.0], diffuse=[0.55, 0.54, 0.52],
         specular=[0.2, 0.2, 0.2], castshadow=True, bulbradius=0.06,

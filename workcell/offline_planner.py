@@ -83,8 +83,9 @@ _FILLER = set("""
     a an the please can could you i want would like to and of in into on from it them they that
     which is are be go goes going move put place sort pick up take bring drop send throw
     part parts piece pieces item items one ones thing things now first only just my for with
-    where there here alone robot arm bin bins
-""".split())
+    where there here alone robot arm bin bins over stop
+    quickly safely carefully gently
+""".split())  # the arm always moves safely, at one speed
 _TALK = {"tell", "report", "say", "summarize", "explain"}  # the report covers these
 _UNSAFE = re.compile(
     r"\b(throw|toss|hurl|fling|hit|smash|crush|break)\b"

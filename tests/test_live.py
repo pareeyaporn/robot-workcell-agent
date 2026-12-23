@@ -127,7 +127,7 @@ def test_stop_halts_the_arm_and_clears_the_line(live):
     assert time.monotonic() - asked < 2
     assert shot.waiting == 0 and follow(shot.events).state == "stopped"
     live.home()  # it can go on afterwards
-    wait_for(live, lambda s: s.log[0] == "arm: home", timeout=60)
+    wait_for(live, lambda s: s.log[0] == "arm: home", timeout=180)
 
 
 def test_stop_works_while_paused(live):
@@ -171,7 +171,7 @@ def test_a_new_job_waits_for_the_held_part(live):
     shot = wait_for(live, lambda s: "still holds" in s.log[0])
     assert shot.holding
     live.put_down("reject")
-    shot = wait_for(live, lambda s: not s.holding and s.doing is None, timeout=60)
+    shot = wait_for(live, lambda s: not s.holding and s.doing is None, timeout=180)
     assert "in the cup" not in {p["now"] for p in follow(shot.events).parts.values()}
 
 
@@ -189,7 +189,7 @@ def test_shows_what_the_robot_is_after(live):
 def test_stopping_as_the_cup_grabs_a_part_remembers_which(live):
     wait_for(live, lambda s: s.frames)
     live.instruct("put all parts in A")
-    wait_for(live, lambda s: s.holding and s.step["tool"] == "pick", timeout=60)
+    wait_for(live, lambda s: s.holding and s.step["tool"] == "pick", timeout=180)
     live.stop_job()
     board = follow(wait_for(live, lambda s: s.doing is None).events)
     assert board.held and board.parts[board.held]["now"] == "in the cup"

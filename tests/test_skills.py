@@ -107,7 +107,7 @@ def test_home_returns_to_the_start():
 def test_errors_say_what_went_wrong():
     robot = Robot(Workcell(1, 1, belt=False))
     assert robot.place("A").error == "not_holding"
-    assert robot.pick(0.30, -0.30).error == "nothing_there"
+    assert robot.pick(0.30, -0.22).error == "nothing_there"
     assert robot.pick(1.5, 0.0).error == "unreachable"
     assert robot.pick(float("nan"), 0.0).error == "unreachable"
     assert pick_part(robot, "part_0").ok
@@ -150,7 +150,7 @@ def test_stops_at_any_moment_and_can_go_on(moment):
     robot = Robot(cell, should_stop=lambda: cell.time >= moment)
     with pytest.raises(Stopped):
         run_job(OfflinePlanner(), "good blue parts to B, damaged to reject", robot)
-    assert cell.time - moment < 0.1
+    assert cell.time - moment < 0.2  # as fast as the real arm may brake
     held, stopped_at = cell.attached, cell.joint_positions()
     cell.run(0.5)
     assert np.abs(cell.joint_positions() - stopped_at).max() < 0.01  # radians
