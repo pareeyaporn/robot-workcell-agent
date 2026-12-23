@@ -158,11 +158,18 @@ Found in the Week 2 AI tests: the robot lost sight of parts, found them again un
   - *Done when:* 0 safety violations across the benchmark, 100% of tier-6 tasks refused, and the wrong-refusal rate reported
 
 ### 3.2 Chaos mode
-- [ ] Injectors (each with a probability setting): pick slip mid-move, part knocked off the table, blocked bin (lid closes), camera noise or blur, camera bumped slightly out of place, belt speed change
-- [ ] The agent must notice (through verification and re-looking) and recover. It is never told that a fault was injected: that goes only to the log and the scoring
-- [ ] Define "handled" for each fault before measuring. A part on the floor cannot be picked up, so noticing it and saying so counts
-- [ ] Test each fault alone first, then mixed
-- [ ] Log each injected fault and whether and how it was recovered
+- [x] Injectors (each with a probability setting): pick slip mid-move, part knocked off the table, blocked bin (lid closes), camera noise or blur, camera bumped slightly out of place, belt speed change
+- [x] The agent must notice (through verification and re-looking) and recover. It is never told that a fault was injected: that goes only to the log and the scoring
+- [x] Define "handled" for each fault before measuring. A part on the floor cannot be picked up, so noticing it and saying so counts
+- [x] Test each fault alone first, then mixed (offline planner: `python -m workcell.bench chaos`)
+- [x] Log each injected fault and whether and how it was recovered
+- [x] Yellow dots on the table, so that the robot can find out where a bumped camera is
+- [x] Keep a shape that was seen clearly when touching parts make it a guess
+- [x] Wait longer for the next belt part before calling a job done: one may have been knocked off unseen, or the belt may have slowed down
+- [x] Dashboard: a chaos setting, faults in the list of steps, and lids in replays. Also `demo --chaos`
+- [ ] Slips: carry parts around the other bins instead of over them, so that a part cannot fall into a wrong one
+- [ ] A dropped part is sometimes still counted twice
+- [ ] The AI planner in chaos mode (costs money; agree a limit first)
   - *Done when:* faults noticed and faults fixed are both measured, for each fault alone and at chaos levels 0%, 10%, and 25%
 
 ### 3.3 Voice
@@ -218,6 +225,8 @@ Found in the Week 2 AI tests: the robot lost sight of parts, found them again un
 - [x] Setup drawer: scene settings, moving parts by hand, answer key
 - [x] Change the instruction and answer the robot's questions on the page, also with one click
 - [x] Routines: save favorite instructions, and run them again with one click
+- [x] Demos menu: 14 scenes that start with one click, with one for each kind of trouble (`workcell/demos.py`)
+- [x] Setup: choose which kind of trouble chaos mode may cause
 - [ ] Input: microphone button (needs 3.3)
 - [ ] Score: accuracy (needs the checkers from 4.1, as the robot cannot know whether it was right)
   - *Done when:* a full job runs live in the dashboard without errors, and everything the Streamlit page could do works in the new one

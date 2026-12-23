@@ -8,7 +8,7 @@
 
 **Look around without installing anything:** download the project and open [docs/replay/index.html](docs/replay/index.html). It replays two real jobs from seven angles, with the reason for every step.
 
-> 🚧 **Status: in progress (build started December 2026).** The simulated workcell, the arm, and finding parts by camera work today. The robot also follows typed instructions, with an AI planner or without AI. Chaos mode, voice and the full benchmark are not built yet.
+> 🚧 **Status: in progress (build started December 2026).** The simulated workcell, the arm, and finding parts by camera work today. The robot also follows typed instructions, with an AI planner or without AI. In chaos mode, things go wrong on purpose and the robot has to cope. Voice and the full benchmark are not built yet.
 
 | | Part | Status |
 |---|---|---|
@@ -19,7 +19,8 @@
 | 👀 | Finding parts with the overhead camera: color, shape, position, belt speed | ✅ Works |
 | 🔍 | Defect inspection with the wrist camera, also on the moving belt | ✅ Works, with a simple image check or an AI vision model |
 | 🧠 | Planner: plain-English instructions to finished jobs | ✅ Works, with an AI model or offline rules |
-| 💥🎙️📊 | Chaos mode, voice, benchmark | ⬜ Planned |
+| 💥 | Chaos mode: six kinds of trouble, such as slipping parts and closed lids | ✅ Works; scored with the offline planner only |
+| 🎙️📊 | Voice, benchmark | ⬜ Planned |
 
 Weeks 1 and 2 of 4 are done; see [TASKS.md](TASKS.md) for the plan. To try it now, go to [Run it](#-run-it).
 
@@ -33,7 +34,7 @@ When finished, a robot arm will work a small simulated factory cell: parts arriv
 
 ## ✨ Highlights of the full design
 
-The conveyor and perception work today, and the safety shield and mission control have first versions. The AI agent works on a first set of ten instructions. The rest is planned.
+The conveyor and perception work today, and the safety shield, chaos mode and mission control have first versions. The AI agent works on a first set of ten instructions. The rest is planned.
 
 | | Feature | What it shows |
 |---|---|---|
@@ -56,7 +57,7 @@ How the code fits together. Dashed boxes are planned. The Claude API is used onl
 flowchart TB
     subgraph UI["1 · Interfaces"]
         DEMO["Demo command<br/>demo.py"]
-        DASH["Mission control<br/>web page, server.py, live.py, routines.py"]
+        DASH["Mission control<br/>web page, server.py, live.py, demos.py, routines.py"]
         SHARE["Shareable replay page<br/>share.py"]
         VOICE["Voice<br/>voice.py"]:::planned
     end
@@ -80,7 +81,7 @@ flowchart TB
     subgraph SIM["6 · Workcell: simulated in MuJoCo (scene.py), behind one interface (cell.py)"]
         CAMS["Cameras"]
         ARM["Arm, belt, bins, parts"]
-        CHAOS["Injected failures<br/>chaos.py"]:::planned
+        CHAOS["Injected failures<br/>chaos.py"]
     end
     subgraph EVAL["7 · Records and scoring"]
         BENCH["Scoring<br/>bench.py"]
@@ -113,7 +114,8 @@ flowchart TB
     SHIELD ==>|approved paths only| ARM
     FIND <-->|overhead image| CAMS
     INSPECT <-->|wrist close-up| CAMS
-    CHAOS -.-> ARM
+    CHAOS -->|slips, bumps, lids| ARM
+    CHAOS -->|faults, for people only| LOG
 
     classDef planned stroke-dasharray:5 5,opacity:0.6
     classDef external stroke-width:2px
@@ -150,7 +152,13 @@ Below, each component says what is built (✅), partly built (🟡) or planned (
   - ✅ an operator area, marked with yellow tape, that the arm never crosses at any height
   - ✅ joint acceleration, also when it stops early: a Stop now brakes as hard as the real arm may, not harder, so it can take up to 0.2 s
   - ✅ at most 200 actions in one job
-- ⬜ **Chaos mode:** configurable failure injection (pick slips, blocked bins, camera noise, a part knocked off the table) to measure recovery.
+- ✅ **Chaos mode:** at every pick, each kind of trouble can strike seconds later, with a chance you set. The log and the dashboard show it to people; the robot is never told and has to find out for itself.
+  - ✅ a part slips off the cup: the robot feels it at once, stops, and looks for the part. If it fell into a wrong bin, it says so: it cannot pick from bins
+  - ✅ a part is knocked off the table: it reports the part as lost
+  - ✅ a bin's lid closes: the wrist camera sees it, and the robot waits while holding the part
+  - ✅ the overhead picture is blurred or noisy: it takes the picture again
+  - ✅ the overhead camera is bumped: it works out the new position from five yellow dots on the table
+  - ✅ the belt changes speed: it measures the speed at every look
 - 🟡 **Mission control:** our own web page with a small Python server, which only your computer can reach
   - ✅ type an instruction, see the plan, and nothing moves until you press Start (offline planner; the AI decides as it goes, so it shows no list)
   - ✅ live video from seven angles. Drag to turn, scroll to zoom, or let it choose the best angle for each step
@@ -162,6 +170,7 @@ Below, each component says what is built (✅), partly built (🟡) or planned (
   - ✅ it asks one short question when a request is unclear and a wrong guess would matter, with the likely answers as buttons
   - ✅ if the AI stops answering, or your credit runs out, the robot puts down what it holds, says why in plain words, and offers to finish with the free planner
   - ✅ routines: save an instruction and run it again with one click
+  - ✅ demos: 14 ready-made scenes that start with one click, from sorting damaged parts to each kind of trouble in chaos mode. Only the one that uses the AI costs money, and it shows its price first
   - ⬜ voice input, and accuracy (which needs the benchmark's checkers)
 
 - ✅ **Shareable replay page:** `python -m workcell.share` turns saved jobs into a folder of plain files that opens in any browser: no install, server or API key.
@@ -249,6 +258,39 @@ python -m workcell.bench instructions --seed 8000            # --ai --ai-inspect
 python -m workcell.bench requests --seed 9100
 ```
 
+### Week 3: when things go wrong
+
+In chaos mode, each of six kinds of trouble can strike at every pick. The robot is not told. These are the ten common instructions with the offline planner and the simple image check, in scenes that were not used to build or tune it. The AI planner has not been tested in chaos mode.
+
+**All six kinds mixed** ([raw results](docs/results/chaos_offline_mixed.json), 20 jobs per row):
+
+| Chance of each kind, per pick | Jobs done right | Faults that affected the job | Noticed | Fixed, of those that can be |
+|---|---|---|---|---|
+| 0% | 20 of 20 | 0 | | |
+| 10% | 19 of 20 | 34 | 34 | 28 of 30 |
+| 25% | 16 of 20 | 81 | 78 | 54 of 71 |
+
+**One kind at a time**, at 50% ([raw results](docs/results/chaos_offline_each_fault.json), 10 jobs per row):
+
+| Fault | Jobs done right | Affected the job | Noticed | Fixed |
+|---|---|---|---|---|
+| A part slips off the cup | 7 of 10 | 24 | 24 | 18 |
+| A part is knocked off the table | 10 of 10 | 7 | 5 | cannot be |
+| A bin's lid closes | 10 of 10 | 4 | 4 | 4 |
+| Overhead picture blurred or noisy | 10 of 10 | 17 | 17 | 17 |
+| Overhead camera bumped | 10 of 10 | 15 | 15 | 15 |
+| Belt changes speed | 10 of 10 | 10 | 10 | 10 |
+
+- "Fixed" means that the whole job came out right, or for a slip, that the part got where it belonged. So when one slip spoils a job, the other faults in it count as not fixed either.
+- A part on the floor is out of reach. It does not count against the job, and counts as noticed if the robot reports a part as lost. Of the two that it did not report, one fell before the camera ever saw it, and the other was a part that the robot had already decided to leave.
+- **Slips are the weak spot.** Four of the five jobs that went wrong in the mixed test had a part that slipped into a wrong bin, and the robot cannot pick from bins. In one of those it did not know that, and reported the part as lost. In the fifth, it counted one part twice.
+- A separate check of the simulation found no collision, no joint above its speed limit, and no arm over the operator area in any of these 120 jobs.
+
+```bash
+python -m workcell.bench chaos --level 0.25 --seed 13100           # also --seed 13200, and --level 0.1 or 0
+python -m workcell.bench chaos --level 0.5 --seed 13000 --fault slip
+```
+
 ### Full system (coming soon)
 
 **Core metrics (100-task benchmark)**
@@ -286,7 +328,8 @@ pip install -r requirements.txt
 export MUJOCO_GL=egl                                  # headless Linux only; skip this on macOS
 python -m workcell.demo --week1                       # scripted run, saved to outputs/week1.mp4
 python -m workcell.demo "good blue parts to B, damaged to reject"   # offline planner, no key; saves a video
-python -m workcell.server                             # mission control: open http://127.0.0.1:8501
+python -m workcell.demo "good parts to A, damaged to reject" --chaos 0.25   # things go wrong on purpose
+python -m workcell.server                             # mission control: open http://127.0.0.1:8501, then press Demos
 python -m workcell.share                              # make the shareable replay page, in docs/replay
 ```
 
@@ -302,7 +345,6 @@ mypy                                                  # types
 **Planned:**
 
 ```bash
-python -m workcell.demo --chaos "sort everything"         # with failure injection
 python -m workcell.bench --tasks 100                      # run the benchmark
 ```
 
