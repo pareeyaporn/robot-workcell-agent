@@ -23,7 +23,7 @@
 | 🎙️ | Voice: press a button and speak, check what it heard, hear the answer | ✅ Works; scored with one real voice so far |
 | 📊 | Benchmark | ⬜ Planned |
 
-Weeks 1 and 2 of 4 are done; see [TASKS.md](TASKS.md) for the plan. To try it now, go to [Run it](#-run-it).
+Weeks 1 and 2 of 4 are done. Everything planned for Week 3 (safety, chaos mode, voice) is built and scored, with six small points still open. Week 4 is the full benchmark. See [TASKS.md](TASKS.md) for the plan. To try it now, go to [Run it](#-run-it).
 
 ## 🎯 The goal
 
@@ -35,7 +35,7 @@ When finished, a robot arm will work a small simulated factory cell: parts arriv
 
 ## ✨ Highlights of the full design
 
-The conveyor and perception work today, and the safety shield, chaos mode and mission control have first versions. The AI agent works on a first set of ten instructions. The rest is planned.
+All of these work today, except the full benchmark. So far there are smaller tests, with 10 to 24 instructions each.
 
 | | Feature | What it shows |
 |---|---|---|
@@ -131,7 +131,7 @@ Below, each component says what is built (✅), partly built (🟡) or planned (
 
 ### Components
 - ✅ **Workcell simulation (MuJoCo):** a 7-joint robot arm (Franka Panda model from MuJoCo Menagerie) with a suction gripper, a conveyor belt, three bins (A, B, Reject), and randomly generated parts in three colors and two shapes. Some parts carry visible defects (scratches, chips, cracks). Three cameras: overhead, wrist, and a cinematic front view.
-- 🟡 **Skills:** robot code the agent can call. Each returns success or a specific error, such as `nothing_there` or `too_late`.
+- ✅ **Skills:** robot code the agent can call. Each returns success or a specific error, such as `nothing_there` or `too_late`.
   - ✅ `pick(x, y, speed)` → approach, touch gently, suction, lift, verify; meets moving parts further along the belt at belt speed
   - ✅ `place(bin)` → move, lower, release, verify the part landed in the bin
   - ✅ `home()` → fold the arm out of the overhead camera's view
@@ -338,6 +338,8 @@ One person said the ten benchmark instructions once, with a normal computer micr
 | Longest wait for the text | 2.7 s |
 
 - **What went wrong at first:** "damaged" was heard as "damage" twice, and the robot did nothing because it did not know the word. "Good red parts" was written as "Good, red parts", and the robot moved all good parts.
+- **One of the ten lost its order:** "then" was heard as "and". It still counts as right, because the score only looks at where the parts end up.
+- **Found in real use:** "reject the defects" was refused, because the free planner did not know the word. It now knows defects, scratches, cracks and similar words, and still refuses what it cannot tell apart, such as "scratched parts to A, chipped parts to B".
 - **How to read the 10 of 10:** the corrections were made from these same recordings, so it is not a fair test of new sentences or other voices. In mission control, you see what was heard before anything moves.
 
 Raw results: [before](docs/results/voice_before_fixes.json) and [after](docs/results/voice_after_fixes.json) the corrections.
