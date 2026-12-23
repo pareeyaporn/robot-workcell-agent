@@ -3,7 +3,8 @@
 import numpy as np
 
 from workcell.bench import score_inspector, take_close_ups
-from workcell.inspection import check_close_up
+from workcell.inspection import CROP_PIXELS, CROP_WIDTH, check_close_up
+from workcell.layout import CYLINDER_RADIUS
 from workcell.scene import Workcell
 from workcell.skills import Robot
 
@@ -67,3 +68,25 @@ def test_simple_check_on_damage_it_was_not_built_for():
     print(score["called"])
     assert set(score["called"]) == {"nothing", "stain", "dent", "label", "dot"}
     assert score["called"]["nothing"].get("damaged", 0) == 0
+
+
+def test_sunlight_beside_a_shadow_is_not_a_mark():
+    """Blue in the sun is brighter than the image can show, so it looked pale: a false scratch."""
+    image = np.full((384, 384, 3), (120, 110, 105), np.uint8)
+    row, column = np.mgrid[:384, :384] - 192
+    face = np.hypot(row, column) < CROP_PIXELS * CYLINDER_RADIUS / CROP_WIDTH
+    image[face] = (48, 75, 165)
+    image[face & (row < -110)] = (100, 150, 255)  # the same paint, twice as bright
+    assert not check_close_up(image).defect
+    scratched = image.copy()
+    scratched[face & (abs(row - 20) < 5) & (abs(column) < 60)] = (150, 160, 200)
+    assert check_close_up(scratched).type == "scratch"
+    sunny = np.where(face[..., None], (100, 150, 255), image).astype(np.uint8)
+    sunny[face & (abs(row) < 12) & (abs(column) < 12)] = (200, 215, 255)  # a chip in full sun
+    assert check_close_up(sunny).defect
+
+
+def test_a_round_part_in_the_sun_is_not_chipped():
+    """The scene where the check for sunlight was tried first."""
+    ups = [c for c in take_close_ups([44202]) if c.part.color == "red" and not c.part.defect]
+    assert ups and not any(check_close_up(c.image).defect for c in ups)

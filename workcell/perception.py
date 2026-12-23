@@ -144,29 +144,62 @@ def lid_closed(image: np.ndarray, camera: Camera, center: tuple[float, float]) -
     return bool(((hsv[:, 1] < 60) & (hsv[:, 2] > 120)).mean() > 0.2)
 
 
+SAME_TINT = 0.03  # how much the shares of red, green and blue differ within one part
+TOP_OR_SIDE = 0.45  # what is darker than this share of the top's middle is not the top
+
+
 def looks_like_a_cube(image: np.ndarray, camera: Camera, x: float, y: float, top: float,
                       color: str) -> float:
     """Tell the shape of a part in a wrist image, from the outline of its top face.
 
-    Above 0 for a cube and below 0 for a cylinder; near 0, it is not clear. (x, y) may be a few
-    millimeters off.
+    Above 0 for a cube and below 0 for a cylinder; near 0, it is not clear. (x, y) may be up to
+    a centimeter off, as parts that crowd at the end of the belt push each other around.
     """
     hsv = cv2.cvtColor(image, cv2.COLOR_RGB2HSV)
-    mask = np.zeros(hsv.shape[:2], np.uint8)
+    mask = np.zeros(hsv.shape[:2], bool)
     for low, high in HUES[color]:
-        mask |= cv2.inRange(hsv, (low, MIN_SATURATION, MIN_VALUE), (high, 255, 255))
+        mask |= cv2.inRange(hsv, (low, MIN_SATURATION, MIN_VALUE), (high, 255, 255)) > 0
     angles = np.linspace(0, 2 * np.pi, 48, endpoint=False)
 
-    def share(radius: np.ndarray, dx: float, dy: float) -> float:
-        ring = np.column_stack([x + dx + radius * np.cos(angles), y + dy + radius * np.sin(angles),
-                                np.full(len(angles), top)])
-        pixels = np.round(camera.to_pixels(ring)).astype(int)
-        pixels = pixels[((pixels >= 0) & (pixels < camera.size)).all(axis=1)]
-        return float((mask[pixels[:, 1], pixels[:, 0]] > 0).mean()) if len(pixels) else 0.0
+    def pixels_at(across: np.ndarray, along: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        points = np.column_stack([across.ravel(), along.ravel(), np.full(across.size, top)])
+        pixels = np.round(camera.to_pixels(points)).astype(int)
+        inside = ((pixels >= 0) & (pixels < camera.size)).all(axis=1)
+        return np.where(inside[:, None], pixels, 0), inside
+
+    # Only this part's own tint counts: a neighbor of the same color has a slightly other one.
+    middle, _ = pixels_at(x + 0.006 * np.cos(angles), y + 0.006 * np.sin(angles))
+    tints = image.astype(np.float32) + 1
+    tints /= tints.sum(axis=2, keepdims=True)
+    paint = np.median(tints[middle[:, 1], middle[:, 0]], axis=0)
+    same = np.abs(tints - paint).max(axis=2) < SAME_TINT
+    # In the sun, the strongest color can be brighter than an image can show. Its share is then
+    # too low, but the other two still compare as they do in the shade.
+    strongest = int(paint.argmax())
+    one, two = (tints[..., c] for c in range(3) if c != strongest)
+    paint_one, paint_two = (paint[c] for c in range(3) if c != strongest)
+    alike = np.abs(one / (one + two) - paint_one / (paint_one + paint_two)) < SAME_TINT
+    too_bright = image[..., strongest] == 255
+    if too_bright[middle[:, 1], middle[:, 0]].mean() > 0.5:
+        same |= alike & (tints[..., strongest] > paint[strongest])
+    else:
+        same |= alike & too_bright & (tints[..., strongest] < paint[strongest])
+    # Its sides can be seen too, but they are much darker than its top is, even in a shadow.
+    value = hsv[..., 2].astype(float)
+    mask &= same & (value > TOP_OR_SIDE * np.median(value[middle[:, 1], middle[:, 0]]))
+
+    steps = np.linspace(-0.012, 0.012, 9)
+    shifts = np.array([(dx, dy) for dx in steps for dy in steps])
+
+    def share(radius: np.ndarray) -> np.ndarray:  # for every shift
+        across = x + shifts[:, :1] + radius * np.cos(angles)
+        along = y + shifts[:, 1:] + radius * np.sin(angles)
+        pixels, inside = pixels_at(across, along)
+        colored = (mask[pixels[:, 1], pixels[:, 0]] & inside).reshape(across.shape)
+        return colored.sum(axis=1) / np.maximum(inside.reshape(across.shape).sum(axis=1), 1)
 
     def fit(radius: np.ndarray) -> float:  # colored just inside the outline, but not outside it
-        return max(share(0.9 * radius, dx, dy) - share(1.12 * radius, dx, dy)
-                   for dx in (-0.004, 0.0, 0.004) for dy in (-0.004, 0.0, 0.004))
+        return float((share(0.9 * radius) - share(1.12 * radius)).max())
 
     def square(yaw: float) -> np.ndarray:
         corner = (angles - yaw + np.pi / 4) % (np.pi / 2) - np.pi / 4

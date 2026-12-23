@@ -235,17 +235,20 @@ Local and free: faster-whisper with its English base model. Keep that part easy 
 - [x] Pilot first: 10 tasks per model, to check the scoring and estimate the cost. Haiku 5.5: 9 right for $0.02, Sonnet 5.6: 10 for $0.33, Opus 5.6: 10 for $0.71
 - [x] Set a spending limit for the full runs ($4), and run Haiku 5.5 (80 of 100 right) and Sonnet 5.6 (96 of 98)
 - [ ] Run the two tasks that Sonnet has not done yet (83 and 84)
-- [ ] Fix a pick that reports failure while the part is in the cup: the job memory then does not know it, and the robot can get stuck (tasks 33, 38 and 60 with Haiku)
-- [ ] Parts at the end of the belt are sometimes given the wrong shape (task 63 with Sonnet, several with Haiku)
-- [ ] Task 30: the free image check called a good blue cylinder scratched, with both models, because of a very small pale mark (16 mm²). Real scratches there measured about 85 mm². Find out why
+- [x] Fix a pick that reports failure while the part is in the cup (tasks 33, 38 and 60 with Haiku). The shield expected a hit with a part that would stop behind the held one. Now that is predicted right, lifting straight up is always allowed, and the job memory knows what is in the cup
+- [x] Parts at the end of the belt were sometimes given the wrong shape by the wrist camera (task 63 with Sonnet, several with Haiku). On 323 close-ups from new scenes, the old check was wrong 14 times and the new one never. It was not sure 10 times, and then keeps what the overhead camera said
+- [x] Task 30: the free image check called a good blue cylinder scratched, with both models. The "mark" was paint in the sun beside the arm's shadow, brighter than an image can show. Fixed: on 840 close-ups from new scenes, one false alarm became none, and it still found all the damage
+- [x] The 100 tasks without AI again after these fixes: still 58, the same tasks right as before
 - [x] Runner: `python -m workcell.run_benchmark --planner {offline,ai} --model <name> --chaos <level>`. It stops at a budget, goes on after a break, and does not score tasks that lost the AI connection
 - [x] Run all 100 without AI: 58 right, and 57 in chaos mode (25%)
-- [ ] Fix what that run showed in the free planner, and score it on new tasks or scenes: a condition from one sentence is forgotten in the next (tasks 18 and 31), it does not stop after "first reject the damaged parts, then two good ones" (task 48), and it does not know words such as "except", "but", "not" and "if"
+- [x] Fix what that run showed in the free planner, and score it on new tasks or scenes. On 40 new instructions, written before the work: 4 right before, 39 after. On the 100 tasks: 89, which no longer counts as a fair score. It was: a condition from one sentence is forgotten in the next (tasks 18 and 31), it does not stop after "first reject the damaged parts, then two good ones" (task 48), and it does not know words such as "except", "but", "not" and "if"
 - [x] Metrics: success rate, sorting accuracy, defect precision/recall, recovery rate, correct and wrong refusals, steps, simulated time, wall-clock latency, API cost
-- [ ] Model comparison: run 2–3 AI models (a small, medium, and large model) on the same seeds
-- [ ] Belt stress test: success at normal and fast arrival rates (decision 3)
+- [x] Model comparison: run 2–3 AI models (a small, medium, and large model) on the same seeds. Haiku and Sonnet did the 100 tasks, Opus only the 10 of the pilot
+- [x] Belt stress test: success at normal and fast arrival rates (decision 3). 95 of 96 parts right from one every 15 s to one every 5 s, and 94 at one every 2 s (`python -m workcell.stress`)
+- [ ] Two parts that look the same can be confused when they arrive 2 s apart (seed 33000), and a faint harmless mark can pass for a scratch (seed 33003)
 - [ ] Repeat some of the AI tasks several times on the same seeds, and report the spread: the AI can answer differently each time
-- [ ] Charts: success by tier, success vs. chaos level, cost vs. success per model
+- [x] Without AI in chaos mode at 10%, 25% and 50%. A belt part that slips onto the table is now still a belt part
+- [x] Charts: success by tier, success vs. chaos level, cost vs. success per model (`python -m workcell.charts`)
   - *Done when:* results tables and charts committed under `docs/results/`, and the README filled in
 
 ### 4.2 Mission control (our own web page)
@@ -268,14 +271,16 @@ Local and free: faster-whisper with its English base model. Keep that part easy 
 - [x] Demos menu: 14 scenes that start with one click, with one for each kind of trouble (`workcell/demos.py`)
 - [x] Setup: choose which kind of trouble chaos mode may cause
 - [x] Input: microphone button
-- [ ] Score: accuracy (needs the checkers from 4.1, as the robot cannot know whether it was right)
+- [x] Score: accuracy, checked against the simulator when the job is over (`workcell/accuracy.py`). The robot never gets to see it. For the demos and the benchmark's instructions, it also says whether every part is where it was asked for
   - *Done when:* a full job runs live in the dashboard without errors, and everything the Streamlit page could do works in the new one
 
 ### 4.3 Launch
 - [x] A web page that replays saved jobs, so that anyone can explore the robot without installing it, and without an API key or any cost (`python -m workcell.share`)
 - [ ] Put that page on the web (GitHub Pages) and link it at the top of the README
-- [ ] Record the demo: 15-second GIF (README) and 60–90-second video (LinkedIn), with the voice command, belt, inspection, a recovery, and a shield block
-- [ ] README: results, charts, architecture, how to run, limitations (it's a simulation; the suction gripper simplifies grasping)
+- [x] Record the demo: 15-second GIF (README) and 82-second video (LinkedIn), with the belt, inspection, recoveries from slips, and a refused unsafe request
+- [ ] Add a spoken command to the video: it needs the user's own voice
+- [ ] Show the safety shield blocking a move in the video
+- [x] README: results, charts, architecture, how to run, limitations (it's a simulation; the suction gripper simplifies grasping)
 - [ ] Code quality: type hints, docstrings, tests passing, CI green
 - [ ] GitHub profile: third project card with the GIF
 - [ ] LinkedIn: Featured video plus a short post about what you learned

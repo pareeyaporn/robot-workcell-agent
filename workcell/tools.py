@@ -83,6 +83,7 @@ class JobPart:
     bin: str | None = None
     tries: int = 0
     note: str = ""
+    from_belt: bool = False  # it still counts as a belt part after it fell on the table
     turned: bool = False  # it was in the cup since it was inspected, so another side may be up
 
     def brief(self) -> dict:
@@ -180,7 +181,8 @@ class Toolbox:
                     fallen.bin, fallen.note = bin, "fell in later"
             for part in result["parts"]:
                 known = self.parts.setdefault(
-                    part["id"], JobPart(part["id"], part["color"], part["shape"]))
+                    part["id"], JobPart(
+                        part["id"], part["color"], part["shape"], from_belt=part["on_belt"]))
                 known.shape = part["shape"]  # a later look may see it better
                 if part.get("refound"):  # it may be another part that looks the same
                     # The same part keeps its damage: it may have landed with that side down.
@@ -214,6 +216,8 @@ class Toolbox:
             return result
         if result["ok"]:
             part.status, part.note, part.turned = "held", "", True
+        elif self.robot.cell.attached and result["error"] != "already_holding":
+            part.status, part.note, part.turned = "held", result["error"], True
         elif result["error"] not in ("already_holding", "too_late", "other_shape"):
             part.tries += 1
             part.note = result["error"]

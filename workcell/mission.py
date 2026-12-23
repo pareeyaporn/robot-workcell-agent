@@ -52,6 +52,7 @@ class Board:
     recovered: int = 0
     blocked: int = 0  # motions that the safety shield refused
     held: str | None = None  # the part in the cup
+    check: dict | None = None  # the job against the truth, see `accuracy.check_job`
 
     @property
     def per_minute(self) -> float | None:
@@ -74,7 +75,7 @@ def follow(events: Iterable[dict]) -> Board:
     board = Board()
     failed: set[tuple[str, str | None]] = set()  # (tool, part) that went wrong before
     for event in events:
-        kind = event["kind"]
+        kind, before = event["kind"], board.seconds
         board.seconds = round(event["time"] + event.get("seconds", 0.0) - board.started, 2)
         if kind == "instruction":
             board.started, board.seconds = event["time"], 0.0
@@ -93,6 +94,10 @@ def follow(events: Iterable[dict]) -> Board:
                 board.steps.append(Step(event["step"], event["time"], "stopped", "Stopped",
                                         detail=event["summary"], why="Someone pressed Stop.",
                                         kind="end"))
+            continue
+        if kind == "check":
+            board.check = event["found"]
+            board.seconds = before
             continue
         if kind == "change":
             for row in board.parts.values():

@@ -37,6 +37,7 @@ from workcell.layout import (
     BIN_HALF_WIDTH,
     BIN_WALL_HEIGHT,
     BINS,
+    CUBE_HALF_WIDTH,
     HOME_QPOS,
     MIN_PART_SPACING,
     PART_HALF_HEIGHT,
@@ -439,6 +440,10 @@ class Robot:
                                    np.inf if part.raised else self._tracker.NUDGE)
             elif failure.result.error == "dropped":
                 self._lose_held(part)
+            elif self.cell.attached and failure.result.error != "already_holding":
+                self._tracker.forget(part_id)  # it is no longer a part that lies somewhere
+                self._held = part
+                failure.result.details["in_the_cup"] = True
             raise
         finally:
             self._target = None
@@ -825,9 +830,20 @@ class Robot:
     def _loose(self, after: float) -> np.ndarray:
         """Where the parts should be some seconds from now, except the one to pick up."""
         moment = self.cell.time + after
-        return np.array([
-            (*p.position_at(moment), (BELT_TOP if p.on_belt else p.raised) + PART_HALF_HEIGHT)
-            for p in self._tracker.parts.values() if p.id != self._target]).reshape(-1, 3)
+        found = []
+        waiting: list[tuple[float, float]] = []  # on the belt, further along
+        for p in sorted(self._tracker.parts.values(), reverse=True,
+                        key=lambda p: p.position_at(self.cell.time)[1]):
+            x, y = p.position_at(moment)
+            if p.speed:  # it stops behind the parts in its way
+                now = p.position_at(self.cell.time)[1]
+                y = max(now, min([y, *(there - 2 * CUBE_HALF_WIDTH for at, there in waiting
+                                       if abs(at - x) < 2 * CUBE_HALF_WIDTH)]))
+            if p.on_belt:
+                waiting.append((x, y))
+            if p.id != self._target:
+                found.append((x, y, (BELT_TOP if p.on_belt else p.raised) + PART_HALF_HEIGHT))
+        return np.array(found).reshape(-1, 3)
 
     def _rise(self) -> None:
         tip, _ = self._kinematics.forward(self._qpos)

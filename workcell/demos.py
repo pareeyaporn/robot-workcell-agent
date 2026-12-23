@@ -19,23 +19,28 @@ class Demo:
     settings: SceneSettings
     text: str | None  # the instruction. None: every part to bin A, without cameras or a planner
     ai: bool = False
+    goal: str | None = None  # what is right, in the words of `benchmark.read_goal`
 
 
 def _trouble(id: str, name: str, about: str, seed: int, belt: bool = False) -> Demo:
     return Demo(id, "When things go wrong", name, about, SceneSettings(
-        seed=seed, n_parts=4, belt=belt, chaos=0.4, fault=id), "put all parts in A")
+        seed=seed, n_parts=4, belt=belt, chaos=0.4, fault=id), "put all parts in A",
+        goal="any -> A")
 
 
+_SORTED = "damaged -> reject; any -> A"
 DEMOS = [
     Demo("sort", "Sorting", "Good from damaged",
          "Checks every part with the wrist camera, also those on the belt.",
-         SceneSettings(seed=3), "good parts to A, damaged parts to reject"),
+         SceneSettings(seed=3), "good parts to A, damaged parts to reject", goal=_SORTED),
     Demo("count", "Sorting", "Count and keep the order",
          "Moves exactly two green parts, and only then the blue ones.",
-         SceneSettings(seed=3), "move two green parts to B, then all blue ones to A"),
+         SceneSettings(seed=3), "move two green parts to B, then all blue ones to A",
+         goal="2 green -> B then blue -> A"),
     Demo("belt_only", "Sorting", "Catch parts on a faster belt",
          "Meets parts on the moving belt, at 8 cm a second instead of 5.",
-         SceneSettings(seed=3, belt_speed=0.08, spawn_interval=12), "put the belt parts in A"),
+         SceneSettings(seed=3, belt_speed=0.08, spawn_interval=12), "put the belt parts in A",
+         goal="belt -> A"),
     Demo("week1", "Sorting", "The Week 1 robot",
          "Has no planner and no eyes: the simulator tells it where each part is.",
          SceneSettings(seed=3), None),
@@ -55,7 +60,8 @@ DEMOS = [
     _trouble("belt", "The belt changes speed", "Measures the speed at every look.", 1, True),
     Demo("everything", "When things go wrong", "Everything at once",
          "All six kinds of trouble. Some parts may not make it.",
-         SceneSettings(seed=3, chaos=0.25), "good parts to A, damaged parts to reject"),
+         SceneSettings(seed=3, chaos=0.25), "good parts to A, damaged parts to reject",
+         goal=_SORTED),
     Demo("free_wording", "With AI", "Say it in your own words",
          "The AI works out what you mean. Shows the price before it starts.",
          SceneSettings(seed=3), "clean up the table", ai=True),
