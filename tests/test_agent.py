@@ -208,6 +208,20 @@ def test_a_dropped_part_stays_damaged_if_it_is_surely_the_same(same, then):
     assert part.defect is None
 
 
+def test_the_clean_side_of_a_dropped_part_does_not_hide_its_damage():
+    box = Toolbox(robot())
+    box.call("look")
+    part = next(iter(box.parts.values()))
+    fine = {"defect": False, "type": "none", "confidence": 0.9}
+    box.robot.inspect = lambda part_id: SkillResult(True, details=dict(fine))
+    part.defect, part.turned = "chip", True
+    assert box.call("inspect", {"part_id": part.id})["known_damage"] == "chip"
+    assert part.defect == "chip"
+    # If it was not moved, the second look is at the same side, and may correct the first.
+    assert "known_damage" not in box.call("inspect", {"part_id": part.id})
+    assert part.defect == "none"
+
+
 def test_the_ai_shows_its_plan_and_then_keeps_to_it():
     model = FakeModel(json.dumps({"steps": ["Look", " ", "Red ones to A"], "refusal": ""}))
     plan = ai_planner.preview("tidy up", model, "test-model", "low")
