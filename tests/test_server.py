@@ -14,6 +14,10 @@ import uvicorn
 from websockets.exceptions import InvalidStatus
 from websockets.sync.client import connect
 
+from workcell import server
+from workcell.ai import AIError
+from workcell.live import LiveCell
+from workcell.offline_planner import Refused
 from workcell.recording import SceneSettings
 from workcell.server import make_app
 from workcell.voice import VoiceError, Words
@@ -281,3 +285,28 @@ def test_when_listening_fails_the_page_says_why(page, ear):
         assert str(ear.says) in heard["problem"] and not heard["text"]
     assert "That did not work" in page.ask("hear", sound="not sound")["problem"]
     assert page.ask("plan", text="put the red parts in bin A")["plan"]
+
+
+def test_the_ai_plan_is_shown_first_and_then_followed(page, monkeypatch):
+    answers = [["Look", "Red ones to A"], Refused("It could hurt someone."), AIError("no key")]
+    started = []
+
+    def preview(text):
+        answer = answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    monkeypatch.setattr(server, "preview", preview)
+    monkeypatch.setattr(LiveCell, "instruct", lambda self, *a, **k: started.append((a, k)))
+    said = {"text": "tidy up", "ai": True}
+    assert page.ask("preview", text="tidy up")["previewed"] == said | {
+        "plan": ["Look", "Red ones to A"]}
+    assert not started  # still waiting for a yes
+    assert "hurt" in page.ask("preview", text="tidy up")["previewed"]["refused"]
+    assert "no key" in page.ask("preview", text="tidy up")["previewed"]["problem"]
+    for bad in ("Look", [1], ["x" * 501], ["Look"] * 9):
+        assert "problem" in page.ask("run", text="tidy up", ai=True, plan=bad)
+    page.send("run", text="tidy up", ai=True, plan=["Look"])
+    assert page.ask("plan", text="tidy up", ai=True)["ai"]  # everything before it was handled
+    assert started == [(("tidy up",), {"ai": True, "plan": ["Look"]})]
