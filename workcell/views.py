@@ -120,6 +120,11 @@ class Painter:
             self._frames[view] = Frame(jpeg(image), self._count)
         return dict(self._frames)
 
+    def picture(self, choice: Choice, on_overhead=None) -> np.ndarray:
+        """Only the large view, as an image."""
+        self._follow_gripper()
+        return self._render(choice, choice.main, on_overhead)
+
     def camera(self, choice: Choice) -> Camera | None:
         """The large view's camera, for drawing on it. None if there is nothing to draw on."""
         size = self._size(choice, choice.main)

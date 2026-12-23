@@ -17,6 +17,7 @@ from workcell.kinematics import Kinematics
 from workcell.layout import PART_HALF_HEIGHT
 from workcell.live import FPS, IDLE_AFTER
 from workcell.mission import doing, draw_parts, follow, last_seen, read_log, where_now
+from workcell.perception import Camera
 from workcell.recording import Recording
 from workcell.scene import N_JOINTS, Workcell
 from workcell.views import Choice, Frame, Painter, drawing
@@ -52,6 +53,55 @@ class Scene:
     marks: tuple[dict, ...] = ()  # when parts were checked and placed, over the whole job
     step: dict | None = None
     error: str | None = None
+
+
+class Story:
+    """What the robot knew, did and thought at any moment of a saved job."""
+
+    def __init__(self, cell: Workcell, recording: Recording, events: Sequence[dict]):
+        self._recording = recording
+        self.events = events
+        arm = Kinematics(cell.model)  # where the cup was at each saved moment
+        self._tips = np.array([arm.forward(joints[:N_JOINTS])[0] for joints in recording.joints])
+        self.start, self.end = float(recording.times[0]), float(recording.times[-1])
+        self.marks = tuple({"time": e["time"], "damaged": bool(e["result"].get("defect"))}
+                           for e in events if e["kind"] == "tool" and e["result"]["ok"]
+                           and e["tool"] in ("inspect", "place"))
+
+    def done(self, now: float) -> tuple[dict, ...]:
+        """The events up to a moment."""
+        # Times in the log are rounded, so the last ones can be just after the end.
+        return tuple(e for e in self.events if now >= self.end
+                     or e["time"] + e.get("seconds", 0.0) <= now + 1e-6)
+
+    def under_way(self, now: float) -> dict | None:
+        """The tool that was running."""
+        return next((e for e in self.events if e["kind"] == "tool"
+                     and e["time"] <= now < e["time"] + e["seconds"] - 1e-6), None)
+
+    def thoughts(self, now: float, camera: Camera | None) -> dict | None:
+        """What to draw on a view."""
+        event = self.under_way(now)
+        if camera is None or not event or event["tool"] not in ("inspect", "pick", "place"):
+            return None
+        done, times, tips = self.done(now), self._recording.times, self._tips
+        seen_at, seen = last_seen(done)
+        tool, given = event["tool"], event["args"]
+        first, here, last = (int(np.searchsorted(times, t)) for t in (
+            event["time"], now, event["time"] + event["seconds"]))
+        leg = tips[first:last + 1]
+        lowest = first + int(leg[:, 2].argmin()) if len(leg) else here
+        goal = lowest if tool != "inspect" and here < lowest else last
+        held = here >= lowest and event["result"]["ok"] if tool == "pick" else (
+            here <= lowest if tool == "place" else False)
+        part = None
+        known = next((p for p in seen if p["id"] == given.get("part_id")), None)
+        if held:
+            part = tips[min(here, len(tips) - 1)] - (0, 0, PART_HALF_HEIGHT)
+        elif known:
+            part = where_now(known, seen_at, now)
+        return drawing(camera, doing(follow(done), tool, given), part, tips[here:goal + 1:2],
+                       given.get("bin"))
 
 
 class Player:
@@ -118,14 +168,14 @@ class Player:
                         if cell is not None:
                             cell.close()
                         cell, painter = new, Painter(new, self._height)
-                        tips = self._tips(cell, recording)
-                        now, opened_well = float(recording.times[0]), True
+                        story = Story(cell, recording, events)
+                        now, opened_well = story.start, True
                 if (cell is None or not opened_well
                         or began - self._watched_at > IDLE_AFTER):
                     last = time.monotonic()
                     self._stop.wait(0.05)
                     continue
-                start, end = float(recording.times[0]), float(recording.times[-1])
+                start, end = story.start, story.end
                 if self._playing:
                     now += (began - last) * self.speed
                 last = began
@@ -135,53 +185,21 @@ class Player:
                 if now >= end:
                     self._playing = False
                 cell.show(now, recording.at(now))
-                self.scene = self._draw(cell, painter, recording, tips, events, now, str(opened))
+                self.scene = self._draw(cell, painter, story, now, str(opened))
                 due = max(due + 1 / FPS, time.monotonic() - 1 / FPS)
                 self._stop.wait(max(0.0, due - time.monotonic()))
         finally:
             if cell is not None:
                 cell.close()
 
-    @staticmethod
-    def _tips(cell: Workcell, recording: Recording) -> np.ndarray:
-        """Where the cup was at each saved moment."""
-        arm = Kinematics(cell.model)
-        return np.array([arm.forward(joints[:N_JOINTS])[0] for joints in recording.joints])
-
-    def _draw(self, cell: Workcell, painter: Painter, recording: Recording, tips: np.ndarray,
-              events: Sequence[dict], now: float, job: str) -> Scene:
-        choice = self.choice
-        # Times in the log are rounded, so the last ones can be just after the end.
-        done = tuple(e for e in events if now >= recording.times[-1]
-                     or e["time"] + e.get("seconds", 0.0) <= now + 1e-6)
+    def _draw(self, cell: Workcell, painter: Painter, story: Story, now: float,
+              job: str) -> Scene:
+        choice, done = self.choice, story.done(now)
         board = follow(done)
         seen_at, seen = last_seen(done)
         frames = painter.draw(choice, lambda image, camera: draw_parts(
             image, camera, seen_at, seen, board, now))
-        under_way = next((e for e in events if e["kind"] == "tool"
-                          and e["time"] <= now < e["time"] + e["seconds"] - 1e-6), None)
-        thoughts = None
-        camera = painter.camera(choice)
-        if camera is not None and under_way and under_way["tool"] in ("inspect", "pick", "place"):
-            tool, given = under_way["tool"], under_way["args"]
-            first, here, last = (int(np.searchsorted(recording.times, t)) for t in (
-                under_way["time"], now, under_way["time"] + under_way["seconds"]))
-            leg = tips[first:last + 1]
-            lowest = first + int(leg[:, 2].argmin()) if len(leg) else here
-            goal = lowest if tool != "inspect" and here < lowest else last
-            held = here >= lowest and under_way["result"]["ok"] if tool == "pick" else (
-                here <= lowest if tool == "place" else False)
-            part = None
-            known = next((p for p in seen if p["id"] == given.get("part_id")), None)
-            if held:
-                part = tips[min(here, len(tips) - 1)] - (0, 0, PART_HALF_HEIGHT)
-            elif known:
-                part = where_now(known, seen_at, now)
-            thoughts = drawing(camera, doing(board, tool, given), part,
-                               tips[here:goal + 1:2], given.get("bin"))
-        marks = tuple({"time": e["time"], "damaged": bool(e["result"].get("defect"))}
-                      for e in events if e["kind"] == "tool" and e["result"]["ok"]
-                      and e["tool"] in ("inspect", "place"))
-        step = {"tool": under_way["tool"], "args": under_way["args"]} if under_way else None
-        return Scene(job, float(recording.times[0]), float(recording.times[-1]), now,
-                     self._playing, frames, choice.main, thoughts, done, marks, step)
+        event = story.under_way(now)
+        step = {"tool": event["tool"], "args": event["args"]} if event else None
+        return Scene(job, story.start, story.end, now, self._playing, frames, choice.main,
+                     story.thoughts(now, painter.camera(choice)), done, story.marks, step)
