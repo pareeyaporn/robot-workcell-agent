@@ -35,6 +35,7 @@ from workcell.kinematics import (
 from workcell.layout import (
     BELT_TOP,
     BIN_HALF_WIDTH,
+    BIN_WALL_HEIGHT,
     BINS,
     HOME_QPOS,
     MIN_PART_SPACING,
@@ -50,6 +51,7 @@ from workcell.perception import (
     Tracker,
     check_camera,
     detect_parts,
+    find_on_a_wall,
     is_clear,
     lid_closed,
     looks_like_a_cube,
@@ -254,6 +256,7 @@ class Robot:
     def _look(self) -> dict:
         frames: list[tuple[float, list]] = []
         notes: dict[str, bool] = {}
+        self._tracker.recheck_walls()
         fell_in = self._late_arrivals()
         give_up = self.cell.time + CLEAR_WITHIN
         while len(frames) < LOOK_FRAMES:
@@ -275,6 +278,10 @@ class Robot:
             frames.append((self.cell.time, found))
         self._tracker.update(frames, self._hidden)
         now = self.cell.time
+        for part in self._tracker.off_the_cup():
+            spot = find_on_a_wall(image, self._camera, part.color)
+            if spot and not self._hidden(*spot):
+                self._tracker.on_a_wall(part, *spot, BIN_WALL_HEIGHT, now)
         parts = []
         for part in self._tracker.parts.values():
             x, y = part.position_at(now)
@@ -282,6 +289,8 @@ class Robot:
                 "id": part.id, "color": part.color, "shape": part.shape,
                 "x": round(x, 4), "y": round(y, 4), "on_belt": part.on_belt,
                 "speed": round(part.speed, 4), "visible": part.seen_at == now,
+                **({"note": "stands on the wall of a bin, where it can be picked up"}
+                   if part.raised else {}),
             })
         return {"parts": parts, **notes, **({"fell_in": fell_in} if fell_in else {})}
 
@@ -333,7 +342,7 @@ class Robot:
         if self.cell.attached:
             raise _Failed("already_holding", message="the held part blocks the wrist camera")
         self._rise()
-        top = (BELT_TOP if part.on_belt else 0.0) + PART_HEIGHT
+        top = (BELT_TOP if part.on_belt else part.raised) + PART_HEIGHT
         if part.speed and part.position_at(self.cell.time)[1] < BELT_END:
             image = self._photograph_moving(part, top)
         else:
@@ -407,7 +416,9 @@ class Robot:
                 details = self._pick(part.x, part.y, part)
         except _Failed as failure:
             if failure.result.error == "nothing_there":
-                self._tracker.lose(part)  # it is not where it was
+                # It is not where it was.
+                self._tracker.lose(replace(part, raised=0.0),
+                                   np.inf if part.raised else self._tracker.NUDGE)
             elif failure.result.error == "dropped":
                 self._lose_held(part)
             raise
@@ -437,7 +448,8 @@ class Robot:
         self._move_above(x, y)
         on_belt = (self.cell.belt_speed > 0
                    and self.shield.belt_x[0] <= x <= self.shield.belt_x[1])
-        lift = layer * PART_HEIGHT  # it lies on another part
+        # It lies on another part, or on the wall of a bin.
+        lift = layer * PART_HEIGHT + (part.raised if part else 0.0)
         surface = (BELT_TOP if on_belt else 0.0) + PART_HEIGHT + lift
         higher = self._on_top(x, y, surface)
         seen: list[str] = []
@@ -445,7 +457,7 @@ class Robot:
 
         def check() -> bool:  # on the way down, just before the cup blocks the view
             height = self._kinematics.forward(self._qpos)[0][2] - lift
-            if part and not layer and not looked and height < CHECK_HEIGHT + PART_HEIGHT:
+            if part and not lift and not looked and height < CHECK_HEIGHT + PART_HEIGHT:
                 looked.append(self._under_cup(*higher, surface + PART_HEIGHT, part))
                 if looked == ["right"] and self._under_cup(x, y, surface, part) != "right":
                     seen.append("on_top")
@@ -743,7 +755,7 @@ class Robot:
         """Where the parts should be some seconds from now, except the one to pick up."""
         moment = self.cell.time + after
         return np.array([
-            (*p.position_at(moment), (BELT_TOP if p.on_belt else 0.0) + PART_HALF_HEIGHT)
+            (*p.position_at(moment), (BELT_TOP if p.on_belt else p.raised) + PART_HALF_HEIGHT)
             for p in self._tracker.parts.values() if p.id != self._target]).reshape(-1, 3)
 
     def _rise(self) -> None:

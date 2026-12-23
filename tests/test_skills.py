@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from workcell.kinematics import MAX_JOINT_ACCELERATION, MAX_JOINT_SPEED
-from workcell.layout import BINS, HOME_QPOS
+from workcell.layout import BIN_HALF_WIDTH, BIN_WALL_HEIGHT, BINS, HOME_QPOS
 from workcell.offline_planner import OfflinePlanner
 from workcell.scene import Workcell
 from workcell.scripted import deliver
@@ -234,3 +234,28 @@ def test_picks_up_a_part_that_lies_on_another(seed, place):
             assert robot.place("A").ok
         robot.home()
     assert cell.bin_count("A") == 2
+
+
+@pytest.mark.parametrize(("bin_name", "side"), [
+    ("A", (0.0, -1)), ("B", (0.5, -1)), ("reject", (-1, 0))])
+@pytest.mark.parametrize("seed", [2, 3])
+def test_picks_up_a_dropped_part_that_stands_on_the_wall_of_a_bin(seed, bin_name, side):
+    cell = Workcell(seed, 2, belt=False, varied=True)
+    robot = Robot(cell)
+    part = robot.look().details["parts"][0]["id"]
+    assert robot.pick_part(part).ok
+    held, robot._held = robot._held, None
+    name = cell._attached
+    center = BINS[bin_name].center
+    robot._move_above(*center)
+    cell.suction_off()
+    robot._lose_held(held)
+    x, y = np.array(center) + np.array(side) * (BIN_HALF_WIDTH - 0.002)  # in balance
+    put(cell, name, x, y, BIN_WALL_HEIGHT + 0.0202)
+    robot.home()
+    assert cell.truth_position(name)[2] > 0.08 and cell.truth_bin_of(name) is None
+    seen = {p["id"]: p for p in robot.look().details["parts"]}
+    assert "wall" in seen[part]["note"]
+    assert np.hypot(seen[part]["x"] - x, seen[part]["y"] - y) < 0.01
+    assert robot.pick_part(part).ok
+    assert robot.place("B").ok and cell.truth_bin_of(name) == "B"

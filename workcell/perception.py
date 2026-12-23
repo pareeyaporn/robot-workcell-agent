@@ -19,7 +19,9 @@ from workcell.layout import (
     BELT_X,
     BELT_Y,
     BIN_HALF_WIDTH,
+    BIN_WALL_HEIGHT,
     BINS,
+    COLORS,
     CUBE_HALF_WIDTH,
     CYLINDER_RADIUS,
     FEEDER_Y,
@@ -37,6 +39,9 @@ MIN_VALUE = 30
 MAX_GRAIN = 20.0  # see is_clear
 MIN_SHARPNESS = 25.0
 CLEAR_SCORE = 0.90  # below this in every view, the arm may be covering some of the part
+PAIR_SCORE = 0.80  # the same for two parts that touch, with both drawn
+ON_A_WALL = 0.97  # how much of a part on a bin's wall has to be seen
+EVEN = 0.8  # how much of its top has to have the same shade
 MIN_SCORE = 0.80  # overlap between what is seen and what a whole part would look like
 VISIBLE_Y = FEEDER_Y[1] + 0.025  # parts are fully out of the feeder from here
 BELT_END = BELT_Y[1] - 0.02  # the center of a part resting against the stop
@@ -198,13 +203,59 @@ def detect_parts(image: np.ndarray, camera: Camera) -> list[Detection]:
         for outline in outlines:
             pieces = _split_touching(outline, camera)
             parts = [p for piece in pieces if (p := _recognize(piece, color, camera))]
+            pair = _recognize_pair(pieces, color, camera) if (
+                len(pieces) == 2 and len(parts) < 2) else []
             if pieces and not parts:  # one lying on another of its color looks like a tall part
                 tall = _recognize(outline[:, 0], color, camera, layers=2)
-                parts = [replace(tall, score=min(tall.score, CLEAR_SCORE - 0.01))] if tall else []
-                found += [replace(p, sure=False) for p in parts]
-            else:
-                found += [replace(p, sure=len(pieces) == 1) for p in parts]
+                if tall and not (pair and pair[0].score > tall.score):
+                    parts, pair = [replace(tall, score=min(tall.score, CLEAR_SCORE - 0.01),
+                                           sure=False)], []
+            found += pair or [replace(p, sure=p.sure and len(pieces) == 1) for p in parts]
     return found
+
+
+def _color_mask(hsv: np.ndarray, color: str) -> np.ndarray:
+    mask = np.zeros(hsv.shape[:2], np.uint8)
+    for low, high in HUES[color]:
+        mask = cv2.bitwise_or(mask, cv2.inRange(
+            hsv, (low, MIN_SATURATION, MIN_VALUE), (high, 255, 255)))  # type: ignore[assignment]
+    return mask
+
+
+def find_on_a_wall(image: np.ndarray, camera: Camera, color: str) -> tuple[float, float] | None:
+    """Where a part of this color stands on the wall of a bin, if one does.
+
+    Only to be used for a part that came off the cup: `detect_parts` leaves out the bins, whose
+    walls have the same colors as the parts.
+    """
+    hsv = cv2.cvtColor(cv2.GaussianBlur(image, (0, 0), 1.0), cv2.COLOR_RGB2HSV)
+    mask = _color_mask(hsv, color) > 0
+    along = np.arange(-BIN_HALF_WIDTH - 0.01, BIN_HALF_WIDTH + 0.011, 0.004)
+    across = BIN_HALF_WIDTH + np.arange(-0.018, 0.019, 0.004)
+    walls = [(s * a, b) for a in across for b in along for s in (-1, 1)]
+    spots = np.array([(b.center[0] + dx, b.center[1] + dy) for b in BINS.values()
+                      for u, v in walls for dx, dy in ((u, v), (v, u))])
+    angles = np.linspace(0, 2 * np.pi, 16, endpoint=False)
+    ring = [(r * np.cos(a), r * np.sin(a), z) for a in angles for r, z in (
+        (0.017, BIN_WALL_HEIGHT + 2 * PART_HALF_HEIGHT), (0.009, BIN_WALL_HEIGHT
+         + 2 * PART_HALF_HEIGHT), (0.017, BIN_WALL_HEIGHT + 0.008))]
+    points = np.concatenate([spots + (x, y) for x, y, _ in ring])
+    heights = np.repeat([z for *_, z in ring], len(spots))
+    pixels = np.round(camera.to_pixels(np.column_stack([points, heights]))).astype(int)
+    pixels = np.clip(pixels, 0, np.array(camera.size) - 1)
+    share = mask[pixels[:, 1], pixels[:, 0]].reshape(len(ring), -1).mean(axis=0)
+    # The top of a part has one shade. A wall of the same color with a part behind it has several.
+    top = np.array([z > BIN_WALL_HEIGHT + PART_HALF_HEIGHT for *_, z in ring])
+    shade = hsv[pixels[:, 1], pixels[:, 0], 2].reshape(len(ring), -1)[top].astype(float)
+    even = (np.abs(shade - np.median(shade, axis=0)) < 0.08 * np.median(shade, axis=0)).mean(axis=0)
+    alike = np.repeat([bin_.rgba == COLORS[color] for bin_ in BINS.values()], len(walls) * 2)
+    share = np.where((even > EVEN) | ~alike, share, 0.0)
+    if share.max() < ON_A_WALL:
+        return None
+    best = spots[share.argmax()]
+    near = (share > share.max() - 0.02) & (np.linalg.norm(spots - best, axis=1) < 0.02)
+    x, y = spots[near].mean(axis=0)
+    return float(x), float(y)
 
 
 def _hide_bins(hsv: np.ndarray, camera: Camera) -> None:
@@ -297,6 +348,56 @@ def _recognize(points: np.ndarray, color: str, camera: Camera,
     return Detection(color, shape, float(x), float(y), bool(on_belt), float(score))
 
 
+def _recognize_pair(pieces: list[np.ndarray], color: str, camera: Camera) -> list[Detection]:
+    """Find the two parts that together best explain a blob that was not split well."""
+    points = np.vstack(pieces)
+    origin = np.floor(points.min(axis=0)) - 12
+    size = np.ceil(points.max(axis=0) - origin).astype(int) + 12
+    if (size > 200).any():
+        return []
+    seen = np.zeros((size[1], size[0]), bool)
+    spots = np.round(points - origin).astype(int)
+    seen[spots[:, 1], spots[:, 0]] = True
+    options = [("cylinder", 0.0)] + [("cube", np.radians(a)) for a in range(0, 90, 10)]
+
+    def mask(shape, yaw, x, y) -> np.ndarray:
+        # Half on the belt and half off it, a part lies at a height in between.
+        beyond = abs(x - BELT_X) - BELT_HALF_WIDTH
+        bottom = 0.0 if beyond > CUBE_HALF_WIDTH else BELT_TOP
+        return _fill(_silhouette(shape, x, y, yaw, bottom, camera), origin, size)[0]
+
+    def fit(one, other) -> float:
+        both = one | other
+        return (seen & both).sum() / max((seen | both).sum(), 1)
+
+    guesses = []
+    for piece in pieces:
+        center = piece.mean(axis=0)
+        _, bottom = _surface(camera, center)
+        x, y = camera.to_plane(center, bottom + PART_HALF_HEIGHT)
+        guesses.append(("cylinder", 0.0, float(x), float(y)))
+    masks = [mask(*g) for g in guesses]
+    best = fit(*masks)
+    for step in (0.008, 0.004, 0.002, 0.002):
+        for i in (0, 1):
+            shape, yaw, x, y = guesses[i]
+            tries = [(shape, yaw, x + dx * step, y + dy * step)
+                     for dx in (-1, 0, 1) for dy in (-1, 0, 1)]
+            for _ in range(2):  # first where it is, and then which shape it has
+                for option in tries:
+                    drawn = mask(*option)
+                    score = fit(drawn, masks[1 - i])
+                    if score > best + 1e-6:
+                        best, guesses[i], masks[i] = score, option, drawn
+                tries = [(*kind, *guesses[i][2:]) for kind in options]
+    apart = np.hypot(guesses[0][2] - guesses[1][2], guesses[0][3] - guesses[1][3])
+    if best < PAIR_SCORE or apart < 1.8 * CYLINDER_RADIUS:
+        return []
+    found = [Detection(color, shape, x, y, abs(x - BELT_X) < BELT_HALF_WIDTH + 0.01, float(best),
+                       sure=False) for shape, _, x, y in guesses]
+    return [d for d in found if not (d.on_belt and d.y < VISIBLE_Y)]
+
+
 def _fill(polygon, origin, size) -> tuple[np.ndarray, np.ndarray]:
     """A filled polygon as a mask, and its centroid in image pixels."""
     mask = np.zeros((size[1], size[0]), np.uint8)
@@ -324,6 +425,7 @@ class SeenPart:
     speed: float  # along the belt, m/s
     seen_at: float  # simulated time of the last sighting
     sure: bool = True  # whether its shape was ever seen without another part touching it
+    raised: float = 0.0  # the height of the bin's wall that it stands on
     seen_close: bool = False  # its shape was corrected by the wrist camera, which sees it best
 
     def position_at(self, time: float) -> tuple[float, float]:
@@ -397,6 +499,22 @@ class Tracker:
                 self._missed[part_id] += 1
                 if self._missed[part_id] >= self.FORGET_AFTER:
                     self.lose(self.parts[part_id])
+
+    def off_the_cup(self) -> list[SeenPart]:
+        """Parts that came off the cup and have not been found again."""
+        return [part for part, within in self._lost.values() if within == np.inf]
+
+    def on_a_wall(self, part: SeenPart, x: float, y: float, height: float, time: float) -> None:
+        """A part that came off the cup stands on the wall of a bin."""
+        del self._lost[part.id]
+        self._missed[part.id] = 0
+        self.parts[part.id] = replace(part, x=x, y=y, on_belt=False, speed=0.0, seen_at=time,
+                                      raised=height)
+
+    def recheck_walls(self) -> None:
+        """A part on a bin's wall can fall off at any time, so it has to be found anew."""
+        for part in [p for p in self.parts.values() if p.raised]:
+            self.lose(replace(part, raised=0.0), within=np.inf)
 
     def fell_into_a_bin(self) -> str | None:
         """A bin has one part more than was put there: the one that came off the cup last."""

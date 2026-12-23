@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from workcell.kinematics import MAX_JOINT_ACCELERATION, Kinematics, Trajectory
-from workcell.layout import BINS, HOME_QPOS
+from workcell.layout import BIN_HALF_WIDTH, BIN_WALL_HEIGHT, BINS, HOME_QPOS
 from workcell.log import EventLog
 from workcell.mission import follow
 from workcell.offline_planner import OfflinePlanner
@@ -159,3 +159,13 @@ def test_a_part_that_lies_against_a_bin_can_be_lifted(kin):
     into_the_wall = Trajectory(kin.straight_path(low, (0.33, 0.297, 0.05)))
     assert Shield().check(up, kin, low, 0.04) is None
     assert "wall of bin B" in Shield().check(into_the_wall, kin, low, 0.04)
+
+
+def test_a_part_that_stands_on_the_wall_of_a_bin_can_only_go_up(kin):
+    x, y = BINS["A"].center
+    wall, tip = x + BIN_HALF_WIDTH, BIN_WALL_HEIGHT - 0.002 + 0.04  # the cup presses it down a bit
+    assert check(kin, (wall, y, tip), (wall, y, tip + 0.06), load=0.04, shield=HIGH) is None
+    assert "wall of bin A" in check(
+        kin, (wall, y, tip), (wall, y, tip - 0.02), load=0.04, shield=HIGH)
+    assert "wall of bin A" in check(  # lower than that: it is no longer on top
+        kin, (wall, y, tip - 0.01), (wall, y, tip + 0.06), load=0.04, shield=HIGH)
