@@ -121,7 +121,18 @@ Found when reviewing Week 2. All the AI runs together have a spending limit, agr
 
 ## Week 3: 🛡️ Make it safe, robust, and talkative (safety, chaos, voice)
 
-**Build order:** 3.4 staying in control → 3.1 → 3.2 → 3.3. Stopping and asking change how the planners and the dashboard are built, so they come first.
+**Build order:** 3.0 reports you can trust → the rest of 3.4 → 3.1 → 3.2 → 3.3. Chaos mode makes parts really go missing, so the robot's own count must be right first.
+
+**If time runs short,** leave out spoken replies first, then the bumped camera and the belt speed changes.
+
+- [ ] Agree a spending limit for the week's AI tests before the first one. Build and test with the free planner first
+
+### 3.0 Reports you can trust (do this first)
+Found in the Week 2 AI tests: the robot lost sight of parts, found them again under a new name, and reported the old ones as lost.
+- [ ] Recognize a part that comes back into view, or join the two entries in the job memory, so that each part is counted once
+- [ ] Check the final report against the job memory: the counts must add up
+- [ ] Score the reports in the benchmark too: parts reported as lost that are in a bin, and the other way round
+  - *Done when:* the 30 recorded jobs and the ten requests end with no part counted twice or wrongly reported as lost
 
 ### 3.1 Safety shield
 - [ ] Check every tool call before execution:
@@ -139,14 +150,17 @@ Found when reviewing Week 2. All the AI runs together have a spending limit, agr
 
 ### 3.2 Chaos mode
 - [ ] Injectors (each with a probability setting): pick slip mid-move, part knocked off the table, blocked bin (lid closes), camera noise or blur, camera bumped slightly out of place, belt speed change
-- [ ] The agent must notice (through verification and re-looking) and recover
+- [ ] The agent must notice (through verification and re-looking) and recover. It is never told that a fault was injected: that goes only to the log and the scoring
+- [ ] Define "handled" for each fault before measuring. A part on the floor cannot be picked up, so noticing it and saying so counts
+- [ ] Test each fault alone first, then mixed
 - [ ] Log each injected fault and whether and how it was recovered
-  - *Done when:* recovery rate measured at chaos levels 0%, 10%, and 25%
+  - *Done when:* faults noticed and faults fixed are both measured, for each fault alone and at chaos levels 0%, 10%, and 25%
 
 ### 3.3 Voice
 - [ ] Push-to-talk audio → faster-whisper (local) → instruction text (reuse the voice-agent pipeline)
 - [ ] Say or show what was understood before moving ("red parts to A, damaged to reject"), since "A" and "B" are easily misheard
 - [ ] Spoken summary at the end of a job (text-to-speech), with an option to turn it off
+- [ ] Test with real voices, also with background noise. Stop stays a button: a spoken "stop" may be misheard, so it is only an extra
   - *Done when:* 10 spoken test instructions transcribed and executed correctly
 
 ### 3.4 Staying in control (build this first)
@@ -157,6 +171,7 @@ Found when reviewing Week 2. All the AI runs together have a spending limit, agr
 - [x] Show the plan before the first move (offline planner)
 - [ ] Show a plan first with the AI planner too. It decides step by step, so this needs one more AI call
 - [ ] If the AI cannot be reached during a job: put down a held part safely, go home, and report what is left
+- [ ] Say why in plain words on the page ("your AI credit has run out"), and offer to finish the job with the free planner
   - *Done when:* tests stop a job in every phase (look, inspect, pick, carry, place) and while the AI is thinking, and cut off the AI while a part is held
 
 **🎬 Week 3 demo:** speak "sort everything on the belt"; chaos knocks a part off; the robot notices, finds it, and finishes; the shield blocks one unsafe move on screen.

@@ -226,7 +226,7 @@ Each row compares both on the same scenes, with varied light and faint as well a
 **What went wrong on the way**
 - The first instructions to the AI inspector told it that labels are harmless. It then took 4 chips for labels, and 14 of 27 dents for holes or buttons that belong there. The scores above are from the improved instructions. The table close-ups are of new parts; the belt scenes are the same as in the first try.
 - On its first ten scenes, in an earlier test, the AI planner scored 8 of 10, because the arm was hiding parts from the overhead camera. That was fixed in the robot's skills.
-- In "sort by color" the AI put every part in the right place, but reported one of them as lost.
+- Two of the AI's reports were wrong, although every part was in a bin. After "sort by color" it reported one part as lost, and after "clean up the table" it reported two. When the robot loses sight of a part and finds it again, it takes it for a new one, and still lists the old one as lost. Fixing this comes first in Week 3.
 - When the offline planner does not understand, it does nothing and says so.
 
 The simple check also found 43 of 43 damaged parts in 40 tight piles at the end of the belt, with 2 false alarms in 148 close-ups. That was not measured with the AI.
