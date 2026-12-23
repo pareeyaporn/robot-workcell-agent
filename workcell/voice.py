@@ -57,6 +57,9 @@ MISHEARD = [  # what was written, and what was meant
     # "good, red parts" would mean all the good parts.
     (rf"\bgood,(?= (?:{KINDS})\b)", "good"),
     (rf"\bdamaged,(?= (?:{KINDS})\b)", "damaged"),
+    # "Blue ones to B, damaged parts to reject" sounds like "to be damaged".
+    (rf"(?<=\bto )(?:be|bee),?(?= (?:good|damaged) (?:{KINDS})\b[^,;]*\b(?:bin|reject|to [AB])\b)",
+     "B,"),
     # "Move to red parts to A" would move every red part.
     (rf"{VERB}(?:to|too)\b{SOME_PARTS}", "two"),
     (rf"{VERB}for\b{SOME_PARTS}", "four"),

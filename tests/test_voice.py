@@ -123,6 +123,12 @@ def test_sound_from_the_page_is_checked():
     ("damage the parts", "damage the parts"),
     ("damage parts", "damage parts"),
     ("move the good, then inspect", "move the good, then inspect"),
+    ("Good blue circles to be damaged, anything to reject, leave green parts",
+     "Good blue circles to B, damaged anything to reject, leave green parts"),
+    ("green parts to be good red parts to A", "green parts to B, good red parts to A"),
+    ("I want the parts to be damaged", "I want the parts to be damaged"),
+    ("I want all parts to be damaged then put in bin A",
+     "I want all parts to be damaged then put in bin A"),
 ])
 def test_mistakes_heard_with_a_real_voice(written, meant):
     assert correct(written)[0] == meant

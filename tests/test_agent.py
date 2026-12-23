@@ -47,6 +47,7 @@ def test_reads_counts_order_time_and_pronouns():
 @pytest.mark.parametrize("text", [
     "sort the yellow parts into A", "pick up the red parts", "put the heavy parts in B", "hello",
     "red parts except cubes to A", "do not move red parts to A",
+    "good damaged parts to A", "good blue circles damaged anything to reject",
 ])
 def test_does_not_guess(text):
     with pytest.raises(NotUnderstood):
