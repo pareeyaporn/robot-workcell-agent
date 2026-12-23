@@ -237,7 +237,7 @@ Local and free: faster-whisper with its English base model. Keep that part easy 
 - [ ] Run the two tasks that Sonnet has not done yet (83 and 84)
 - [ ] Fix a pick that reports failure while the part is in the cup: the job memory then does not know it, and the robot can get stuck (tasks 33, 38 and 60 with Haiku)
 - [ ] Parts at the end of the belt are sometimes given the wrong shape (task 63 with Sonnet, several with Haiku)
-- [ ] Task 30: a good blue cylinder was called scratched, probably after it was hidden. Find out why
+- [ ] Task 30: the free image check called a good blue cylinder scratched, with both models, because of a very small pale mark (16 mm²). Real scratches there measured about 85 mm². Find out why
 - [x] Runner: `python -m workcell.run_benchmark --planner {offline,ai} --model <name> --chaos <level>`. It stops at a budget, goes on after a break, and does not score tasks that lost the AI connection
 - [x] Run all 100 without AI: 58 right, and 57 in chaos mode (25%)
 - [ ] Fix what that run showed in the free planner, and score it on new tasks or scenes: a condition from one sentence is forgotten in the next (tasks 18 and 31), it does not stop after "first reject the damaged parts, then two good ones" (task 48), and it does not know words such as "except", "but", "not" and "if"
