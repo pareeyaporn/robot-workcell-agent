@@ -32,6 +32,7 @@ from typing import Any
 
 import numpy as np
 
+from workcell import wording
 from workcell.bench import Instruction, Watcher, check_tally, cost, count_faults, score_fault
 from workcell.benchmark import GROUPS, TASKS, WITHOUT_RULES, Task, misplaced, perfect, read_goal
 from workcell.chaos import ChaoticWorkcell
@@ -231,7 +232,8 @@ def make_planner(kind: str, model: str | None) -> Any:
 
 def _work(number: int, kind: str, model: str | None, chaos: float, folder: Path) -> dict:
     planner = make_planner(kind, model)
-    job = run_task(TASKS[number - 1], planner, chaos, folder)
+    task = next(t for t in [*TASKS, *wording.TASKS] if t.number == number)
+    job = run_task(task, planner, chaos, folder)
     job["cost_dollars"] = round(cost(planner.model, job["tokens"]), 5) if kind == "ai" else 0.0
     job["cut_off"] = getattr(planner, "cut_off", False)
     if job["cut_off"]:
@@ -303,6 +305,8 @@ def main(arguments: list[str] | None = None) -> int:
                         help="the chance of each kind of fault at every pick")
     parser.add_argument("--group", type=int, nargs="+", choices=range(1, 7), metavar="1-6")
     parser.add_argument("--only", type=int, nargs="+", metavar="N", help="only these tasks")
+    parser.add_argument("--wording", action="store_true",
+                        help="the 40 other instructions (numbers 101 to 140), not the 100 tasks")
     parser.add_argument("--budget", type=float, default=1.0, metavar="DOLLARS",
                         help="with --planner ai: start nothing new after spending this much, "
                              "with what was spent in this folder before (default 1)")
@@ -316,10 +320,12 @@ def main(arguments: list[str] | None = None) -> int:
         from workcell.ai import planner_model
         args.model = args.model or planner_model()
         name = args.model
+    name = "wording_" * args.wording + name
     name += f"_chaos_{round(100 * args.chaos)}" * bool(args.chaos)
     folder = args.out / name
     folder.mkdir(parents=True, exist_ok=True)
-    chosen = [t.number for t in TASKS if (not args.group or t.group in args.group)
+    chosen = [t.number for t in (wording.TASKS if args.wording else TASKS)
+              if (not args.group or t.group in args.group)
               and (not args.only or t.number in args.only)]
     done = {n: json.loads(file.read_text()) for n in chosen
             if (file := folder / f"task_{n:03}.json").exists()}
