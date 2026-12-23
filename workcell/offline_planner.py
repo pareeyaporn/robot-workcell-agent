@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, replace
+from typing import Any
 
 from workcell.layout import BINS, COLORS
 from workcell.tools import MAX_TRIES, JobPart, Toolbox
@@ -35,23 +36,28 @@ class Rule:
     count: int | None = None  # None: all of them
     rest: bool = False  # only parts that no other rule is about
     step: int = 0  # rules of a later step wait for the earlier ones
+    excluded: tuple[Rule, ...] = ()  # "everything except the red parts"
     done: int = 0
 
     @property
     def about(self) -> tuple:
         """Which parts it is about, to find rules about the same ones."""
-        return self.colors, self.shapes, self.quality, self.where, self.rest
+        return (self.colors, self.shapes, self.quality, self.where, self.rest,
+                tuple(rule.about for rule in self.excluded))
 
     @property
-    def rank(self) -> int:
+    def rank(self) -> float:
         """Which rule wins when several match: the most careful one, then the most specific."""
         if self.rest:
             return 4
         if self.action == "leave":
             return 0
+        if self.action == "inspect":  # what happens to the part afterwards comes first
+            return 3.5
+        named = sum(map(bool, (self.colors, self.shapes, self.quality, self.where)))
         if self.quality == "damaged":
-            return 1
-        return 2 if self.colors or self.shapes or self.quality else 3
+            return 1 - named / 10
+        return 2 - named / 10 if self.colors or self.shapes or self.quality else 3
 
     def matches(self, part: JobPart, on_belt: bool) -> bool | None:
         """None means that it depends on whether the part is damaged, which is not known yet."""
@@ -62,11 +68,12 @@ class Rule:
             return False
         if self.count is not None and self.done >= self.count:
             return False
-        if self.quality is None:
-            return True
-        if part.defect is None:
+        exceptions = [rule.matches(part, on_belt) for rule in self.excluded]
+        if True in exceptions:
+            return False
+        if self.quality and part.defect is None or None in exceptions:
             return None
-        return (part.defect == "none") == (self.quality == "good")
+        return not self.quality or (part.defect == "none") == (self.quality == "good")
 
 
 _NUMBERS = {w: i for i, w in enumerate(
@@ -77,6 +84,7 @@ _DAMAGED = {"damaged", "defective", "broken", "bad", "faulty", "scratched", "cra
             "flawed", "imperfect", "dented", "stained"}
 _GOOD = {"good", "undamaged", "intact", "perfect", "fine", "flawless", "ok", "okay"}
 _LEAVE = {"leave", "ignore", "skip", "stay", "stays", "keep"}
+_NOUNS = {"part", "parts", "piece", "pieces", "item", "items", "one", "ones", "thing", "things"}
 _INSPECT = {"inspect", "check", "examine"}
 _EVERYTHING = {"everything", "anything", "all", "every", "any", "each"}
 _REST = {"rest", "else", "others", "other", "remaining"}
@@ -87,6 +95,7 @@ _FILLER = set("""
     part parts piece pieces item items one ones thing things now first only just my for with
     where there here alone robot arm bin bins over stop
     quickly safely carefully gently
+    or those these me box pack load catch off up out always exactly single stuff
 """.split())  # the arm always moves safely, at one speed
 USUAL_BELT_SPEED = 0.05  # m/s
 PATIENCE = 12  # tries to place a part, 2 seconds apart, while the bin's lid is closed
@@ -109,13 +118,100 @@ _ABOUT_FLAWS = [  # the noun, said with the words above. "No defects in A" stays
 ]
 
 
+_ONE_WORD = "|".join(sorted({*COLORS, *_SHAPES, *(f"{s}s" for s in _SHAPES), *_DAMAGED, *_GOOD,
+                             *_NOUNS} - {"one", "round"} | {"round"}, key=len, reverse=True))
+_KIND = rf"(?:{_ONE_WORD})\b"
+_WHICH = (rf"(?:(?:the|any|all|for|of) )*{_KIND}"
+          rf"(?:,? (?:(?:and|or|the|on) )*(?:{_KIND}|belt\b|table\b))*")
+_BAD, _FINE = (rf"(?:{'|'.join(sorted(words))})\b" for words in (_DAMAGED, _GOOD))
+_IT = r"(?:it|they|them|these|those|that)"
+_IS = r"(?:is|are|looks?|seems?)"
+_OPPOSITE = {"good": "damaged", "damaged": "good"}
+
+
+def _condition(match: re.Match) -> str:
+    """"If they are damaged", as one word that `_read_rule` knows."""
+    quality = "damaged" if match["quality"] in _DAMAGED else "good"
+    if match["word"] != "unless":
+        return f" if-{quality} "
+    text = f" if-{_OPPOSITE[quality]} "
+    return text + f", if-{quality} " if match["then"] else text
+
+
+# Other ways to say what the rules below understand. In this order.
+_SAID_AS: list[tuple[str, Any]] = [
+    (r"\b(?:don't|do not|dont) (?:touch|move|take|pick up|pick)\b", "leave"),
+    (r"\b(are|is)(?:n't| not)\b", r"\1 not"),
+    (rf",?\s*(?:whether (?:{_IT} {_IS} )?)?(?:{_BAD}|{_FINE}) or (?:not|{_BAD}|{_FINE})\s*"
+     r"(?=$|[.,;])", " "),
+    (rf"\bnot {_BAD}", "undamaged"),
+    (rf"\bnot {_FINE}", "damaged"),
+    (rf"{_BAD}(?:(?:, and|, or|,| and| or) {_BAD})+", "damaged"),
+    (r"\b(?:of )?(?:any|every|whatever) (?:colou?r|shape|kind|type|size)\b", " "),
+    # how many, and in which order
+    (r"\bhalf a dozen\b", "6"),
+    (r"\ba dozen\b", "12"),
+    (r"\ba (?:couple|pair)(?: of)?\b", "2"),
+    (rf",\s*any (?:{'|'.join(_NUMBERS)}|\d+)(?: {_KIND})?(?: will do| is fine| are fine)?\s*"
+     r"(?=$|[.,;])", " "),
+    (r"\b(?:one|1)(?: part| piece| item)? (?:of|in|for) (?:each|every) colou?r\b",
+     " and ".join(f"1 {color} part" for color in COLORS)),
+    (r"\b(?:one|1)(?: part| piece| item)? of (?:each|every) shape\b", "1 cube and 1 cylinder"),
+    (rf"(?<!if )(?<!when )(?<!whenever )\b(?:a|another|a single) (?=(?:(?:{'|'.join(COLORS)}|{_BAD}"
+     rf"|{_FINE}) )*(?:part|piece|item|{'|'.join(_SHAPES)})\b)", "1 "),
+    (r"(?:,| and|, and)? nothing (?:else|more)\b", " "),
+    (r"\b(?:after that|afterwards|after this|when that is done)\b", " then "),
+    (r"\b(?:before anything else|first of all|to begin with|start with|begin with)\b", " "),
+    # the belt
+    (r"\b(?:that |which )?(?:comes?|arrives?|is coming|are coming|coming|arriving)"
+     r"(?: (?:in|down|along|off|on))*(?: the (?:belt|conveyor))?\b", " on the belt "),
+    (r"\bwhat(?:ever)?\b", "everything"),
+    (r"\bkeep the (belt|table) (?:clear|empty|free)\b", r"the \1"),
+    (r"\b(?:clear|empty) the (belt|table)\b", r"everything on the \1"),
+    (r"\blet (.+?) (?:pass(?: by)?|go by|stay)\b", r"leave \1"),
+    (r"\bwait for\b", " "),
+    (r"\blook at\b", "check"),
+    # questions and conditions
+    (r"\b(?:tell me|let me know|report|find out|say|see|check) (?:if|whether|which)\b",
+     " tell-me "),
+    (rf"\b(?:if|when|whenever) (?:(?:a|an|any|one|the|some) )*((?:{_KIND} )+){_IS} "
+     rf"({_BAD}|{_FINE})[ ,]*(?:then )?(?![^.,;:]*\b{_KIND})", r", \2 \1 "),
+    (rf"\b(?P<word>if|when|unless) {_IT} {_IS} (?P<quality>{_BAD}|{_FINE})"
+     r"(?P<then>,? (?:and )?(?:then|in which case))?", _condition),
+    (r"\b(?:otherwise|if not)\b", " , if-not "),
+    (r"\bby (?:colou?r|shape|kind|type)\s*:", ":"),
+]
+_EXCEPT = re.compile(
+    rf"[ ,]*(?:\bbut )?(?:\b(?:except(?: for)?|excluding|apart from|other than|but not|not"
+    rf"|(?<=everything )but|(?<=anything )but"
+    rf"|(?:that|which) {_IS} not))\s+({_WHICH})")
+_ASKS = re.compile(r"\btell-me\b"
+                   r"|^\s*(?:(?:are|is)(?: there)? any|which (?:\w+ ){1,3}are)\b")
+
+
+def _reword(text: str) -> tuple[str, list[Rule]]:
+    """The instruction in words that `_read_rule` knows, and the groups that are exceptions."""
+    text = re.sub(r"[\"“”!?]", " ", text.lower().replace("’", "'"))
+    text = re.sub(r"\s+", " ", text)
+    for said_as, meant in [*_ABOUT_FLAWS, *_SAID_AS]:
+        text = re.sub(r"\s+", " ", re.sub(said_as, meant, text))
+    exceptions: list[Rule] = []
+
+    def note(match: re.Match) -> str:
+        words = set(re.findall(r"[a-z]+", match[1]))
+        rule = _read_rule(words, match[1])
+        if rule is None or not (rule.colors or rule.shapes or rule.quality or rule.where):
+            return match[0]
+        exceptions.append(rule)
+        return f" except-{len(exceptions) - 1} "
+
+    return _EXCEPT.sub(note, text), exceptions
+
+
 def parse_instruction(text: str) -> tuple[list[Rule], float | None]:
     """Rules, and a time limit in seconds if there is one. Raises NotUnderstood."""
     said = text.strip(" .!?,")
-    text = text.lower().replace("don't touch", "leave").replace("do not touch", "leave")
-    text = re.sub(r"[\"“”!?]", " ", text)
-    for said_as, meant in _ABOUT_FLAWS:
-        text = re.sub(said_as, meant, text)
+    text, exceptions = _reword(text)
     limit = None
     match = re.search(r"\bfor (?:the )?(?:next )?(\w+) (second|minute)s?\b", text)
     if match:
@@ -123,37 +219,91 @@ def parse_instruction(text: str) -> tuple[list[Rule], float | None]:
         amount = float(number) if number.isdigit() else _NUMBERS.get(number, 1.0)
         limit = amount * (60 if match[2] == "minute" else 1)
         text = text.replace(match[0], " ")
-    text = re.sub(r"\bthat arrives?( on the belt)?\b", " on the belt ", text)
+    if re.search(r"\b(?:a|b|reject)(?: bin)? or (?:in |into |to )?(?:the )?(?:bin )?"
+                 r"(?:a|b|reject)\b", text):
+        raise NotUnderstood("I need one bin for each group of parts")
 
     rules: list[Rule] = []
     waiting: list[Rule] = []  # rules whose bin has not been mentioned yet
+    bare: list[Rule] = []  # of these, only a color, as "red" in "red and blue cubes"
+    heading: Rule | None = None  # "the good parts: red to A, blue to B"
+    last: Rule | None = None  # what "if they are damaged" is about
     step = 0
-    for piece in re.split(r"([,;.]|\bthen\b|\band\b|\bbut\b|\bwhile\b)", text):
-        if piece == "then":
-            step += 1
-            continue
+    pieces = re.split(r"([,;:.]|\bthen\b|\band\b|\bbut\b|\bwhile\b)", text)
+    for piece, separator in zip(pieces[::2], [*pieces[1::2], ""], strict=True):
+        before, step = step, step + (separator == "then")
+        excluded = tuple(exceptions[int(n)] for n in re.findall(r"except-(\d+)", piece))
+        condition = re.search(r"if-(\w+)", piece)
+        piece = re.sub(r"\b(?:except|if)-\w+", " ", piece)
         words, bin_name = _take_bin(piece)
-        if not words and bin_name is None:
+        if not words and bin_name is None and not condition:
+            if excluded and last:
+                last.excluded += excluded
             continue
-        if words & _TALK:
+        asks = _ASKS.search(piece) and bin_name is None
+        if words & _TALK and not asks:
             continue
-        rule = _read_rule(words, piece)
+        rule = _read_rule(words - _TALK - {"there"} if asks else words, piece)
+        if rule and asks and rule.quality:
+            rule.action, rule.quality = "inspect", None
+        if rule and bin_name and "keep" in words:  # "keep the good ones in B"
+            rule.action = "move"
+        if condition:
+            if condition[1] == "not" and not (last and last.quality):
+                raise NotUnderstood("I do not know what \"otherwise\" is the opposite of")
+            quality = _OPPOSITE[last.quality] if condition[1] == "not" and last and (
+                last.quality) else condition[1]
+            if rule is None and last is None:
+                raise NotUnderstood("I do not know which parts the condition is about")
+            if rule is None and last and bin_name is None:  # "goes to B, unless it is damaged"
+                last.quality = last.quality or quality
+                continue
+            if rule is None and last:
+                rule = replace(last, action="move" if bin_name else last.action, bin=None,
+                               count=None)
+            if rule:
+                rule.quality = quality
         if rule is None:
             if bin_name and waiting:  # "take the red parts and put them in bin A"
                 for earlier in waiting:
                     earlier.bin = bin_name
                 rules += waiting
-                waiting = []
+                waiting, bare = [], []
+            elif bin_name and heading and not rules:  # "only the damaged parts: put them in A"
+                last = replace(heading, bin=bin_name, step=before)
+                rules.append(last)
             elif bin_name:
                 raise NotUnderstood(f"which parts should go to {_bin(bin_name)}?", {
                     name.capitalize(): f"put {name} in {_bin_words(bin_name)}"
                     for name in ("all parts", "red parts", "green parts", "blue parts")
                 } if not rules else None)
+            if excluded and last:
+                last.excluded += excluded
             continue
-        rule.step = step
+        if rule.action == "leave" and bin_name:
+            raise NotUnderstood("nothing can be left in a bin: I can only leave parts where they "
+                                "are")
+        rule.step, rule.excluded = before, rule.excluded + excluded
+        checked = next((r for r in reversed(rules) if r.action == "inspect"), None)
+        for topic in (heading, checked if rule.quality and rule.action == "move" else None):
+            if topic and not rule.rest and not words & _EVERYTHING:
+                _narrow(rule, topic)
+        if separator == ":" and bin_name is None:
+            heading = rule
+            if rule.action != "inspect":
+                continue
+        last = rule
         if rule.action != "move":
             rules.append(rule)
             continue
+        for earlier in bare:  # "red and blue cubes", "red and blue parts that are good"
+            earlier.shapes = earlier.shapes or rule.shapes
+            if re.search(rf"{_KIND}.* (?:{_BAD}|{_FINE})\s*", piece):
+                earlier.quality = earlier.quality or rule.quality
+        if not words & (_NOUNS | _EVERYTHING) and not rule.shapes and separator in ("and", ","):
+            bare.append(rule)
+        else:
+            bare = []
         if waiting and rule.quality is None and not rule.rest:
             rule.quality = waiting[-1].quality  # "good red and blue parts"
         waiting.append(rule)
@@ -161,7 +311,7 @@ def parse_instruction(text: str) -> tuple[list[Rule], float | None]:
             for earlier in waiting:
                 earlier.bin = bin_name
             rules += waiting
-            waiting = []
+            waiting, bare = [], []
     if waiting:
         groups = "the " + " and ".join(_group(rule).lower() for rule in waiting)
         groups = groups.replace("the all parts", "all parts")
@@ -171,12 +321,23 @@ def parse_instruction(text: str) -> tuple[list[Rule], float | None]:
         raise NotUnderstood("which parts should be moved, and to which bin?")
     places: dict[tuple, str | None] = {}
     for rule in rules:
-        which = (rule.colors, rule.shapes, rule.where, rule.step)
+        which = (rule.colors, rule.shapes, rule.where, rule.step, str(rule.excluded))
         if rule.quality == "damaged" and rule.count is None and rule.action == "move" and (
                 places.setdefault(which, rule.bin) != rule.bin):
             raise NotUnderstood("I cannot tell one kind of damage from another, so all damaged "
                                 "parts have to go to the same bin")
     return rules, limit
+
+
+def _narrow(rule: Rule, topic: Rule) -> None:
+    """After "check the green parts", "the good ones" are the good green ones."""
+    rule.colors = rule.colors or topic.colors
+    rule.shapes = rule.shapes or topic.shapes
+    rule.where = rule.where or topic.where
+    if topic.action != "inspect":
+        rule.quality = rule.quality or topic.quality
+    if topic.excluded and not rule.excluded:
+        rule.excluded = topic.excluded
 
 
 def _take_bin(piece: str) -> tuple[set[str], str | None]:
@@ -185,8 +346,10 @@ def _take_bin(piece: str) -> tuple[set[str], str | None]:
     patterns = [
         (r"\b(?:the )?(blue|green|red) bin\b", lambda m: by_color[m[1]]),
         (r"\bbin (a|b)\b", lambda m: m[1].upper()),
-        (r"\b(?:to|in|into) (a|b)\s*$", lambda m: m[1].upper()),
+        (r"\b(?:to|in|into) (b\b|a(?=\s*$| (?:first|only|please|now|too|instead)\b))",
+         lambda m: m[1].upper()),
         (r"\b(?:to |in |into )?(?:the )?reject(?:ed|s)?(?: bin)?\b", lambda m: "reject"),
+        (r"\b(?:scrap|discard)\b", lambda m: "reject"),
     ]
     bin_name = None
     for pattern, name in patterns:
@@ -330,8 +493,11 @@ def change_plan(rules: list[Rule], text: str) -> tuple[list[Rule], float | None]
 
 def _group(rule: Rule) -> str:
     """The parts that a rule is about, such as "Good blue parts on the belt"."""
+    if rule.excluded:
+        return (f"{_group(replace(rule, excluded=()))} except "
+                + " and ".join(_group(r).lower() for r in rule.excluded))
     if rule.rest:
-        return "Everything else"
+        return "Everything else" if not rule.quality else f"All other {rule.quality} parts"
     shapes = " and ".join(f"{shape}s" for shape in sorted(rule.shapes)) or "parts"
     words = [str(rule.count) if rule.count else "", rule.quality or "",
              " and ".join(sorted(rule.colors)), shapes,
@@ -422,7 +588,7 @@ class OfflinePlanner:
             speeds = [seen["speed"] for seen in toolbox.seen.values()
                       if seen["speed"] > 0 and seen["visible"]]
             if speeds:
-                self._slowness = min(max(USUAL_BELT_SPEED / min(speeds), 1.0), 2.5)
+                self._slowness = min(max(USUAL_BELT_SPEED / max(speeds), 1.0), 2.5)
             if len(toolbox.parts) > known:
                 last_new, known = cell.time, len(toolbox.parts)
             if self._do_one():
@@ -438,8 +604,7 @@ class OfflinePlanner:
                 cell.time - last_new < self.quiet * self._slowness)
             limited = self._end < float("inf")
             if self._step < self._last_step and (self._counted_all() or not waiting):
-                self._step += 1
-                last_new = cell.time
+                self._step += 1  # nothing new has come for long enough: no need to wait again
             elif waiting or (limited and self._belt_matters()) or self._still_coming():
                 toolbox.call("wait", {"seconds": 1.0})
             elif not toolbox.changed:

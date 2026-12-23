@@ -11,7 +11,12 @@ from workcell.ai_planner import AIPlanner
 from workcell.bench import INSTRUCTIONS, run_instruction
 from workcell.inspection import InspectionError
 from workcell.log import EventLog
-from workcell.offline_planner import NotUnderstood, OfflinePlanner, parse_instruction
+from workcell.offline_planner import (
+    NotUnderstood,
+    OfflinePlanner,
+    explain_plan,
+    parse_instruction,
+)
 from workcell.scene import Workcell
 from workcell.skills import Robot, SkillResult
 from workcell.tools import TOOLS, Toolbox, run_job
@@ -44,9 +49,59 @@ def test_reads_counts_order_time_and_pronouns():
     assert (limit, rules[0].where, rules[0].bin) == (60, "belt", "A")
 
 
+def said(text):
+    """What the offline planner understands, in its own words, without the usual first steps."""
+    usual = ("Look over", "Check parts", "Leave everything else")
+    return [step for step in explain_plan(text) if not step.startswith(usual)]
+
+
+@pytest.mark.parametrize("text, meaning", [
+    # exceptions
+    ("everything but the blue ones to A", ["All parts except blue parts to A"]),
+    ("reject the damaged parts, except for green cubes",
+     ["Damaged parts except green cubes to Reject"]),
+    ("put the cubes that are not red in B", ["Cubes except red parts to B"]),
+    # conditions
+    ("put the red cubes in A if they are good, and in B if they are damaged",
+     ["Damaged red cubes to B", "Good red cubes to A"]),
+    ("cylinders to A, unless they are cracked, then they go to reject",
+     ["Damaged cylinders to Reject", "Good cylinders to A"]),
+    ("if a cube is damaged reject it, otherwise put it in B",
+     ["Damaged cubes to Reject", "Good cubes to B"]),
+    ("all cubes to A, damaged or not", ["Cubes to A"]),
+    # what was said before
+    ("check the green parts. The good ones go to A, the bad ones to reject",
+     ["Damaged green parts to Reject", "Good green parts to A", "Only check green parts"]),
+    ("the good parts: cubes to A and cylinders to B", ["Good cubes to A", "Good cylinders to B"]),
+    ("red and green cubes to A", ["Red cubes to A", "Green cubes to A"]),
+    ("the red ones and the green cubes to A", ["Green cubes to A", "Red parts to A"]),
+    # counting and order
+    ("half a dozen parts to B", ["6 parts to B"]),
+    ("a couple of red ones to A and a blue cube to B", ["1 blue cube to B", "2 red parts to A"]),
+    ("one of each color in A", ["1 red part to A", "1 blue part to A", "1 green part to A"]),
+    ("reject the damaged parts first. After that put two good ones in A",
+     ["Damaged parts to Reject", "Then: 2 good parts to A"]),
+    # the belt
+    ("whatever comes down the belt goes to B", ["Parts on the belt to B"]),
+    ("clear the belt into A", ["Parts on the belt to A"]),
+    ("let the green parts pass and put the rest in A",
+     ["Leave green parts alone", "Everything else to A"]),
+    # keeping and asking
+    ("keep the good ones in A and scrap the broken ones",
+     ["Damaged parts to Reject", "Good parts to A"]),
+    ("tell me which cubes are damaged", ["Only check cubes"]),
+    ("check if the red parts are damaged", ["Only check red parts"]),
+])
+def test_reads_exceptions_conditions_and_what_was_said_before(text, meaning):
+    assert said(text) == meaning
+
+
 @pytest.mark.parametrize("text", [
     "sort the yellow parts into A", "pick up the red parts", "put the heavy parts in B", "hello",
-    "red parts except cubes to A", "do not move red parts to A",
+    "red parts except heavy ones to A", "red parts to A or B", "leave the red parts in A",
+    "do not move red parts to A",
+    "unless they are damaged, leave the parts", "put the red ones in A if there are any",
+    "if the cubes are damaged put the cylinders in A", "everything except the last one to A",
     "good damaged parts to A", "good blue circles damaged anything to reject",
 ])
 def test_does_not_guess(text):
