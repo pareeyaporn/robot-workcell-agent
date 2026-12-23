@@ -563,7 +563,7 @@ class OfflinePlanner:
         for part in toolbox.with_status("done"):  # these count towards "two red parts"
             for rule in self._rules:
                 if rule.action == "move" and rule.bin == part.bin and rule.matches(
-                        part, rule.where == "belt"):
+                        part, part.from_belt):
                     rule.done += 1
                     break
         return self._work(since + limit if limit else float("inf"))
@@ -728,12 +728,12 @@ class OfflinePlanner:
 
     def _decide(self, part: JobPart) -> Rule | str | None:
         """The rule for this part, "inspect" if it depends on damage, or None if no rule fits."""
-        on_belt = self._toolbox.seen[part.id]["on_belt"]
         for rule in self._rules:
-            if rule.action == "inspect" and part.defect is None and rule.matches(part, on_belt):
+            if rule.action == "inspect" and part.defect is None and rule.matches(
+                    part, part.from_belt):
                 return "inspect"
         for rule in sorted(self._rules, key=lambda r: (r.rank, r.step)):
-            match = rule.matches(part, on_belt)
+            match = rule.matches(part, part.from_belt)
             if match is None:
                 return "inspect"
             if match:

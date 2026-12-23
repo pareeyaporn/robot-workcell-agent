@@ -191,3 +191,23 @@ def test_a_part_that_falls_in_when_the_lid_opens_is_counted():
     assert toolbox.call("look")["fell_in"] == {found: "B"}
     assert toolbox.tally() == {"parts_seen": 1, "in_bins": {"B": 1}}
     assert cell.truth_bin_of("part_0") == "B"
+
+
+def test_a_belt_part_that_slips_onto_the_table_is_still_a_belt_part():
+    """Found in task 57: the part lay on the table, so "leave the table alone" was used for it."""
+    cell = ChaoticWorkcell(1, 4, chaos={"slip": 0.0})
+    suction_on, dropped = cell.suction_on, []
+
+    def once():
+        held = suction_on()
+        if held and not dropped:
+            dropped.append(cell._attached)
+            cell._due.append((cell.time + 2.8, "slip", cell._attached))
+        return held
+
+    cell.suction_on = once
+    result = run_job(OfflinePlanner(), "leave the table parts, move the belt parts to A",
+                     Robot(cell), EventLog())
+    assert dropped and cell.faults
+    assert {n: cell.truth_bin_of(n) for n in cell.truth_parts} == {
+        n: "A" if p.on_belt else None for n, p in cell.truth_parts.items()}, result.summary
