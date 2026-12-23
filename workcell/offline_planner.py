@@ -533,6 +533,9 @@ class OfflinePlanner:
             text += f" Left {len(skipped)} in place."
         if failed:
             text += " Failed: " + ", ".join(f"{p.color} {p.shape} ({p.note})" for p in failed) + "."
+        lost = toolbox.with_status("lost")
+        if lost:
+            text += " Lost from view: " + ", ".join(f"{p.color} {p.shape}" for p in lost) + "."
         for rule in self._rules:
             if rule.count and rule.done < rule.count:
                 text += f" Asked for {rule.count}, but found only {rule.done}."

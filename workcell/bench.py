@@ -223,6 +223,17 @@ def _cut_short(result: JobResult) -> list[str]:
     return ["it did not finish"] if result.summary.startswith("Stopped early") else []
 
 
+def check_tally(cell: Workcell, result: JobResult) -> list[str]:
+    """What is wrong with the job's own count of the parts in each bin."""
+    real = Counter(b for n in cell.truth_parts if (b := cell.truth_bin_of(n)))
+    counted = Counter(result.tally.get("in_bins", {}))
+    problems = [f"counted {dict(counted)} in the bins, not {dict(real)}"] * (real != counted)
+    if result.tally.get("parts_seen", 0) > len(cell.truth_parts):
+        problems.append(f"counted {result.tally['parts_seen']} parts, not "
+                        f"{len(cell.truth_parts)}")
+    return problems
+
+
 def run_request(planner, request: Request, seed: int, log: EventLog | None = None,
                 inspector=check_close_up) -> tuple[JobResult, list[str]]:
     cell = Workcell(seed, 8, varied=True)
@@ -236,7 +247,7 @@ def run_request(planner, request: Request, seed: int, log: EventLog | None = Non
             problems = ["did nothing, although this can be done"]
         else:
             problems = request.problems(cell)
-        return result, problems + _cut_short(result)
+        return result, problems + check_tally(cell, result) + _cut_short(result)
     finally:
         cell.close()
 
@@ -263,7 +274,8 @@ def run_instruction(planner, instruction: Instruction, seed: int, log: EventLog 
     cell = Workcell(seed, 8, varied=True)
     try:
         result = run_job(planner, instruction.text, Robot(cell, inspector=inspector), log)
-        return result, check(cell, instruction) + _cut_short(result)
+        return (result, check(cell, instruction) + check_tally(cell, result)
+                + _cut_short(result))
     finally:
         cell.close()
 

@@ -42,7 +42,7 @@ def test_notices_that_a_part_is_gone():
     joint.qpos[:2] = np.array(joint.qpos[:2]) + [0.08, 0.0]  # someone moves it
     assert robot.inspect(part["id"]).error == "not_seen"
     (found,) = robot.look().details["parts"]
-    assert found["id"] != part["id"] and robot.inspect(found["id"]).ok
+    assert found["id"] == part["id"] and found["refound"] and robot.inspect(found["id"]).ok
 
 
 def test_picks_a_part_that_the_arm_hides_after_a_close_up():

@@ -7,6 +7,7 @@ follows fixed rules, and ai_planner.py uses an AI model.
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -32,7 +33,8 @@ _PART = {"type": "string", "description": "A part id from the latest look, such 
 TOOLS = [
     _tool("look", "Find the parts on the table and the moving belt with the overhead camera. "
           "Returns each part's id, color, shape, position in meters, whether it is on the belt, "
-          "and its speed. It cannot see damage, or parts already in bins."),
+          "and its speed. It cannot see damage, or parts already in bins. A part with refound "
+          "was lost from view for a while, so check it for damage again if that matters."),
     _tool("inspect", "Take a close-up of one part with the wrist camera and check it for damage. "
           "Returns defect (true or false), type and confidence. Takes a few seconds. Do this "
           "before picking: a held part cannot be inspected.", part_id=_PART),
@@ -118,6 +120,12 @@ class Toolbox:
         for part in self.with_status("skipped"):
             part.status, part.note = "todo", ""
 
+    def tally(self) -> dict:
+        """How many parts ended up where, counted from the job memory: the numbers to report."""
+        bins = Counter(p.bin for p in self.with_status("done"))
+        rest = Counter(p.status for p in self.parts.values() if p.status != "done")
+        return {"parts_seen": len(self.parts), "in_bins": dict(bins), **rest}
+
     @property
     def finished(self) -> bool:
         return self.summary is not None
@@ -153,10 +161,15 @@ class Toolbox:
         if result["ok"]:
             self.seen = {p["id"]: p for p in result["parts"]}
             for part in result["parts"]:
-                if part["id"] in self.parts and self.parts[part["id"]].status == "lost":
-                    self.parts[part["id"]].status = "todo"
-                if part["id"] not in self.parts:
-                    self.parts[part["id"]] = JobPart(part["id"], part["color"], part["shape"])
+                known = self.parts.setdefault(
+                    part["id"], JobPart(part["id"], part["color"], part["shape"]))
+                known.shape = part["shape"]  # a later look may see it better
+                if part.get("refound"):  # it may be another part that looks the same
+                    known.defect = JobPart.defect
+                    if known.status == "skipped":
+                        known.status, known.note = "todo", ""
+                if known.status == "lost":
+                    known.status, known.note = "todo", ""
             for part in self.with_status("todo"):
                 if part.id not in self.seen:
                     part.status, part.note = "lost", "no longer in view"
@@ -187,7 +200,7 @@ class Toolbox:
         for part in self.with_status("held"):
             if result["ok"]:
                 part.status, part.bin = "done", bin
-            elif not self.robot.cell.attached:  # it will be found again under a new id
+            elif not self.robot.cell.attached:  # if it is seen again, it is still to do
                 part.status, part.note = "lost", result["error"]
         return result
 
@@ -275,6 +288,7 @@ class JobResult:
     seconds: float = 0.0  # simulated
     thinking_seconds: float = 0.0
     tokens: dict = field(default_factory=dict)
+    tally: dict = field(default_factory=dict)  # see Toolbox.tally
 
 
 class Planner(Protocol):
@@ -305,8 +319,8 @@ def run_job(
         steps=sum(e["kind"] == "tool" for e in toolbox.log.events),
         seconds=round(robot.cell.time - started, 1),
         thinking_seconds=round(getattr(planner, "thinking_seconds", 0.0), 1),
-        tokens=dict(getattr(planner, "tokens", {})),
+        tokens=dict(getattr(planner, "tokens", {})), tally=toolbox.tally(),
     )
     toolbox.log.add("end", robot.cell.time, ok=result.ok, summary=result.summary,
-                    problem=problem, tokens=result.tokens)
+                    problem=problem, tokens=result.tokens, tally=result.tally)
     return result

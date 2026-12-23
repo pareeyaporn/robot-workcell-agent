@@ -209,9 +209,14 @@ class Tracker:
     """Keeps an id for each part over time, and measures how fast parts move."""
 
     FORGET_AFTER = 3  # looks in which a part should have been visible but was not
+    NUDGE = 0.16  # how far from its place a lost part is still taken for the same one
 
     def __init__(self):
         self.parts: dict[str, SeenPart] = {}
+        # Parts that were lost and found again. They may have been mixed up with a similar part,
+        # so what was known about them, such as damage, has to be checked again.
+        self.refound: set[str] = set()
+        self._lost: dict[str, tuple[SeenPart, float]] = {}  # and how far away each may be
         self._missed: dict[str, int] = {}
         self._next = 1
 
@@ -222,44 +227,90 @@ class Tracker:
         """
         time = frames[-1][0]
         sightings = _link(frames, hidden)
-        pairs = []
+        matched = _assign(sightings, list(self.parts.values()), lambda s, p: _same(s, p, time))
+        # What is left may be parts that were pushed or dropped.
+        rest = [i for i in range(len(sightings)) if i not in matched]
+        missing = {p.id: (p, self.NUDGE) for p in self.parts.values()
+                   if p.id not in matched.values() and not hidden(*p.position_at(time))}
+        missing |= self._lost
+        found = _assign([sightings[i] for i in rest], [p for p, _ in missing.values()],
+                        lambda s, p: _pushed(s, p, missing[p.id][1]))
+        for place, part_id in found.items():
+            matched[rest[place]] = part_id
+            self._lost.pop(part_id, None)
+            self.refound.add(part_id)
         for i, sighting in enumerate(sightings):
-            for part in self.parts.values():
-                if (part.color, part.on_belt) != (sighting.color, sighting.on_belt):
-                    continue
-                x, y = part.position_at(sighting.seen_at)
-                distance = np.hypot(sighting.x - x, sighting.y - y)
-                # A belt part's position is less certain the longer it was not seen.
-                allowed = 0.03 + (0.1 * part.speed * (time - part.seen_at) if part.speed else 0)
-                # Behind a queue, it stops before the end of the belt.
-                queued = (part.speed and not sighting.speed and y > BELT_END - 0.05
-                          and abs(sighting.x - x) < 0.05 and y - 0.14 < sighting.y < y + 0.02)
-                if distance < allowed or queued:
-                    pairs.append((distance, i, part.id))
-        matched: dict[int, str] = {}
-        for _, i, part_id in sorted(pairs):
-            if i not in matched and part_id not in matched.values():
-                matched[i] = part_id
-        for i, sighting in enumerate(sightings):
-            if i in matched:
-                part_id = matched[i]
-            else:
-                part_id = f"p{self._next}"
+            if i not in matched:
+                matched[i] = f"p{self._next}"
                 self._next += 1
-            self.parts[part_id] = replace(sighting, id=part_id)
-            self._missed[part_id] = 0
+            self.parts[matched[i]] = replace(sighting, id=matched[i])
+            self._missed[matched[i]] = 0
         for part_id in list(self.parts):
-            if part_id in matched.values() or self.parts[part_id].seen_at == time:
+            if part_id in matched.values():
                 continue
             if not hidden(*self.parts[part_id].position_at(time)):
                 self._missed[part_id] += 1
                 if self._missed[part_id] >= self.FORGET_AFTER:
-                    self.forget(part_id)
+                    self.lose(self.parts[part_id])
 
     def forget(self, part_id: str) -> None:
-        """Stop tracking a part, for example because it was picked up."""
+        """Stop tracking a part, because it was picked up."""
         self.parts.pop(part_id, None)
         self._missed.pop(part_id, None)
+        self.refound.discard(part_id)
+
+    def lose(self, part: SeenPart, within: float = NUDGE) -> None:
+        """A part is not where it should be. It keeps its id if it turns up again."""
+        self.forget(part.id)
+        self._lost[part.id] = (part, within)
+
+
+def _same(sighting: SeenPart, part: SeenPart, time: float) -> float | None:
+    """How well a sighting fits a part that is where it should be: lower is better."""
+    if (part.color, part.on_belt) != (sighting.color, sighting.on_belt):
+        return None
+    x, y = part.position_at(sighting.seen_at)
+    distance = np.hypot(sighting.x - x, sighting.y - y)
+    # A belt part's position is less certain the longer it was not seen.
+    allowed = 0.03 + (0.1 * part.speed * (time - part.seen_at) if part.speed else 0)
+    beside = abs(sighting.x - x) < 0.05
+    # Behind a queue, it stops before the end of the belt.
+    queued = (part.speed and not sighting.speed and y > BELT_END - 0.05
+              and beside and y - 0.14 < sighting.y < y + 0.02)
+    # When a part is taken from the queue, those behind it move up.
+    moved_up = part.on_belt and not part.speed and beside and y - 0.02 < sighting.y < y + 0.14
+    if not (distance < allowed or queued or moved_up):
+        return None
+    # Squares, so that two parts that both moved up a little beat one that moved up a lot:
+    # parts in a queue keep their order.
+    return float(distance ** 2 + (0.03 ** 2 if sighting.shape != part.shape else 0))
+
+
+def _pushed(sighting: SeenPart, part: SeenPart, within: float) -> float | None:
+    """How well a sighting fits a part that was pushed, dropped or lost from view."""
+    if sighting.color != part.color:
+        return None
+    distance = float(np.hypot(sighting.x - part.x, sighting.y - part.position_at(
+        sighting.seen_at)[1]))
+    if within == np.inf:  # it was dropped, so it can be anywhere, but not riding in
+        return None if sighting.speed > 0.02 else distance
+    return distance if distance < within and sighting.on_belt == part.on_belt else None
+
+
+def _assign(sightings: list[SeenPart], parts: list[SeenPart], misfit) -> dict[int, str]:
+    """Pair sightings with parts: as many as possible, and then the best total fit."""
+    best: dict[int, tuple[int, float, dict[int, str]]] = {0: (0, 0.0, {})}  # by parts used
+    for i, sighting in enumerate(sightings):
+        fits = [(j, m) for j, p in enumerate(parts) if (m := misfit(sighting, p)) is not None]
+        for used, (count, total, pairs) in list(best.items()):
+            for j, m in fits:
+                if used & 1 << j:
+                    continue
+                option = (count + 1, total + m, {**pairs, i: parts[j].id})
+                old = best.get(used | 1 << j)
+                if old is None or (-option[0], option[1]) < (-old[0], old[1]):
+                    best[used | 1 << j] = option
+    return min(best.values(), key=lambda b: (-b[0], b[1]))[2]
 
 
 def _link(frames, hidden) -> list[SeenPart]:
