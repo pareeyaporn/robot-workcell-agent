@@ -112,8 +112,9 @@ function showScore() {
   const b = now.board;
   const rows = [["Sorted", b.placed], ["Per minute", b.per_minute ? b.per_minute.toFixed(1) : 0],
     ["Damaged found", b.damaged, "warn"], ["Recovered", b.recovered], ["Blocked by safety", b.blocked, "warn"]];
+  if (b.check?.accuracy != null) rows.push(["Accuracy", `${Math.floor(100 * b.check.accuracy)}%`]);
   const html = rows.map(([label, value, look]) =>
-    `<div class="${+value ? look ?? "" : "zero"}"><dt>${label}</dt><dd>${value}</dd></div>`).join("");
+    `<div class="${+value || label === "Accuracy" ? look ?? "" : "zero"}"><dt>${label}</dt><dd>${value}</dd></div>`).join("");
   if ($("score").innerHTML !== html) $("score").innerHTML = html;
 }
 
@@ -264,6 +265,17 @@ function previewed(reply) {
   if (now.board) show();
 }
 
+// The robot cannot know whether it was right: this comes from the simulator, after the job.
+function checked(check) {
+  if (!check || check.accuracy == null) return "";
+  const said = [];
+  if (check.in_bins) said.push(`${check.in_bins_right} of ${check.in_bins} parts are in the bin it reported`);
+  if (check.judged) said.push(`${check.judged_right} of ${check.judged} parts were judged right for damage`);
+  const goal = !check.problems ? "" : check.problems.length ? ` Not as asked: ${check.problems.join("; ")}.` :
+    " Every part is where you asked for it.";
+  return `<p><b>Checked against the simulator:</b> ${esc(said.join(", and ") + "." + goal)}</p>`;
+}
+
 function finishCard(board) {
   const count = {};
   for (const p of Object.values(board.parts)) if (p.now.startsWith("bin ")) {
@@ -276,7 +288,7 @@ function finishCard(board) {
   const pictures = board.steps.filter(s => s.damaged && s.image).map(s =>
     `<figure><img src="/jobs/${encodeURIComponent(now.job)}/${esc(s.image)}" alt=""><figcaption>${esc(s.text)}</figcaption></figure>`);
   card(`<h2>${board.state === "done" ? "Job done" : "Not finished"}</h2><p>${esc(sorted)}, in ${took}.</p>` +
-    (board.state === "done" ? "" : `<p>${esc(board.summary)}</p>`) +
+    (board.state === "done" ? "" : `<p>${esc(board.summary)}</p>`) + checked(board.check) +
     (pictures.length ? `<div class="pics">${pictures.join("")}</div>` : "") +
     `<div class="do"><button class="go" data-do="close">Close</button><button data-do="again">Watch it again</button></div>`);
 }

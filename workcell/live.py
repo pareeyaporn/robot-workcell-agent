@@ -16,6 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
+from workcell.accuracy import check_job
 from workcell.chaos import ChaoticWorkcell
 from workcell.inspection import check_close_up
 from workcell.log import EventLog
@@ -23,6 +24,7 @@ from workcell.mission import doing, draw_parts, follow, last_seen, where_now
 from workcell.offline_planner import OfflinePlanner
 from workcell.operator import Operator
 from workcell.recording import Recorder, SceneSettings
+from workcell.run_benchmark import Truth
 from workcell.scene import Workcell
 from workcell.scripted import deliver
 from workcell.skills import Robot, Stopped
@@ -284,9 +286,12 @@ class LiveCell:
             path = self._save_to / f"{datetime.now():%Y-%m-%d_%H-%M-%S}" / "job.jsonl"
             self._recorder, self._job = Recorder(path.parent, self._settings), path.parent.name
         self._events = []
+        assert self._cell is not None
+        truth = Truth(self._cell, robot)  # only to check the job when it is over
 
         def on_event(event: dict) -> None:
             self._step = None
+            truth(event)
             self._events.append(event)
 
         def on_start(tool: str, arguments: dict) -> None:
@@ -300,6 +305,9 @@ class LiveCell:
             operator = self._operator = Operator()
             result = run_job(planner, instruction, robot, log, operator,
                              backup=OfflinePlanner() if ai else None)
+            log.add("check", cell.time, found=check_job(
+                self._cell, truth, result.tally, instruction,
+                any(event["kind"] == "change" for event in self._events)))
             if operator.has_changed:
                 self._operator = None
                 return f"failed: the job was done before \"{operator.take_change()}\""
