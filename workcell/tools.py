@@ -182,7 +182,9 @@ class Toolbox:
                     part["id"], JobPart(part["id"], part["color"], part["shape"]))
                 known.shape = part["shape"]  # a later look may see it better
                 if part.get("refound"):  # it may be another part that looks the same
-                    known.defect = JobPart.defect
+                    # The same part keeps its damage: it may have landed with that side down.
+                    if not (part.get("same_part") and known.defect not in (None, "none")):
+                        known.defect = JobPart.defect
                     if known.status == "skipped":
                         known.status, known.note = "todo", ""
                 if known.status == "lost":

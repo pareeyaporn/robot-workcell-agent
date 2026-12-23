@@ -263,3 +263,30 @@ def test_a_part_that_the_belt_took_along_is_not_a_new_one():
               for i in range(5)]
     tracker.update(frames)
     assert list(tracker.parts) == ["p1"]
+
+
+@pytest.mark.parametrize(("before", "after"), [(0.05, 0.02), (0.02, 0.05)])
+def test_a_part_keeps_its_id_when_the_belt_changes_speed_unseen(before, after):
+    def seen(start, y, speed):
+        return [(start + t, [Detection("red", "cylinder", 0.66, y + speed * t, True, 0.95)])
+                for t in (0.0, 0.2, 0.4, 0.6)]
+
+    tracker = Tracker()
+    tracker.update(seen(0, -0.40, before))
+    assert set(tracker.parts) == {"p1"}
+    # Half of the next five seconds at each speed.
+    tracker.update(seen(5.6, -0.40 + before * 3.1 + after * 2.5, after))
+    assert set(tracker.parts) == {"p1"}
+    # But a part that neither speed explains is another one.
+    tracker.update(seen(6.6, -0.42, after))
+    assert len(tracker.parts) == 2
+
+
+@pytest.mark.parametrize(("others", "same"), [((), True), ((("red", 0.50, 0.15, False),), False)])
+def test_a_dropped_part_is_the_same_one_only_if_no_other_could_be(others, same):
+    tracker = Tracker()
+    tracker.update(frames(0, ("red", 0.4, 0.0, False)))
+    tracker.lose(tracker.parts["p1"], within=np.inf)  # it came off the cup
+    tracker.update(frames(1, ("red", 0.45, 0.1, False), *others))
+    assert tracker.refound == {"p1"}
+    assert tracker.certain == ({"p1"} if same else set())

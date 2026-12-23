@@ -210,3 +210,27 @@ def test_a_part_that_falls_while_waiting_over_its_bin_is_counted():
     assert result.ok and result.details["came_off"]
     assert robot.cell.truth_bin_of("part_0") == "B"
     assert robot.place("B").error == "not_holding"
+
+
+def put(cell, name, x, y, z):
+    joint = cell.data.joint(f"{name}_free")
+    joint.qpos[:3], joint.qpos[3:], joint.qvel[:] = (x, y, z), (1, 0, 0, 0), 0
+
+
+@pytest.mark.parametrize("seed", [1, 2, 3, 5])  # the same and different colors and shapes
+@pytest.mark.parametrize("place", [(0.42, 0.0), (0.50, -0.17), (0.52, 0.27)])
+def test_picks_up_a_part_that_lies_on_another(seed, place):
+    cell = Workcell(seed, 2, belt=False, varied=True)
+    robot = Robot(cell)
+    put(cell, "part_0", *place, 0.02)
+    put(cell, "part_1", place[0] + 0.004, place[1] - 0.003, 0.061)
+    cell.run(0.5)
+    assert cell.truth_position("part_1")[2] > 0.05
+    for _ in range(4):  # a shape can be misread at first
+        parts = robot.look().details["parts"]
+        if not parts:
+            break
+        if robot.pick_part(parts[0]["id"]).ok:
+            assert robot.place("A").ok
+        robot.home()
+    assert cell.bin_count("A") == 2

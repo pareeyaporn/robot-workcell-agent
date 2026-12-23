@@ -149,7 +149,8 @@ class Robot:
 
         `details["parts"]` lists them, each with an id that stays the same from look to
         look. Parts that the arm hides are remembered, with `visible` set to False. A part with
-        `refound` was lost for a while: it may be another one that looks the same.
+        `refound` was lost for a while: it may be another one that looks the same, unless
+        `same_part` is set.
         `fell_in` lists parts that came off the cup earlier and dropped into a bin since.
         `was_unclear` says that some pictures were too blurred or noisy and were taken again, and
         `camera_moved` that the camera is not where it was, which is now taken into account.
@@ -158,7 +159,10 @@ class Robot:
         for part in result.details.get("parts", []):
             if part["id"] in self._tracker.refound:
                 part["refound"] = True
+                if part["id"] in self._tracker.certain:
+                    part["same_part"] = True
         self._tracker.refound.clear()
+        self._tracker.certain.clear()
         return result
 
     def pick_part(self, part_id: str) -> SkillResult:
@@ -418,7 +422,14 @@ class Robot:
         self._follow(Trajectory([self._qpos, HOME_QPOS]))
         return {}
 
-    def _pick(self, x: float, y: float, part: SeenPart | None = None) -> dict:
+    def _on_top(self, x: float, y: float, surface: float) -> tuple[float, float]:
+        """Where a part really is that lies on another one. It is closer to the overhead camera
+        than it was taken to be, so it only looks as if it were at (x, y)."""
+        eye = self._camera.position
+        nearer = (eye[2] - surface - PART_HEIGHT) / (eye[2] - surface)
+        return (float(eye[0] + (x - eye[0]) * nearer), float(eye[1] + (y - eye[1]) * nearer))
+
+    def _pick(self, x: float, y: float, part: SeenPart | None = None, layer: int = 0) -> dict:
         if self.cell.attached:
             raise _Failed("already_holding", message="place the held part first")
         if not np.isfinite([x, y]).all():
@@ -426,23 +437,34 @@ class Robot:
         self._move_above(x, y)
         on_belt = (self.cell.belt_speed > 0
                    and self.shield.belt_x[0] <= x <= self.shield.belt_x[1])
-        surface = (BELT_TOP if on_belt else 0.0) + PART_HEIGHT
+        lift = layer * PART_HEIGHT  # it lies on another part
+        surface = (BELT_TOP if on_belt else 0.0) + PART_HEIGHT + lift
+        higher = self._on_top(x, y, surface)
         seen: list[str] = []
+        looked: list[str] = []
 
         def check() -> bool:  # on the way down, just before the cup blocks the view
-            if part and not seen and self._kinematics.forward(self._qpos)[0][2] < CHECK_HEIGHT:
+            height = self._kinematics.forward(self._qpos)[0][2] - lift
+            if part and not layer and not looked and height < CHECK_HEIGHT + PART_HEIGHT:
+                looked.append(self._under_cup(*higher, surface + PART_HEIGHT, part))
+                if looked == ["right"] and self._under_cup(x, y, surface, part) != "right":
+                    seen.append("on_top")
+            if part and not seen and height < CHECK_HEIGHT:
                 seen.append(self._under_cup(x, y, surface, part))
-            return False
+            return "on_top" in seen  # stop before the cup pushes against it
 
-        self._move_straight((x, y, APPROACH_HEIGHT), until=check)
+        self._move_straight((x, y, APPROACH_HEIGHT + lift), until=check)
+        if part and seen == ["on_top"]:
+            self._rise()
+            return self._pick(*higher, part, layer=1)
         # Come to rest right at the top of the part, so that touching it is gentle. If
         # nothing is there, feel for it slowly a little further down.
         if part and seen not in ([], ["right"]):
             self._rise()
             self._refuse(part, seen[0])
         top = surface - PRESS
-        height = APPROACH_HEIGHT
-        for target, speed in ((top, APPROACH_SPEED), (LOWEST_PICK, SEARCH_SPEED)):
+        height = APPROACH_HEIGHT + lift
+        for target, speed in ((top, APPROACH_SPEED), (LOWEST_PICK + lift, SEARCH_SPEED)):
             if not self.cell.attached:
                 self._move_straight((x, y, target), min_duration=(height - target) / speed,
                                     until=self.cell.suction_on)
