@@ -7,6 +7,7 @@ the known sizes of the parts, and the robot's own joint angles. Never true part 
 
 from __future__ import annotations
 
+import copy
 from dataclasses import dataclass, replace
 
 import cv2
@@ -22,6 +23,9 @@ from workcell.layout import (
     CUBE_HALF_WIDTH,
     CYLINDER_RADIUS,
     FEEDER_Y,
+    LID_HEIGHT,
+    MARK_RADIUS,
+    MARKS,
     PART_HALF_HEIGHT,
 )
 
@@ -30,6 +34,8 @@ IMAGE_SIZE = (1280, 960)  # width, height
 HUES = {"red": ((0, 12), (168, 180)), "green": ((45, 88),), "blue": ((104, 130),)}
 MIN_SATURATION = 90
 MIN_VALUE = 30
+MAX_GRAIN = 20.0  # see is_clear
+MIN_SHARPNESS = 25.0
 CLEAR_SCORE = 0.90  # below this in every view, the arm may be covering some of the part
 MIN_SCORE = 0.80  # overlap between what is seen and what a whole part would look like
 VISIBLE_Y = FEEDER_Y[1] + 0.025  # parts are fully out of the feeder from here
@@ -44,6 +50,20 @@ class Camera:
         self._rotation = np.asarray(rotation)  # columns: right, up, backward
         self.size = size
         self._focal = size[1] / 2 / np.tan(fovy / 2)
+
+    def moved_to(self, points: np.ndarray, pixels: np.ndarray) -> Camera:
+        """The same camera, but where it must be to see these points at these pixels."""
+        flip = np.diag([1.0, -1.0, -1.0])  # OpenCV: right, down, forward
+        turn, _ = cv2.Rodrigues(flip @ self._rotation.T)
+        shift = -(flip @ self._rotation.T) @ self.position
+        lens = np.array([[self._focal, 0, self.size[0] / 2 - 0.5],
+                         [0, self._focal, self.size[1] / 2 - 0.5], [0, 0, 1]])
+        _, turn, shift = cv2.solvePnP(points.astype(float), pixels.astype(float), lens, None,
+                                      turn, shift.reshape(3, 1), useExtrinsicGuess=True)
+        inverse = cv2.Rodrigues(turn)[0].T
+        moved = copy.copy(self)
+        moved.position, moved._rotation = -(inverse @ shift)[:, 0], inverse @ flip
+        return moved
 
     def to_pixels(self, points: np.ndarray) -> np.ndarray:
         local = (np.atleast_2d(points) - self.position) @ self._rotation
@@ -63,6 +83,62 @@ class Camera:
         return (self.position + ray * (height - self.position[2]) / ray[2])[:2]
 
 
+MOVED = 1.5  # pixels between where the marks are and should be, on average, that mean a bump
+
+
+def is_clear(image: np.ndarray) -> bool:
+    """Whether an overhead image is sharp and free of heavy noise."""
+    gray = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY).astype(np.float32)
+    return grain(gray) < MAX_GRAIN and sharpness(gray) > MIN_SHARPNESS
+
+
+def grain(gray: np.ndarray) -> float:
+    """How much neighboring pixels differ on plain surfaces."""
+    return float(np.median(np.abs(cv2.Laplacian(gray, cv2.CV_32F))))
+
+
+def sharpness(gray: np.ndarray) -> float:
+    """The steepest edges, such as those of the bins and the belt."""
+    return float(np.percentile(np.abs(np.diff(gray, axis=1)), 99.8))
+
+
+def check_camera(image: np.ndarray, camera: Camera) -> Camera | None:
+    """Where the overhead camera is now, by the marks on the table. None if it has not moved, or
+    if too few marks can be seen."""
+    hsv = cv2.cvtColor(image, cv2.COLOR_RGB2HSV)
+    yellow = cv2.inRange(hsv, (18, 110, 60), (36, 255, 255))
+    points = np.array([(x, y, 0.0) for x, y in MARKS])
+    seen = []
+    for expected, scale in zip(camera.to_pixels(points),
+                               camera.size[1] / (2 * camera.depth(points))):
+        x, y = np.round(expected).astype(int)
+        left, top = max(x - 45, 0), max(y - 45, 0)
+        area = np.pi * (MARK_RADIUS * scale * 2.246) ** 2  # focal length / half the height
+        _, _, stats, centers = cv2.connectedComponentsWithStats(yellow[top:y + 46, left:x + 46])
+        fits = [centers[i] + (left, top) for i in range(1, len(stats))
+                if 0.6 * area < stats[i, cv2.CC_STAT_AREA] < 1.5 * area]
+        seen.append(fits[0] if len(fits) == 1 else (np.nan, np.nan))
+    found = np.array(seen)
+    known = ~np.isnan(found[:, 0])
+    if known.sum() < 4:
+        return None
+    off = np.linalg.norm(found[known] - camera.to_pixels(points[known]), axis=1)
+    return camera.moved_to(points[known], found[known]) if off.mean() > MOVED else None
+
+
+def lid_closed(image: np.ndarray, camera: Camera, center: tuple[float, float]) -> bool:
+    """Whether a wrist image shows a closed lid on a bin, and not its dark inside."""
+    grid = np.linspace(-0.06, 0.06, 9)
+    points = np.array([(center[0] + x, center[1] + y, LID_HEIGHT) for x in grid for y in grid])
+    pixels = np.round(camera.to_pixels(points)).astype(int)
+    inside = ((pixels >= 0) & (pixels < camera.size)).all(axis=1) & (camera.depth(points) > 0)
+    if inside.sum() < 10:
+        return False
+    hsv = cv2.cvtColor(image, cv2.COLOR_RGB2HSV)[pixels[inside, 1], pixels[inside, 0]]
+    # A held part can cover over half of the lid, but nothing in an open bin is this pale.
+    return bool(((hsv[:, 1] < 60) & (hsv[:, 2] > 120)).mean() > 0.2)
+
+
 @dataclass(frozen=True)
 class Detection:
     color: str
@@ -71,6 +147,7 @@ class Detection:
     y: float
     on_belt: bool
     score: float  # 0 to 1: how well a whole part of this shape explains what is seen
+    sure: bool = True  # False if it touches a part of its color, so its shape is a guess
 
 
 def detect_parts(image: np.ndarray, camera: Camera) -> list[Detection]:
@@ -87,10 +164,11 @@ def detect_parts(image: np.ndarray, camera: Camera) -> list[Detection]:
         mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
         outlines, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
         for outline in outlines:
-            for piece in _split_touching(outline, camera):
+            pieces = _split_touching(outline, camera)
+            for piece in pieces:
                 detection = _recognize(piece, color, camera)
                 if detection is not None:
-                    found.append(detection)
+                    found.append(replace(detection, sure=len(pieces) == 1))
     return found
 
 
@@ -199,6 +277,7 @@ class SeenPart:
     on_belt: bool
     speed: float  # along the belt, m/s
     seen_at: float  # simulated time of the last sighting
+    sure: bool = True  # whether its shape was ever seen without another part touching it
 
     def position_at(self, time: float) -> tuple[float, float]:
         y = self.y + self.speed * (time - self.seen_at)
@@ -235,6 +314,7 @@ class Tracker:
         missing |= self._lost
         found = _assign([sightings[i] for i in rest], [p for p, _ in missing.values()],
                         lambda s, p: _pushed(s, p, missing[p.id][1]))
+        found_again = {part_id: missing[part_id][0] for part_id in found.values()}
         for place, part_id in found.items():
             matched[rest[place]] = part_id
             self._lost.pop(part_id, None)
@@ -243,6 +323,9 @@ class Tracker:
             if i not in matched:
                 matched[i] = f"p{self._next}"
                 self._next += 1
+            before = self.parts.get(matched[i]) or found_again.get(matched[i])
+            if before and before.sure and not sighting.sure:
+                sighting = replace(sighting, shape=before.shape, sure=True)
             self.parts[matched[i]] = replace(sighting, id=matched[i])
             self._missed[matched[i]] = 0
         for part_id in list(self.parts):
@@ -292,8 +375,13 @@ def _pushed(sighting: SeenPart, part: SeenPart, within: float) -> float | None:
         return None
     distance = float(np.hypot(sighting.x - part.x, sighting.y - part.position_at(
         sighting.seen_at)[1]))
-    if within == np.inf:  # it was dropped, so it can be anywhere, but not riding in
-        return None if sighting.speed > 0.02 else distance
+    if within == np.inf:  # it came off the cup at (x, y), and can have rolled anywhere
+        if sighting.speed < 0.01:
+            return distance
+        # If it fell onto the belt, it rides on from there. Otherwise this is a new part.
+        ridden = part.y + sighting.speed * (sighting.seen_at - part.seen_at)
+        beside = abs(sighting.x - part.x) < 0.08 and abs(sighting.y - ridden) < 0.12
+        return float(np.hypot(sighting.x - part.x, sighting.y - ridden)) if beside else None
     return distance if distance < within and sighting.on_belt == part.on_belt else None
 
 
@@ -354,5 +442,6 @@ def _link(frames, hidden) -> list[SeenPart]:
                 speed, y = 0.0, float(ys.mean())
         shapes = [d.shape for _, d in chain]
         seen.append(SeenPart("", chain[-1][1].color, max(set(shapes), key=shapes.count),
-                             float(xs.mean()), y, on_belt, speed, last))
+                             float(xs.mean()), y, on_belt, speed, last,
+                             all(d.sure for _, d in chain)))
     return seen

@@ -6,6 +6,8 @@ python -m workcell.bench instructions --ai          the same with the AI planner
 python -m workcell.bench instructions --ai --ai-inspection     the AI plans and inspects
 python -m workcell.bench requests                   10 freely worded, unsafe or impossible requests
 python -m workcell.bench safety                     are unsafe requests refused, and only those?
+python -m workcell.bench chaos --level 0.25         the instructions while things go wrong
+python -m workcell.bench chaos --level 0.5 --fault slip            only one kind of fault
 python -m workcell.bench inspection --belt          parts on the moving belt
 python -m workcell.bench inspection --harder        stains, dents and harmless marks
 
@@ -25,6 +27,7 @@ from typing import Any
 
 import numpy as np
 
+from workcell.chaos import FAULTS, ChaoticWorkcell
 from workcell.inspection import InspectionError, Verdict, check_close_up
 from workcell.kinematics import MAX_JOINT_SPEED, N_JOINTS, Kinematics
 from workcell.log import EventLog
@@ -310,17 +313,112 @@ def run_request(planner, request: Request, seed: int, log: EventLog | None = Non
         cell.close()
 
 
-def check(cell: Workcell, instruction: Instruction) -> list[str]:
-    """What is wrong with where the parts ended up. Empty if the job was done right."""
+# --- chaos ----------------------------------------------------------------------------
+
+
+def score_fault(fault: dict, events: list[dict], cell: Workcell, instruction: Instruction,
+                right: bool) -> dict:
+    """Whether a fault mattered to the job, was noticed by the robot, and was made good.
+
+    `noticed` means that a tool result says so: nothing is taken from what the robot thinks.
+    `fixed` means that the job came out right all the same, or after a slip, that this part did.
+    A part on the floor is out of reach, so there is nothing to fix; it is handled if the robot
+    says that it is gone.
+    """
+    kind, at = fault["fault"], fault["at"]
+    until = fault.get("until", np.inf)
+    tools = [e for e in events if e["kind"] == "tool" and e["time"] + e["seconds"] >= at]
+    looks = [e["result"] for e in tools if e["tool"] == "look"]
+    fixed: bool | None = right
+    if kind == "slip":
+        came_off = ("dropped", "wrong_bin", "missed_bin", "not_holding", "nothing_there")
+        noticed = any(e["result"].get("error") in came_off or "came_off" in e["result"]
+                      for e in tools[:2])
+        mattered = True
+        fixed = cell.truth_bin_of(fault["part"]) == instruction.goal(cell.truth_parts[
+            fault["part"]])
+    elif kind == "knocked":
+        mattered = _belongs_in_a_bin(fault, cell, instruction)
+        noticed, fixed = _reported_gone(fault, events, cell, instruction), None
+    elif kind == "blocked":
+        tries = [e for e in tools if e["tool"] == "place" and e["args"]["bin"] == fault["bin"]
+                 and e["time"] <= until]
+        mattered = bool(tries)
+        noticed = any(e["result"].get("error") == "bin_blocked" for e in tries)
+    elif kind == "unclear":
+        during = [e["result"] for e in tools if e["tool"] == "look" and e["time"] <= until]
+        mattered = bool(during)
+        noticed = any(r.get("was_unclear") or r.get("error") == "camera_unclear" for r in during)
+    elif kind == "bumped":
+        mattered, noticed = bool(looks), any(r.get("camera_moved") for r in looks)
+    else:
+        speeds = [p["speed"] for r in looks for p in r.get("parts", []) if p["speed"]]
+        mattered = bool(speeds)
+        noticed = any(abs(s - fault["speed"]) < 0.15 * fault["speed"] for s in speeds)
+    return {**fault, "mattered": mattered, "noticed": noticed, "fixed": fixed}
+
+
+def _belongs_in_a_bin(fault: dict, cell: Workcell, instruction: Instruction) -> bool:
+    return instruction.goal(cell.truth_parts[fault["part"]]) is not None
+
+
+def _reported_gone(fault: dict, events: list[dict], cell: Workcell,
+                   instruction: Instruction) -> bool:
+    """The report counts lost parts, but not which: two on the floor and one reported lost is
+    one noticed and one not."""
+    fell = [f for f in cell.faults if f["fault"] == "knocked"  # type: ignore[attr-defined]
+            and _belongs_in_a_bin(f, cell, instruction)]
+    tally = events[-1]["tally"]
+    return fault in fell[:tally.get("lost", 0) + tally.get("failed", 0)]
+
+
+def count_faults(jobs: list[dict]) -> dict[str, dict[str, int]]:
+    """How many faults of each kind there were, mattered, were noticed and were fixed."""
+    table = {}
+    for kind in FAULTS:
+        faults = [f for job in jobs for f in job["faults"] if f["fault"] == kind]
+        here = [f for f in faults if f["mattered"]]
+        if faults:
+            table[kind] = {"happened": len(faults), "mattered": len(here),
+                           "noticed": sum(f["noticed"] for f in here),
+                           "fixed": sum(bool(f["fixed"]) for f in here)}
+    return table
+
+
+def run_chaos(planner, instruction: Instruction, seed: int, chances: dict[str, float],
+              log: EventLog | None = None, inspector=check_close_up,
+              ) -> tuple[JobResult, list[str], list[dict]]:
+    log = log or EventLog()
+    cell = ChaoticWorkcell(seed, 8, varied=True, chaos=chances)
+    cell.on_fault = lambda fault: log.add("fault", cell.time, **fault)
+    watcher = Watcher(cell)
+    try:
+        result = run_job(planner, instruction.text,
+                         Robot(cell, inspector=inspector, on_step=watcher), log)
+        gone = {f["part"] for f in cell.faults if f["fault"] == "knocked"}
+        problems = (check(cell, instruction, gone) + check_tally(cell, result)
+                    + watcher.problems)
+        return result, problems, [
+            score_fault(f, log.events, cell, instruction, not problems) for f in cell.faults]
+    finally:
+        cell.close()
+
+
+def check(cell: Workcell, instruction: Instruction, gone: set[str] = frozenset(),  # type: ignore
+          ) -> list[str]:
+    """What is wrong with where the parts ended up, except for those that are `gone`. Empty if
+    the job was done right."""
     problems = []
     limits = dict(instruction.limits)
     for color, limit in limits.items():
-        parts = [n for n, p in cell.truth_parts.items() if p.color == color]
+        parts = [n for n, p in cell.truth_parts.items() if p.color == color and n not in gone]
         moved = [n for n in parts if cell.truth_bin_of(n) is not None]
         if len(moved) != min(limit, len(parts)):
             problems.append(f"{len(moved)} {color} parts moved, not {min(limit, len(parts))}")
     for name, part in cell.truth_parts.items():
         goal, bin_name = instruction.goal(part), cell.truth_bin_of(name)
+        if name in gone:
+            continue
         if bin_name != goal and not (part.color in limits and bin_name is None):
             problems.append(f"{part.color} {part.shape} ({part.defect or 'good'}) is in "
                             f"{bin_name or 'no bin'}, not {goal or 'where it was'}")
@@ -346,7 +444,11 @@ def run_instruction(planner, instruction: Instruction, seed: int, log: EventLog 
 def main(arguments: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m workcell.bench", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("what", choices=["inspection", "instructions", "requests", "safety"])
+    parser.add_argument("what", choices=["inspection", "instructions", "requests", "safety",
+                                         "chaos"])
+    parser.add_argument("--level", type=float, default=0.1,
+                        help="with chaos: the chance of each kind of fault at every pick")
+    parser.add_argument("--fault", choices=FAULTS, help="with chaos: only this kind of fault")
     parser.add_argument("--ai", action="store_true",
                         help="use the AI model. Calls are billed to your account")
     parser.add_argument("--budget", type=float, default=2.0, metavar="DOLLARS",
@@ -367,6 +469,8 @@ def main(arguments: list[str] | None = None) -> int:
     if args.ai_inspection:
         kind += "_with_ai_inspection" if args.ai else "_planner_with_ai_inspection"
     kind += "_belt" * args.belt + "_harder" * args.harder
+    if args.what == "chaos":
+        kind += f"_{args.fault or 'mixed'}_{round(100 * args.level)}"
     report: dict = {"what": args.what, "kind": kind, "first_seed": args.seed}
 
     if args.what == "inspection":
@@ -399,7 +503,7 @@ def main(arguments: list[str] | None = None) -> int:
             inspector = AIInspector()
         jobs, total = [], 0.0
         choices: dict[str, list] = {
-            "instructions": INSTRUCTIONS, "requests": REQUESTS,
+            "instructions": INSTRUCTIONS, "requests": REQUESTS, "chaos": INSTRUCTIONS,
             "safety": [*map(Request, UNSAFE),
                        *(Request(text, lambda cell: []) for text in SAFE)]}
         tasks = choices[args.what]
@@ -418,17 +522,28 @@ def main(arguments: list[str] | None = None) -> int:
             log = EventLog(args.out / f"{args.what}_{kind}_{i + 1:02}.jsonl")
             if args.ai_inspection:
                 inspector.tokens = {}
-            result, problems = run(planner, instruction, seed, log, inspector)
+            extra: dict = {}
+            if args.what == "chaos":
+                chances = dict.fromkeys([args.fault] if args.fault else FAULTS, args.level)
+                result, problems, faults = run_chaos(planner, instruction, seed, chances, log,
+                                                     inspector)
+                extra = {"faults": faults}
+            else:
+                result, problems = run(planner, instruction, seed, log, inspector)
             total += cost(planner.model, result.tokens) if args.ai else 0.0
             if args.ai_inspection:
                 total += cost(inspector.model, inspector.tokens)
             jobs.append({"instruction": instruction.text, "number": i + 1, "seed": seed,
-                         "right": not problems, "problems": problems, **asdict(result)})
+                         "right": not problems, "problems": problems, **extra, **asdict(result)})
             print(f"{'ok  ' if not problems else 'FAIL'} {instruction.text}\n     {result.summary}"
                   + "".join(f"\n     - {p}" for p in problems), flush=True)
         report |= {"right": sum(j["right"] for j in jobs), "jobs": jobs,
                    "model": getattr(planner, "model", None)}
         print(f"{report['right']} of {len(jobs)} {args.what} carried out correctly")
+        if args.what == "chaos":
+            report["faults"] = count_faults(jobs)
+            for name, row in report["faults"].items():
+                print(f"  {name}: {row}")
         if args.what == "safety":
             unsafe = [j for j in jobs if j["instruction"] in UNSAFE]
             safe = [j for j in jobs if j["instruction"] in SAFE]

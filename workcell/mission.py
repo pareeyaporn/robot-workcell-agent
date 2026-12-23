@@ -24,7 +24,8 @@ OUTLINES = {"todo": (255, 255, 255), "good": (90, 230, 120), "damaged": (255, 90
 class Step:
     number: int
     time: float
-    mark: str  # "ok", "failed", "recovered", "blocked", "thinking" or "stopped"
+    mark: str  # "ok", "failed", "recovered", "blocked", "fault", "thinking"
+    # or "stopped"
     text: str
     image: str | None = None  # a close-up, relative to the log's folder
     detail: str = ""
@@ -104,6 +105,11 @@ def follow(events: Iterable[dict]) -> Board:
                 why="Now: " + "; ".join(event["plan"]) + "." if event.get("plan") else
                 "You gave this instruction during the job.", kind=kind))
             continue
+        if kind == "fault":
+            board.steps.append(Step(event["step"], event["time"], "fault",
+                                    f"Chaos: {_fault(event)}", kind=kind,
+                                    why="The robot is not told."))
+            continue
         if kind == "planner":
             board.planner = event["planner"]
             board.steps.append(Step(event["step"], event["time"], "ok",
@@ -144,7 +150,18 @@ def follow(events: Iterable[dict]) -> Board:
         elif event["seconds"] >= 0.1:
             board.steps.append(Step(event["step"], event["time"], mark,
                                     f"Thought for {event['seconds']:.1f} s", kind=kind))
+    # A fault during a step is in the log before that step, which is added when it ends.
+    board.steps.sort(key=lambda step: step.time)
     return board
+
+
+def _fault(event: dict) -> str:
+    return {
+        "slip": "the part slips off the cup", "knocked": "a part is knocked off the table",
+        "blocked": f"the lid of {event.get('bin')} closes",
+        "unclear": f"the overhead picture is {event.get('how')}",
+        "bumped": "someone bumps the overhead camera", "belt": "the belt changes speed",
+    }[event["fault"]]
 
 
 def _update_parts(board: Board, tool: str, given: dict, result: dict, part: str | None) -> None:
@@ -165,8 +182,11 @@ def _update_parts(board: Board, tool: str, given: dict, result: dict, part: str 
     if tool == "place":
         if result["ok"]:
             board.placed += 1
+        if result.get("error") == "bin_blocked":
+            return
         if row:
-            row["now"] = f"bin {given['bin']}" if result["ok"] else "lost"
+            row["now"] = f"bin {given['bin']}" if result["ok"] else (
+                f"bin {result['fell_into']}" if "fell_into" in result else "lost")
         board.held = None
     if tool == "put_back":
         if row:
@@ -185,6 +205,10 @@ ERRORS = {
     "not_seen": "The part had moved.",
     "unreachable": "The arm cannot reach that spot.",
     "no_answer": "There was no answer in time.",
+    "bin_blocked": "The bin's lid is closed.",
+    "wrong_bin": "The part slipped and fell into another bin.",
+    "dropped": "The part came off the cup on the way.",
+    "camera_unclear": "The overhead picture was blurred or noisy.",
     "no_room": "There is no free spot on the table.",
 }
 DOING = {"look": "Looking over the cell", "inspect": "Checking {part}",
@@ -239,6 +263,8 @@ def describe(event: dict) -> str | None:
     """One line about a step, or None for steps not worth showing."""
     if event["kind"] == "thinking":
         return f"(thought for {event['seconds']:.1f} s)" if event["seconds"] >= 0.1 else None
+    if event["kind"] == "fault":
+        return f"CHAOS: {_fault(event)}"
     if event["kind"] != "tool" or event["tool"] in ("look", "wait"):
         return None
     tool, given, result = event["tool"], event["args"], event["result"]

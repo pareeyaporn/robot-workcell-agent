@@ -32,6 +32,9 @@ from workcell.layout import (
     HARD_DEFECTS,
     HARMLESS_MARKS,
     HOME_QPOS,
+    LID_HEIGHT,
+    MARK_RADIUS,
+    MARKS,
     MIN_PART_SPACING,
     OPERATOR_X,
     OPERATOR_Y,
@@ -202,9 +205,11 @@ class Workcell:
             joint.qpos[2] = -0.2 - 0.1 * i
             joint.qvel = 0.0
 
-    def show(self, time: float, qpos: np.ndarray) -> None:
+    def show(self, time: float, qpos: np.ndarray, lids: np.ndarray | None = None) -> None:
         """Put everything where it was at a moment, to watch a recording. Nothing moves."""
         self.data.qpos[:], self.data.time = qpos, time
+        if lids is not None:
+            self.data.mocap_pos[:] = lids
         if self.belt_speed:
             slats = self.data.mocap_pos[self.model.body("belt_slats").mocapid[0]]
             slats[1] = (self.belt_speed * time) % SLAT_SPACING
@@ -411,6 +416,9 @@ def _add_room(spec) -> None:
                        (right, middle[1], [tape, (far - near) / 2])):
         _visual(world, type=_BOX, size=[*half, 0.0004], pos=[x, y, 0.0004],
                 rgba=[0.93, 0.75, 0.10, 1])
+    for x, y in MARKS:
+        _visual(world, type=_CYLINDER, size=[MARK_RADIUS, 0.0004, 0], pos=[x, y, 0.0004],
+                rgba=[0.93, 0.75, 0.10, 1])
     world.add_light(
         name="key", pos=[0.9, -0.9, 2.2], dir=[-0.35, 0.42, -1.0], diffuse=[0.55, 0.54, 0.52],
         specular=[0.2, 0.2, 0.2], castshadow=True, bulbradius=0.06,
@@ -428,6 +436,9 @@ def _add_bin(spec, bin_: Bin) -> None:
     material = _material(spec, f"bin_{bin_.name}", bin_.rgba)
     w, t, h = BIN_HALF_WIDTH, BIN_WALL, BIN_WALL_HEIGHT / 2
     body.add_geom(type=_BOX, size=[w, w, t / 2], pos=[0, 0, t / 2], material="dark")
+    # A lid, which only chaos mode closes. Until then it is out of the way inside the cabinet.
+    lid = spec.worldbody.add_body(name=f"lid_{bin_.name}", pos=[x, y, -0.35], mocap=True)
+    lid.add_geom(type=_BOX, size=[w, w, LID_HEIGHT - BIN_WALL_HEIGHT], rgba=[0.92, 0.92, 0.94, 1])
     for sign in (-1, 1):
         body.add_geom(type=_BOX, size=[t, w, h], pos=[sign * (w - t), 0, h], material=material)
         body.add_geom(type=_BOX, size=[w, t, h], pos=[0, sign * (w - t), h], material=material)

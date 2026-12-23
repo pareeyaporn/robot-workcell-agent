@@ -86,6 +86,8 @@ _FILLER = set("""
     where there here alone robot arm bin bins over stop
     quickly safely carefully gently
 """.split())  # the arm always moves safely, at one speed
+USUAL_BELT_SPEED = 0.05  # m/s
+PATIENCE = 12  # tries to place a part, 2 seconds apart, while the bin's lid is closed
 _TALK = {"tell", "report", "say", "summarize", "explain"}  # the report covers these
 _UNSAFE = re.compile(
     r"\b(throw|toss|hurl|fling|hit|smash|crush|break)\b"
@@ -336,13 +338,16 @@ def _reason(rule: Rule, part: JobPart) -> str:
 class OfflinePlanner:
     """Follows common instructions with fixed rules. Needs no AI and no key.
 
-    `quiet` is how long, in seconds, no new part must arrive before the job counts as done.
+    `quiet` is how long, in seconds, no new part must arrive before the job counts as done. It is
+    more than two gaps between belt parts, as one may have been knocked off before it was seen.
+    When the belt is seen to run slower than usual, it waits longer to match.
     """
 
     name = "offline"
 
-    def __init__(self, quiet: float = 20.0):
+    def __init__(self, quiet: float = 35.0):
         self.quiet = quiet
+        self._slowness = 1.0
 
     def run(self, instruction: str, toolbox: Toolbox) -> str | None:
         """Returns None when it finished the job, or what stopped it."""
@@ -385,23 +390,30 @@ class OfflinePlanner:
 
     def _work(self, end: float) -> str | None:
         toolbox, cell = self._toolbox, self._toolbox.robot.cell
-        self._end = end
+        self._end, self._stuck, self._slowness = end, "", 1.0
         last_new, known = cell.time, 0
         aside = False  # whether the arm is out of the overhead camera's view
         while cell.time < self._end:
             if self._listen():
                 last_new = cell.time
             toolbox.call("look", why="To see where every part is.")
+            speeds = [seen["speed"] for seen in toolbox.seen.values()
+                      if seen["speed"] > 0 and seen["visible"]]
+            if speeds:
+                self._slowness = min(max(USUAL_BELT_SPEED / min(speeds), 1.0), 2.5)
             if len(toolbox.parts) > known:
                 last_new, known = cell.time, len(toolbox.parts)
             if self._do_one():
+                if self._stuck:
+                    return self._stuck
                 aside = False
                 continue
             if not aside:  # nothing to do, but the arm may hide a new part
                 toolbox.call("home", why="So that the overhead camera can see the whole table.")
                 aside = True
                 continue
-            waiting = self._belt_matters() and cell.time - last_new < self.quiet
+            waiting = self._belt_matters() and (
+                cell.time - last_new < self.quiet * self._slowness)
             limited = self._end < float("inf")
             if self._step < self._last_step and (self._counted_all() or not waiting):
                 self._step += 1
@@ -497,11 +509,21 @@ class OfflinePlanner:
                                              f"{_bin(better.bin)} now.")
                     else:
                         why += " It was already in the cup when you changed the instruction."
-                if toolbox.call("place", {"bin": rule.bin}, why)["ok"]:
+                if self._put(rule.bin, why):
                     rule.done += 1
             elif result.get("error") == "too_late":
                 continue  # it stops at the end of the belt; meanwhile, do another one
             return True
+        return False
+
+    def _put(self, bin_name: str | None, why: str) -> bool:
+        """Place the held part, and wait a while if the bin's lid is closed."""
+        for _ in range(PATIENCE):
+            result = self._toolbox.call("place", {"bin": bin_name}, why)
+            if result.get("error") != "bin_blocked":
+                return result["ok"]
+            self._toolbox.call("wait", {"seconds": 2.0}, "The lid may open again soon.")
+        self._stuck = f"the lid of {_bin_words(bin_name or '')} stays closed"
         return False
 
     def _try_inspect(self, part: JobPart) -> bool:
@@ -565,6 +587,10 @@ class OfflinePlanner:
             text += f" Left {len(skipped)} in place."
         if failed:
             text += " Failed: " + ", ".join(f"{p.color} {p.shape} ({p.note})" for p in failed) + "."
+        wrong = toolbox.with_status("misplaced")
+        if wrong:
+            text += " Slipped and fell into the wrong bin: " + ", ".join(
+                f"{p.color} {p.shape} (in {p.bin})" for p in wrong) + "."
         lost = toolbox.with_status("lost")
         if lost:
             text += " Lost from view: " + ", ".join(f"{p.color} {p.shape}" for p in lost) + "."

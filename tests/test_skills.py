@@ -116,17 +116,21 @@ def test_errors_say_what_went_wrong():
     assert robot.place("reject").ok
 
 
-def test_losing_the_part_is_reported():
+@pytest.mark.parametrize("seconds, error", [(0.4, "dropped"), (0.8, "wrong_bin")])
+def test_losing_the_part_is_reported(seconds, error):
     robot = Robot(Workcell(1, 1, belt=False))
     assert pick_part(robot, "part_0").ok
-    dropped_at = robot.cell.time + 0.8
+    dropped_at = robot.cell.time + seconds
 
     def lose_it():
         if robot.cell.time > dropped_at:
             robot.cell.suction_off()
 
     robot.on_step = lose_it
-    assert robot.place("A").error == "dropped"
+    result = robot.place("A")
+    assert result.error == error
+    # On the way to A it passes over the other bins, and says truthfully where the part fell.
+    assert robot.cell.truth_bin_of("part_0") == result.details.get("fell_into")
 
 
 def test_nothing_moves_when_the_shield_refuses():
