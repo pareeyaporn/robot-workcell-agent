@@ -199,6 +199,7 @@ Local and free: faster-whisper with its English base model. Keep that part easy 
 - [x] A voice test: the page asks for ten sentences (`--voice-test`), and `python -m workcell.bench voice` scores the words, the instructions and the waiting time. One computer voice in quiet: 10 of 10 carried out correctly
 - [x] Score the ten sentences with a real voice. One speaker: 98 of 102 words right; 7 of 10 instructions right at first, and 10 of 10 on the same recordings after two new corrections ("damage parts", and "good, red parts")
 - [x] Stop stays a button: a spoken "stop" may be misheard, so it is only an extra
+- [x] A sentence from real use that failed, "reject the defects": the free planner now knows defects, flaws, scratches, cracks, chips, dents and stains, also in "with no defects" and "check for cracks", and a few more verbs ("grab", "transfer"). It refuses to send different kinds of damage to different bins, because it cannot tell them apart
 - [ ] New recordings that the corrections were not made from, with background noise and more than one speaker
   - *Done when:* 10 spoken test instructions transcribed and executed correctly
 

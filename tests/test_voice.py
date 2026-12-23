@@ -119,6 +119,7 @@ def test_sound_from_the_page_is_checked():
     ("Good parts to A, damage parts to reject", "Good parts to A, damaged parts to reject"),
     ("damage anything to reject", "damaged anything to reject"),
     ("Good, red parts go to bin A", "good red parts go to bin A"),
+    ("reject the defaults", "reject the defects"),
     ("damage the parts", "damage the parts"),
     ("damage parts", "damage parts"),
     ("move the good, then inspect", "move the good, then inspect"),
