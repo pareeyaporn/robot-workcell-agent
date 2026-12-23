@@ -9,7 +9,8 @@ from workcell.kinematics import BeltCatch, Kinematics
 from workcell.layout import BELT_TOP, BELT_X, BINS
 from workcell.safety import Shield
 from workcell.scene import Workcell
-from workcell.skills import CATCH_Y, Robot
+from workcell.skills import CATCH_Y, Robot, _Failed
+from workcell.tools import Toolbox
 
 IN_VIEW = -0.45  # parts are out of the feeder from here
 
@@ -136,3 +137,76 @@ def test_looks_before_catching_a_part_on_the_belt():
     result = robot.pick_part(part.id)
     assert (result.error, robot.cell.attached) == ("nothing_there", False)
     assert min(heights) > BELT_TOP + 0.04 + 0.01  # it turned back above the part
+
+
+def at_the_end(seed=1):
+    """A robot that has seen a part resting at the end of the belt."""
+    robot = Robot(Workcell(seed, 2, spawn_interval=60))
+    robot.wait(20)
+    robot.look()
+    (part,) = (p for p in robot._tracker.parts.values() if p.on_belt and not p.speed)
+    return robot, part
+
+
+def test_a_part_that_comes_down_the_belt_is_expected_behind_the_one_in_its_way():
+    robot, part = at_the_end()
+    robot._tracker.parts["next"] = replace(part, id="next", x=part.x + 0.02, y=part.y - 0.2,
+                                           speed=0.05, seen_at=robot.cell.time)
+    robot._tracker.parts["beside"] = replace(robot._tracker.parts["next"], id="beside",
+                                             x=part.x - 0.045)
+    later = {round(x - part.x, 3): y for x, y, _ in robot._loose(30.0)}
+    assert later[0.02] == pytest.approx(part.y - 0.04)
+    assert later[-0.045] == pytest.approx(part.y, abs=0.005)
+
+
+def test_a_part_is_lifted_even_if_another_seems_to_be_in_the_same_place(monkeypatch):
+    """The robot used to stop with the part in its cup, and did not know that it held it."""
+    robot, part = at_the_end()
+    touch = robot.cell.suction_on
+
+    def touch_and_guess():
+        held = touch()
+        if held:
+            robot._tracker.parts["ghost"] = replace(part, id="ghost", x=part.x + 0.031)
+        return held
+
+    monkeypatch.setattr(robot.cell, "suction_on", touch_and_guess)
+    assert robot.pick_part(part.id).ok
+    assert robot.place("A").ok
+    assert robot.cell.bin_count("A") == 1
+
+
+def test_a_part_that_cannot_be_lifted_yet_is_still_known_to_be_held(monkeypatch):
+    robot, part = at_the_end()
+    toolbox = Toolbox(robot)
+    toolbox.call("look")
+    rise = robot._rise
+
+    def blocked():
+        if robot.cell.attached:
+            raise _Failed("part_in_the_way", message="look again")
+        rise()
+
+    monkeypatch.setattr(robot, "_rise", blocked)
+    result = toolbox.call("pick", {"part_id": part.id})
+    assert not result["ok"] and result["in_the_cup"]
+    assert [p.id for p in toolbox.with_status("held")] == [part.id]
+    monkeypatch.undo()
+    assert toolbox.call("place", {"bin": "B"})["ok"]
+    assert toolbox.parts[part.id].status == "done"
+
+
+@pytest.mark.parametrize("seed", [45101, 45300])
+def test_the_side_of_a_cylinder_does_not_make_it_a_cube(seed):
+    """Parts that crowd at the end of the belt. The outline alone was misread in these scenes."""
+    cell = Workcell(seed, 8, spawn_interval=8, varied=True)
+    robot = Robot(cell)
+    robot.wait(44)
+    robot.look()
+    for part in [p for p in robot._tracker.parts.values() if p.on_belt]:
+        truth = min(cell.truth_parts.values(), key=lambda p: np.hypot(
+            *(cell.truth_position(p.name)[:2] - (part.x, part.y))))
+        misread = robot.pick_part(part.id).error == "other_shape"
+        assert not (misread and truth.shape == part.shape)
+        if cell.attached:
+            robot.place("AB"[seed % 2])

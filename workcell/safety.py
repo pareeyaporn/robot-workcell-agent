@@ -90,6 +90,13 @@ class Shield:
         wall_top = BIN_WALL_HEIGHT
         if BIN_WALL_HEIGHT - 0.004 < below[2] < BIN_WALL_HEIGHT:
             wall_top = below[2] - 0.001
+        # Lifting a part straight up is fine, however close the others stand. They can lean on it,
+        # but not be where it is, even if the camera or a guess about the belt says so.
+        tips = np.array([kinematics.forward(q)[0] for q in trajectory.waypoints])
+        lifting = load_height > 0 and below[2] < self.travel_clearance and (
+            np.linalg.norm(tips[:, :2] - start_tip[:2], axis=1).max() < 0.005
+            and (np.diff(tips[:, 2]) > -0.001).all())
+        beside = 2.5 * CUBE_HALF_WIDTH if lifting else 0.0
         for time in times:
             qpos = trajectory.qpos(time)
             if not np.isfinite(qpos).all():
@@ -111,8 +118,9 @@ class Shield:
                 return "the arm would cross the operator area"
             parts = loose(time) if loose else np.empty((0, 3))
             if len(parts):
-                parts = parts[(np.linalg.norm(parts[:, :2] - start_tip[:2], axis=1) > 0.03)
-                              | (below[2] > self.travel_clearance)]
+                away = np.linalg.norm(parts[:, :2] - start_tip[:2], axis=1)
+                parts = parts[(away > beside)
+                              & ((away > 0.03) | (below[2] > self.travel_clearance))]
             kinematics.set_parts(parts)
             hit = kinematics.touches(qpos)
             if hit:

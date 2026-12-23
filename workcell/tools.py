@@ -214,6 +214,8 @@ class Toolbox:
             return result
         if result["ok"]:
             part.status, part.note, part.turned = "held", "", True
+        elif self.robot.cell.attached and result["error"] != "already_holding":
+            part.status, part.note, part.turned = "held", result["error"], True
         elif result["error"] not in ("already_holding", "too_late", "other_shape"):
             part.tries += 1
             part.note = result["error"]
