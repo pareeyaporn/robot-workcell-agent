@@ -352,8 +352,39 @@ class OfflinePlanner:
         except Refused as refusal:
             toolbox.call("report", {"refused": True, "summary": str(refusal)})
             return None
-        cell = toolbox.robot.cell
-        self._end = cell.time + limit if limit else float("inf")
+        return self._work(toolbox.robot.cell.time + limit if limit else float("inf"))
+
+    def can_finish(self, instructions: list[str]) -> bool:
+        """Whether it understands an instruction and the changes to it, without asking."""
+        try:
+            self._combine(instructions)
+        except Refused:
+            return False
+        return True
+
+    def finish(self, instructions: list[str], toolbox: Toolbox, since: float) -> str | None:
+        """Go on with a job that another planner began at time `since`."""
+        self._toolbox, self._step = toolbox, 0
+        self._rules, limit = self._combine(instructions)
+        for part in toolbox.with_status("done"):  # these count towards "two red parts"
+            for rule in self._rules:
+                if rule.action == "move" and rule.bin == part.bin and rule.matches(
+                        part, rule.where == "belt"):
+                    rule.done += 1
+                    break
+        return self._work(since + limit if limit else float("inf"))
+
+    @staticmethod
+    def _combine(instructions: list[str]) -> tuple[list[Rule], float | None]:
+        rules, limit = _read(instructions[0])
+        for text in instructions[1:]:
+            rules, new_limit = change_plan(rules, text)
+            limit = new_limit or limit
+        return rules, limit
+
+    def _work(self, end: float) -> str | None:
+        toolbox, cell = self._toolbox, self._toolbox.robot.cell
+        self._end = end
         last_new, known = cell.time, 0
         aside = False  # whether the arm is out of the overhead camera's view
         while cell.time < self._end:

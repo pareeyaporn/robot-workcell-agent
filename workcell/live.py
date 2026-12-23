@@ -290,7 +290,8 @@ class LiveCell:
         log = self._job_log = EventLog(path, on_event, on_start)
         try:
             operator = self._operator = Operator()
-            result = run_job(planner, instruction, robot, log, operator)
+            result = run_job(planner, instruction, robot, log, operator,
+                             backup=OfflinePlanner() if ai else None)
             if operator.has_changed:
                 self._operator = None
                 return f"failed: the job was done before \"{operator.take_change()}\""

@@ -182,8 +182,8 @@ function showThoughts() {
   svg.innerHTML = html;
 }
 
-function question(title, options, look = "data-answer") {
-  return `<b>${esc(title)}</b><p>A wrong guess cannot be undone, so I am asking.</p><div>` +
+function question(title, options, look = "data-answer", why = "") {
+  return `<b>${esc(title)}</b><p>${esc(why || "A wrong guess cannot be undone, so I am asking.")}</p><div>` +
     options.map(o => `<button ${look}="${esc(o)}">${esc(o)}</button>`).join("") + "</div>";
 }
 
@@ -192,7 +192,7 @@ let said = null; // a message from the page itself, until the next instruction
 function showMessage() {
   let html = "";
   const board = now.board, last = now.log?.[0] ?? "";
-  if (mode === "live" && now.question) html = question(now.question.question, now.question.options);
+  if (mode === "live" && now.question) html = question(now.question.question, now.question.options, "data-answer", now.question.why);
   else if (now.error) html = `<b>That did not work</b><p>${esc(now.error)}</p>`;
   else if (mode === "live" && now.holding && !now.doing) {
     const p = board.parts[board.held];
