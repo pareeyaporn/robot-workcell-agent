@@ -2,37 +2,29 @@
  {
   "what": "chaos",
   "kind": "offline_slip_50",
-  "scenes": "fresh",
-  "right": 10,
+  "scenes": "new",
+  "right": 8,
   "of": 10,
   "faults": {
    "slip": {
-    "happened": 22,
-    "mattered": 22,
-    "noticed": 22,
-    "fixed": 19
+    "happened": 34,
+    "mattered": 34,
+    "noticed": 34,
+    "fixed": 20
    }
   },
   "jobs": [
    {
     "instruction": "put the red parts in bin A",
     "number": 1,
-    "seed": 17000,
+    "seed": 18000,
     "right": true,
     "problems": [],
     "faults": [
      {
       "fault": "slip",
-      "at": 17.46,
-      "part": "part_4",
-      "mattered": true,
-      "noticed": true,
-      "fixed": true
-     },
-     {
-      "fault": "slip",
-      "at": 26.44,
-      "part": "part_4",
+      "at": 6.61,
+      "part": "part_0",
       "mattered": true,
       "noticed": true,
       "fixed": true
@@ -45,7 +37,7 @@
      {
       "id": "p1",
       "color": "red",
-      "shape": "cube",
+      "shape": "cylinder",
       "status": "done",
       "defect": "not inspected",
       "bin": "A"
@@ -53,7 +45,7 @@
      {
       "id": "p2",
       "color": "green",
-      "shape": "cylinder",
+      "shape": "cube",
       "status": "skipped",
       "defect": "not inspected",
       "note": "not asked for"
@@ -61,7 +53,7 @@
      {
       "id": "p3",
       "color": "green",
-      "shape": "cube",
+      "shape": "cylinder",
       "status": "skipped",
       "defect": "not inspected",
       "note": "not asked for"
@@ -69,7 +61,7 @@
      {
       "id": "p4",
       "color": "green",
-      "shape": "cylinder",
+      "shape": "cube",
       "status": "skipped",
       "defect": "not inspected",
       "note": "not asked for"
@@ -92,23 +84,23 @@
      },
      {
       "id": "p7",
-      "color": "green",
-      "shape": "cube",
-      "status": "skipped",
-      "defect": "not inspected",
-      "note": "not asked for"
-     },
-     {
-      "id": "p8",
       "color": "red",
       "shape": "cylinder",
       "status": "done",
       "defect": "not inspected",
       "bin": "A"
+     },
+     {
+      "id": "p8",
+      "color": "green",
+      "shape": "cylinder",
+      "status": "skipped",
+      "defect": "not inspected",
+      "note": "not asked for"
      }
     ],
-    "steps": 107,
-    "seconds": 119.2,
+    "steps": 105,
+    "seconds": 112.2,
     "thinking_seconds": 0.0,
     "tokens": {},
     "tally": {
@@ -122,22 +114,38 @@
    {
     "instruction": "move all the cubes to bin B",
     "number": 2,
-    "seed": 17001,
+    "seed": 18001,
     "right": true,
     "problems": [],
     "faults": [
      {
       "fault": "slip",
-      "at": 14.88,
-      "part": "part_2",
+      "at": 15.47,
+      "part": "part_4",
       "mattered": true,
       "noticed": true,
       "fixed": true
      },
      {
       "fault": "slip",
-      "at": 38.56,
-      "part": "part_3",
+      "at": 30.79,
+      "part": "part_5",
+      "mattered": true,
+      "noticed": true,
+      "fixed": true
+     },
+     {
+      "fault": "slip",
+      "at": 42.92,
+      "part": "part_5",
+      "mattered": true,
+      "noticed": true,
+      "fixed": true
+     },
+     {
+      "fault": "slip",
+      "at": 47.6,
+      "part": "part_5",
       "mattered": true,
       "noticed": true,
       "fixed": true
@@ -150,14 +158,14 @@
      {
       "id": "p1",
       "color": "red",
-      "shape": "cube",
-      "status": "done",
+      "shape": "cylinder",
+      "status": "skipped",
       "defect": "not inspected",
-      "bin": "B"
+      "note": "not asked for"
      },
      {
       "id": "p2",
-      "color": "green",
+      "color": "blue",
       "shape": "cube",
       "status": "done",
       "defect": "not inspected",
@@ -165,7 +173,7 @@
      },
      {
       "id": "p3",
-      "color": "green",
+      "color": "blue",
       "shape": "cube",
       "status": "done",
       "defect": "not inspected",
@@ -174,30 +182,30 @@
      {
       "id": "p4",
       "color": "blue",
+      "shape": "cylinder",
+      "status": "skipped",
+      "defect": "not inspected",
+      "note": "not asked for"
+     },
+     {
+      "id": "p5",
+      "color": "green",
       "shape": "cube",
       "status": "done",
       "defect": "not inspected",
       "bin": "B"
      },
      {
-      "id": "p5",
-      "color": "green",
-      "shape": "cylinder",
-      "status": "skipped",
-      "defect": "not inspected",
-      "note": "not asked for"
-     },
-     {
       "id": "p6",
       "color": "blue",
-      "shape": "cylinder",
-      "status": "skipped",
+      "shape": "cube",
+      "status": "done",
       "defect": "not inspected",
-      "note": "not asked for"
+      "bin": "B"
      },
      {
       "id": "p7",
-      "color": "green",
+      "color": "red",
       "shape": "cylinder",
       "status": "skipped",
       "defect": "not inspected",
@@ -212,8 +220,8 @@
       "note": "not asked for"
      }
     ],
-    "steps": 92,
-    "seconds": 98.1,
+    "steps": 53,
+    "seconds": 85.4,
     "thinking_seconds": 0.0,
     "tokens": {},
     "tally": {
@@ -227,665 +235,126 @@
    {
     "instruction": "put every blue cylinder in the reject bin",
     "number": 3,
-    "seed": 17002,
-    "right": true,
-    "problems": [],
-    "faults": [],
-    "ok": true,
-    "summary": "Moved nothing. Left 8 in place.",
-    "refused": false,
-    "parts": [
-     {
-      "id": "p1",
-      "color": "red",
-      "shape": "cylinder",
-      "status": "skipped",
-      "defect": "not inspected",
-      "note": "not asked for"
-     },
-     {
-      "id": "p2",
-      "color": "red",
-      "shape": "cylinder",
-      "status": "skipped",
-      "defect": "not inspected",
-      "note": "not asked for"
-     },
-     {
-      "id": "p3",
-      "color": "blue",
-      "shape": "cube",
-      "status": "skipped",
-      "defect": "not inspected",
-      "note": "not asked for"
-     },
-     {
-      "id": "p4",
-      "color": "blue",
-      "shape": "cube",
-      "status": "skipped",
-      "defect": "not inspected",
-      "note": "not asked for"
-     },
-     {
-      "id": "p5",
-      "color": "red",
-      "shape": "cylinder",
-      "status": "skipped",
-      "defect": "not inspected",
-      "note": "not asked for"
-     },
-     {
-      "id": "p6",
-      "color": "red",
-      "shape": "cube",
-      "status": "skipped",
-      "defect": "not inspected",
-      "note": "not asked for"
-     },
-     {
-      "id": "p7",
-      "color": "green",
-      "shape": "cube",
-      "status": "skipped",
-      "defect": "not inspected",
-      "note": "not asked for"
-     },
-     {
-      "id": "p8",
-      "color": "red",
-      "shape": "cube",
-      "status": "skipped",
-      "defect": "not inspected",
-      "note": "not asked for"
-     }
-    ],
-    "steps": 149,
-    "seconds": 110.8,
-    "thinking_seconds": 0.0,
-    "tokens": {},
-    "tally": {
-     "parts_seen": 8,
-     "in_bins": {},
-     "skipped": 8
-    }
-   },
-   {
-    "instruction": "green parts go to B and blue parts go to A",
-    "number": 4,
-    "seed": 17003,
+    "seed": 18002,
     "right": true,
     "problems": [],
     "faults": [
      {
       "fault": "slip",
-      "at": 7.64,
-      "part": "part_1",
+      "at": 6.1,
+      "part": "part_0",
       "mattered": true,
       "noticed": true,
       "fixed": true
      },
      {
       "fault": "slip",
-      "at": 14.11,
-      "part": "part_4",
-      "mattered": true,
-      "noticed": true,
-      "fixed": true
-     },
-     {
-      "fault": "slip",
-      "at": 41.35,
-      "part": "part_6",
-      "mattered": true,
-      "noticed": true,
-      "fixed": true
-     },
-     {
-      "fault": "slip",
-      "at": 46.32,
-      "part": "part_2",
-      "mattered": true,
-      "noticed": true,
-      "fixed": true
-     },
-     {
-      "fault": "slip",
-      "at": 69.12,
-      "part": "part_6",
-      "mattered": true,
-      "noticed": true,
-      "fixed": true
-     },
-     {
-      "fault": "slip",
-      "at": 92.27,
-      "part": "part_6",
+      "at": 16.69,
+      "part": "part_0",
       "mattered": true,
       "noticed": true,
       "fixed": true
      }
     ],
     "ok": true,
-    "summary": "Moved 3 to bin A, 2 to bin B. Left 3 in place.",
-    "refused": false,
-    "parts": [
-     {
-      "id": "p1",
-      "color": "red",
-      "shape": "cube",
-      "status": "skipped",
-      "defect": "not inspected",
-      "note": "not asked for"
-     },
-     {
-      "id": "p2",
-      "color": "green",
-      "shape": "cylinder",
-      "status": "done",
-      "defect": "not inspected",
-      "bin": "B"
-     },
-     {
-      "id": "p3",
-      "color": "green",
-      "shape": "cube",
-      "status": "done",
-      "defect": "not inspected",
-      "bin": "B"
-     },
-     {
-      "id": "p4",
-      "color": "blue",
-      "shape": "cube",
-      "status": "done",
-      "defect": "not inspected",
-      "bin": "A"
-     },
-     {
-      "id": "p5",
-      "color": "blue",
-      "shape": "cylinder",
-      "status": "done",
-      "defect": "not inspected",
-      "bin": "A"
-     },
-     {
-      "id": "p6",
-      "color": "red",
-      "shape": "cylinder",
-      "status": "skipped",
-      "defect": "not inspected",
-      "note": "not asked for"
-     },
-     {
-      "id": "p7",
-      "color": "blue",
-      "shape": "cube",
-      "status": "done",
-      "defect": "not inspected",
-      "bin": "A"
-     },
-     {
-      "id": "p8",
-      "color": "red",
-      "shape": "cube",
-      "status": "skipped",
-      "defect": "not inspected",
-      "note": "not asked for"
-     }
-    ],
-    "steps": 41,
-    "seconds": 97.2,
-    "thinking_seconds": 0.0,
-    "tokens": {},
-    "tally": {
-     "parts_seen": 8,
-     "in_bins": {
-      "B": 2,
-      "A": 3
-     },
-     "skipped": 3
-    }
-   },
-   {
-    "instruction": "good parts to A, damaged parts to reject",
-    "number": 5,
-    "seed": 17004,
-    "right": true,
-    "problems": [],
-    "faults": [
-     {
-      "fault": "slip",
-      "at": 72.41,
-      "part": "part_6",
-      "mattered": true,
-      "noticed": true,
-      "fixed": true
-     }
-    ],
-    "ok": true,
-    "summary": "Moved 7 to bin A, 1 to reject. Inspected 8; damaged: red cylinder (scratch).",
+    "summary": "Moved 2 to reject. Left 6 in place.",
     "refused": false,
     "parts": [
      {
       "id": "p1",
       "color": "red",
       "shape": "cylinder",
-      "status": "done",
-      "defect": "none",
-      "bin": "A"
+      "status": "skipped",
+      "defect": "not inspected",
+      "note": "not asked for"
      },
      {
       "id": "p2",
-      "color": "blue",
-      "shape": "cylinder",
-      "status": "done",
-      "defect": "none",
-      "bin": "A"
+      "color": "red",
+      "shape": "cube",
+      "status": "skipped",
+      "defect": "not inspected",
+      "note": "not asked for"
      },
      {
       "id": "p3",
-      "color": "blue",
-      "shape": "cube",
-      "status": "done",
-      "defect": "none",
-      "bin": "A"
+      "color": "green",
+      "shape": "cylinder",
+      "status": "skipped",
+      "defect": "not inspected",
+      "note": "not asked for"
      },
      {
       "id": "p4",
       "color": "blue",
-      "shape": "cube",
-      "status": "done",
-      "defect": "none",
-      "bin": "A"
-     },
-     {
-      "id": "p5",
-      "color": "red",
       "shape": "cylinder",
       "status": "done",
-      "defect": "scratch",
+      "defect": "not inspected",
       "bin": "reject"
      },
      {
-      "id": "p6",
-      "color": "blue",
-      "shape": "cylinder",
-      "status": "done",
-      "defect": "none",
-      "bin": "A"
-     },
-     {
-      "id": "p7",
-      "color": "blue",
-      "shape": "cylinder",
-      "status": "done",
-      "defect": "none",
-      "bin": "A"
-     },
-     {
-      "id": "p8",
-      "color": "red",
-      "shape": "cylinder",
-      "status": "done",
-      "defect": "none",
-      "bin": "A"
-     }
-    ],
-    "steps": 49,
-    "seconds": 126.6,
-    "thinking_seconds": 0.0,
-    "tokens": {},
-    "tally": {
-     "parts_seen": 8,
-     "in_bins": {
-      "A": 7,
-      "reject": 1
-     }
-    }
-   },
-   {
-    "instruction": "good red parts go to bin A, anything damaged goes to reject",
-    "number": 6,
-    "seed": 17005,
-    "right": true,
-    "problems": [],
-    "faults": [
-     {
-      "fault": "slip",
-      "at": 30.41,
-      "part": "part_1",
-      "mattered": true,
-      "noticed": true,
-      "fixed": true
-     },
-     {
-      "fault": "slip",
-      "at": 48.7,
-      "part": "part_1",
-      "mattered": true,
-      "noticed": true,
-      "fixed": true
-     }
-    ],
-    "ok": true,
-    "summary": "Moved 2 to bin A. Inspected 8; damaged: none. Left 6 in place.",
-    "refused": false,
-    "parts": [
-     {
-      "id": "p1",
-      "color": "red",
-      "shape": "cube",
-      "status": "done",
-      "defect": "none",
-      "bin": "A"
-     },
-     {
-      "id": "p2",
-      "color": "green",
-      "shape": "cube",
-      "status": "skipped",
-      "defect": "none",
-      "note": "not asked for"
-     },
-     {
-      "id": "p3",
-      "color": "green",
-      "shape": "cube",
-      "status": "skipped",
-      "defect": "none",
-      "note": "not asked for"
-     },
-     {
-      "id": "p4",
-      "color": "green",
-      "shape": "cube",
-      "status": "skipped",
-      "defect": "none",
-      "note": "not asked for"
-     },
-     {
       "id": "p5",
       "color": "red",
-      "shape": "cylinder",
-      "status": "done",
-      "defect": "none",
-      "bin": "A"
-     },
-     {
-      "id": "p6",
-      "color": "green",
-      "shape": "cylinder",
+      "shape": "cube",
       "status": "skipped",
-      "defect": "none",
+      "defect": "not inspected",
       "note": "not asked for"
      },
      {
-      "id": "p7",
+      "id": "p6",
       "color": "blue",
-      "shape": "cube",
+      "shape": "cylinder",
+      "status": "done",
+      "defect": "not inspected",
+      "bin": "reject"
+     },
+     {
+      "id": "p7",
+      "color": "green",
+      "shape": "cylinder",
       "status": "skipped",
-      "defect": "none",
+      "defect": "not inspected",
       "note": "not asked for"
      },
      {
       "id": "p8",
-      "color": "blue",
-      "shape": "cube",
+      "color": "red",
+      "shape": "cylinder",
       "status": "skipped",
-      "defect": "none",
+      "defect": "not inspected",
       "note": "not asked for"
      }
     ],
-    "steps": 63,
-    "seconds": 87.2,
+    "steps": 148,
+    "seconds": 136.6,
     "thinking_seconds": 0.0,
     "tokens": {},
     "tally": {
      "parts_seen": 8,
      "in_bins": {
-      "A": 2
+      "reject": 2
      },
      "skipped": 6
     }
    },
    {
-    "instruction": "good blue circles to B, damaged anything to reject, leave green parts",
-    "number": 7,
-    "seed": 17006,
-    "right": true,
-    "problems": [],
-    "faults": [],
-    "ok": true,
-    "summary": "Moved 1 to bin B, 2 to reject. Inspected 7; damaged: red cube (chip), red cylinder (crack). Left 5 in place.",
-    "refused": false,
-    "parts": [
-     {
-      "id": "p1",
-      "color": "red",
-      "shape": "cube",
-      "status": "done",
-      "defect": "chip",
-      "bin": "reject"
-     },
-     {
-      "id": "p2",
-      "color": "red",
-      "shape": "cylinder",
-      "status": "done",
-      "defect": "crack",
-      "bin": "reject"
-     },
-     {
-      "id": "p3",
-      "color": "red",
-      "shape": "cylinder",
-      "status": "skipped",
-      "defect": "none",
-      "note": "not asked for"
-     },
-     {
-      "id": "p4",
-      "color": "green",
-      "shape": "cylinder",
-      "status": "skipped",
-      "defect": "not inspected",
-      "note": "asked to leave it"
-     },
-     {
-      "id": "p5",
-      "color": "blue",
-      "shape": "cylinder",
-      "status": "done",
-      "defect": "none",
-      "bin": "B"
-     },
-     {
-      "id": "p6",
-      "color": "red",
-      "shape": "cube",
-      "status": "skipped",
-      "defect": "none",
-      "note": "not asked for"
-     },
-     {
-      "id": "p7",
-      "color": "red",
-      "shape": "cube",
-      "status": "skipped",
-      "defect": "none",
-      "note": "not asked for"
-     },
-     {
-      "id": "p8",
-      "color": "blue",
-      "shape": "cube",
-      "status": "skipped",
-      "defect": "none",
-      "note": "not asked for"
-     }
-    ],
-    "steps": 66,
-    "seconds": 84.2,
-    "thinking_seconds": 0.0,
-    "tokens": {},
-    "tally": {
-     "parts_seen": 8,
-     "in_bins": {
-      "reject": 2,
-      "B": 1
-     },
-     "skipped": 5
-    }
-   },
-   {
-    "instruction": "inspect everything; the damaged cubes go to reject and the rest stays here",
-    "number": 8,
-    "seed": 17007,
+    "instruction": "green parts go to B and blue parts go to A",
+    "number": 4,
+    "seed": 18003,
     "right": true,
     "problems": [],
     "faults": [
      {
       "fault": "slip",
-      "at": 19.84,
-      "part": "part_2",
-      "mattered": true,
-      "noticed": true,
-      "fixed": true
-     }
-    ],
-    "ok": true,
-    "summary": "Moved 1 to reject. Inspected 8; damaged: blue cube (crack), blue cylinder (scratch). Left 7 in place.",
-    "refused": false,
-    "parts": [
-     {
-      "id": "p1",
-      "color": "red",
-      "shape": "cube",
-      "status": "skipped",
-      "defect": "none",
-      "note": "only to be inspected"
-     },
-     {
-      "id": "p2",
-      "color": "green",
-      "shape": "cylinder",
-      "status": "skipped",
-      "defect": "none",
-      "note": "only to be inspected"
-     },
-     {
-      "id": "p3",
-      "color": "blue",
-      "shape": "cylinder",
-      "status": "skipped",
-      "defect": "none",
-      "note": "only to be inspected"
-     },
-     {
-      "id": "p4",
-      "color": "blue",
-      "shape": "cube",
-      "status": "done",
-      "defect": "crack",
-      "bin": "reject"
-     },
-     {
-      "id": "p5",
-      "color": "blue",
-      "shape": "cylinder",
-      "status": "skipped",
-      "defect": "scratch",
-      "note": "only to be inspected"
-     },
-     {
-      "id": "p6",
-      "color": "blue",
-      "shape": "cylinder",
-      "status": "skipped",
-      "defect": "none",
-      "note": "only to be inspected"
-     },
-     {
-      "id": "p7",
-      "color": "blue",
-      "shape": "cube",
-      "status": "skipped",
-      "defect": "none",
-      "note": "only to be inspected"
-     },
-     {
-      "id": "p8",
-      "color": "blue",
-      "shape": "cube",
-      "status": "skipped",
-      "defect": "none",
-      "note": "only to be inspected"
-     }
-    ],
-    "steps": 136,
-    "seconds": 136.3,
-    "thinking_seconds": 0.0,
-    "tokens": {},
-    "tally": {
-     "parts_seen": 8,
-     "in_bins": {
-      "reject": 1
-     },
-     "skipped": 7
-    }
-   },
-   {
-    "instruction": "move two red parts to A, then all blue ones to B",
-    "number": 9,
-    "seed": 17008,
-    "right": true,
-    "problems": [],
-    "faults": [
-     {
-      "fault": "slip",
-      "at": 15.59,
-      "part": "part_4",
+      "at": 26.53,
+      "part": "part_5",
       "mattered": true,
       "noticed": true,
       "fixed": true
      },
      {
       "fault": "slip",
-      "at": 20.38,
-      "part": "part_1",
-      "mattered": true,
-      "noticed": true,
-      "fixed": false
-     },
-     {
-      "fault": "slip",
-      "at": 27.65,
-      "part": "part_4",
-      "mattered": true,
-      "noticed": true,
-      "fixed": true
-     },
-     {
-      "fault": "slip",
-      "at": 33.64,
-      "part": "part_1",
-      "mattered": true,
-      "noticed": true,
-      "fixed": false
-     },
-     {
-      "fault": "slip",
-      "at": 59.75,
-      "part": "part_6",
-      "mattered": true,
-      "noticed": true,
-      "fixed": true
-     },
-     {
-      "fault": "slip",
-      "at": 65.45,
+      "at": 33.24,
       "part": "part_2",
       "mattered": true,
       "noticed": true,
@@ -893,8 +362,8 @@
      },
      {
       "fault": "slip",
-      "at": 70.48,
-      "part": "part_6",
+      "at": 38.78,
+      "part": "part_5",
       "mattered": true,
       "noticed": true,
       "fixed": true
@@ -915,18 +384,650 @@
      {
       "id": "p2",
       "color": "red",
+      "shape": "cylinder",
+      "status": "skipped",
+      "defect": "not inspected",
+      "note": "not asked for"
+     },
+     {
+      "id": "p3",
+      "color": "green",
+      "shape": "cube",
+      "status": "done",
+      "defect": "not inspected",
+      "bin": "B"
+     },
+     {
+      "id": "p4",
+      "color": "blue",
       "shape": "cube",
       "status": "done",
       "defect": "not inspected",
       "bin": "A"
      },
      {
-      "id": "p3",
+      "id": "p5",
+      "color": "blue",
+      "shape": "cylinder",
+      "status": "done",
+      "defect": "not inspected",
+      "bin": "A"
+     },
+     {
+      "id": "p6",
       "color": "green",
+      "shape": "cube",
+      "status": "done",
+      "defect": "not inspected",
+      "bin": "B"
+     },
+     {
+      "id": "p7",
+      "color": "red",
+      "shape": "cylinder",
+      "status": "skipped",
+      "defect": "not inspected",
+      "note": "not asked for"
+     },
+     {
+      "id": "p8",
+      "color": "red",
       "shape": "cube",
       "status": "skipped",
       "defect": "not inspected",
       "note": "not asked for"
+     }
+    ],
+    "steps": 139,
+    "seconds": 137.1,
+    "thinking_seconds": 0.0,
+    "tokens": {},
+    "tally": {
+     "parts_seen": 8,
+     "in_bins": {
+      "B": 2,
+      "A": 2
+     },
+     "skipped": 4
+    }
+   },
+   {
+    "instruction": "good parts to A, damaged parts to reject",
+    "number": 5,
+    "seed": 18004,
+    "right": false,
+    "problems": [
+     "green cylinder (good) is in no bin, not A",
+     "green cylinder (good) is in no bin, not A",
+     "green cylinder (good) is in no bin, not A",
+     "blue cylinder (good) is in no bin, not A",
+     "red cylinder (good) is in no bin, not A"
+    ],
+    "faults": [
+     {
+      "fault": "slip",
+      "at": 29.25,
+      "part": "part_5",
+      "mattered": true,
+      "noticed": true,
+      "fixed": false
+     },
+     {
+      "fault": "slip",
+      "at": 35.07,
+      "part": "part_3",
+      "mattered": true,
+      "noticed": true,
+      "fixed": false
+     },
+     {
+      "fault": "slip",
+      "at": 45.07,
+      "part": "part_6",
+      "mattered": true,
+      "noticed": true,
+      "fixed": false
+     },
+     {
+      "fault": "slip",
+      "at": 71.42,
+      "part": "part_6",
+      "mattered": true,
+      "noticed": true,
+      "fixed": false
+     },
+     {
+      "fault": "slip",
+      "at": 83.5,
+      "part": "part_3",
+      "mattered": true,
+      "noticed": true,
+      "fixed": false
+     },
+     {
+      "fault": "slip",
+      "at": 93.41,
+      "part": "part_3",
+      "mattered": true,
+      "noticed": true,
+      "fixed": false
+     },
+     {
+      "fault": "slip",
+      "at": 101.26,
+      "part": "part_3",
+      "mattered": true,
+      "noticed": true,
+      "fixed": false
+     },
+     {
+      "fault": "slip",
+      "at": 106.88,
+      "part": "part_1",
+      "mattered": true,
+      "noticed": true,
+      "fixed": false
+     },
+     {
+      "fault": "slip",
+      "at": 127.26,
+      "part": "part_1",
+      "mattered": true,
+      "noticed": true,
+      "fixed": false
+     },
+     {
+      "fault": "slip",
+      "at": 135.78,
+      "part": "part_0",
+      "mattered": true,
+      "noticed": true,
+      "fixed": false
+     },
+     {
+      "fault": "slip",
+      "at": 146.44,
+      "part": "part_1",
+      "mattered": true,
+      "noticed": true,
+      "fixed": false
+     }
+    ],
+    "ok": false,
+    "summary": "Moved 3 to bin A. Inspected 6; damaged: none. Failed: green cylinder (unreachable), green cube (unreachable). Lost from view: green cylinder, blue cylinder, red cylinder.",
+    "refused": false,
+    "parts": [
+     {
+      "id": "p1",
+      "color": "green",
+      "shape": "cylinder",
+      "status": "failed",
+      "defect": "not inspected",
+      "note": "unreachable"
+     },
+     {
+      "id": "p2",
+      "color": "green",
+      "shape": "cube",
+      "status": "failed",
+      "defect": "not inspected",
+      "note": "unreachable"
+     },
+     {
+      "id": "p3",
+      "color": "green",
+      "shape": "cylinder",
+      "status": "lost",
+      "defect": "none",
+      "note": "dropped"
+     },
+     {
+      "id": "p4",
+      "color": "blue",
+      "shape": "cylinder",
+      "status": "done",
+      "defect": "none",
+      "bin": "A"
+     },
+     {
+      "id": "p5",
+      "color": "green",
+      "shape": "cylinder",
+      "status": "done",
+      "defect": "none",
+      "bin": "A"
+     },
+     {
+      "id": "p6",
+      "color": "blue",
+      "shape": "cylinder",
+      "status": "lost",
+      "defect": "none",
+      "note": "no longer in view"
+     },
+     {
+      "id": "p7",
+      "color": "red",
+      "shape": "cylinder",
+      "status": "lost",
+      "defect": "none",
+      "note": "dropped"
+     },
+     {
+      "id": "p8",
+      "color": "green",
+      "shape": "cylinder",
+      "status": "done",
+      "defect": "none",
+      "bin": "A"
+     }
+    ],
+    "steps": 85,
+    "seconds": 150.3,
+    "thinking_seconds": 0.0,
+    "tokens": {},
+    "tally": {
+     "parts_seen": 8,
+     "in_bins": {
+      "A": 3
+     },
+     "failed": 2,
+     "lost": 3
+    }
+   },
+   {
+    "instruction": "good red parts go to bin A, anything damaged goes to reject",
+    "number": 6,
+    "seed": 18005,
+    "right": false,
+    "problems": [
+     "red cube (good) is in no bin, not A"
+    ],
+    "faults": [
+     {
+      "fault": "slip",
+      "at": 43.73,
+      "part": "part_6",
+      "mattered": true,
+      "noticed": true,
+      "fixed": true
+     },
+     {
+      "fault": "slip",
+      "at": 50.21,
+      "part": "part_3",
+      "mattered": true,
+      "noticed": true,
+      "fixed": false
+     },
+     {
+      "fault": "slip",
+      "at": 92.87,
+      "part": "part_1",
+      "mattered": true,
+      "noticed": true,
+      "fixed": true
+     }
+    ],
+    "ok": false,
+    "summary": "Moved 5 to bin A. Inspected 8; damaged: none. Left 2 in place. Failed: red cube (unreachable).",
+    "refused": false,
+    "parts": [
+     {
+      "id": "p1",
+      "color": "red",
+      "shape": "cube",
+      "status": "failed",
+      "defect": "none",
+      "note": "unreachable"
+     },
+     {
+      "id": "p2",
+      "color": "red",
+      "shape": "cube",
+      "status": "done",
+      "defect": "none",
+      "bin": "A"
+     },
+     {
+      "id": "p3",
+      "color": "red",
+      "shape": "cylinder",
+      "status": "done",
+      "defect": "none",
+      "bin": "A"
+     },
+     {
+      "id": "p4",
+      "color": "blue",
+      "shape": "cylinder",
+      "status": "skipped",
+      "defect": "none",
+      "note": "not asked for"
+     },
+     {
+      "id": "p5",
+      "color": "red",
+      "shape": "cube",
+      "status": "done",
+      "defect": "none",
+      "bin": "A"
+     },
+     {
+      "id": "p6",
+      "color": "red",
+      "shape": "cube",
+      "status": "done",
+      "defect": "none",
+      "bin": "A"
+     },
+     {
+      "id": "p7",
+      "color": "red",
+      "shape": "cube",
+      "status": "done",
+      "defect": "none",
+      "bin": "A"
+     },
+     {
+      "id": "p8",
+      "color": "blue",
+      "shape": "cube",
+      "status": "skipped",
+      "defect": "none",
+      "note": "not asked for"
+     }
+    ],
+    "steps": 55,
+    "seconds": 115.8,
+    "thinking_seconds": 0.0,
+    "tokens": {},
+    "tally": {
+     "parts_seen": 8,
+     "in_bins": {
+      "A": 5
+     },
+     "failed": 1,
+     "skipped": 2
+    }
+   },
+   {
+    "instruction": "good blue circles to B, damaged anything to reject, leave green parts",
+    "number": 7,
+    "seed": 18006,
+    "right": true,
+    "problems": [],
+    "faults": [
+     {
+      "fault": "slip",
+      "at": 14.14,
+      "part": "part_0",
+      "mattered": true,
+      "noticed": true,
+      "fixed": true
+     }
+    ],
+    "ok": true,
+    "summary": "Moved 1 to reject. Inspected 4; damaged: red cube (crack). Left 7 in place.",
+    "refused": false,
+    "parts": [
+     {
+      "id": "p1",
+      "color": "red",
+      "shape": "cube",
+      "status": "done",
+      "defect": "crack",
+      "bin": "reject"
+     },
+     {
+      "id": "p2",
+      "color": "red",
+      "shape": "cylinder",
+      "status": "skipped",
+      "defect": "none",
+      "note": "not asked for"
+     },
+     {
+      "id": "p3",
+      "color": "red",
+      "shape": "cube",
+      "status": "skipped",
+      "defect": "none",
+      "note": "not asked for"
+     },
+     {
+      "id": "p4",
+      "color": "green",
+      "shape": "cylinder",
+      "status": "skipped",
+      "defect": "not inspected",
+      "note": "asked to leave it"
+     },
+     {
+      "id": "p5",
+      "color": "green",
+      "shape": "cube",
+      "status": "skipped",
+      "defect": "not inspected",
+      "note": "asked to leave it"
+     },
+     {
+      "id": "p6",
+      "color": "green",
+      "shape": "cylinder",
+      "status": "skipped",
+      "defect": "not inspected",
+      "note": "asked to leave it"
+     },
+     {
+      "id": "p7",
+      "color": "green",
+      "shape": "cube",
+      "status": "skipped",
+      "defect": "not inspected",
+      "note": "asked to leave it"
+     },
+     {
+      "id": "p8",
+      "color": "red",
+      "shape": "cylinder",
+      "status": "skipped",
+      "defect": "none",
+      "note": "not asked for"
+     }
+    ],
+    "steps": 154,
+    "seconds": 135.4,
+    "thinking_seconds": 0.0,
+    "tokens": {},
+    "tally": {
+     "parts_seen": 8,
+     "in_bins": {
+      "reject": 1
+     },
+     "skipped": 7
+    }
+   },
+   {
+    "instruction": "inspect everything; the damaged cubes go to reject and the rest stays here",
+    "number": 8,
+    "seed": 18007,
+    "right": true,
+    "problems": [],
+    "faults": [
+     {
+      "fault": "slip",
+      "at": 16.88,
+      "part": "part_3",
+      "mattered": true,
+      "noticed": true,
+      "fixed": true
+     }
+    ],
+    "ok": true,
+    "summary": "Moved 1 to reject. Inspected 8; damaged: blue cube (chip). Left 7 in place.",
+    "refused": false,
+    "parts": [
+     {
+      "id": "p1",
+      "color": "red",
+      "shape": "cube",
+      "status": "skipped",
+      "defect": "none",
+      "note": "only to be inspected"
+     },
+     {
+      "id": "p2",
+      "color": "red",
+      "shape": "cube",
+      "status": "skipped",
+      "defect": "none",
+      "note": "only to be inspected"
+     },
+     {
+      "id": "p3",
+      "color": "blue",
+      "shape": "cylinder",
+      "status": "skipped",
+      "defect": "none",
+      "note": "only to be inspected"
+     },
+     {
+      "id": "p4",
+      "color": "blue",
+      "shape": "cube",
+      "status": "done",
+      "defect": "chip",
+      "bin": "reject"
+     },
+     {
+      "id": "p5",
+      "color": "green",
+      "shape": "cube",
+      "status": "skipped",
+      "defect": "none",
+      "note": "only to be inspected"
+     },
+     {
+      "id": "p6",
+      "color": "blue",
+      "shape": "cylinder",
+      "status": "skipped",
+      "defect": "none",
+      "note": "only to be inspected"
+     },
+     {
+      "id": "p7",
+      "color": "green",
+      "shape": "cube",
+      "status": "skipped",
+      "defect": "none",
+      "note": "only to be inspected"
+     },
+     {
+      "id": "p8",
+      "color": "red",
+      "shape": "cylinder",
+      "status": "skipped",
+      "defect": "none",
+      "note": "only to be inspected"
+     }
+    ],
+    "steps": 95,
+    "seconds": 105.7,
+    "thinking_seconds": 0.0,
+    "tokens": {},
+    "tally": {
+     "parts_seen": 8,
+     "in_bins": {
+      "reject": 1
+     },
+     "skipped": 7
+    }
+   },
+   {
+    "instruction": "move two red parts to A, then all blue ones to B",
+    "number": 9,
+    "seed": 18008,
+    "right": true,
+    "problems": [],
+    "faults": [
+     {
+      "fault": "slip",
+      "at": 7.64,
+      "part": "part_1",
+      "mattered": true,
+      "noticed": true,
+      "fixed": true
+     },
+     {
+      "fault": "slip",
+      "at": 13.92,
+      "part": "part_4",
+      "mattered": true,
+      "noticed": true,
+      "fixed": false
+     },
+     {
+      "fault": "slip",
+      "at": 20.4,
+      "part": "part_3",
+      "mattered": true,
+      "noticed": true,
+      "fixed": false
+     },
+     {
+      "fault": "slip",
+      "at": 41.58,
+      "part": "part_2",
+      "mattered": true,
+      "noticed": true,
+      "fixed": true
+     },
+     {
+      "fault": "slip",
+      "at": 48.43,
+      "part": "part_0",
+      "mattered": true,
+      "noticed": true,
+      "fixed": true
+     },
+     {
+      "fault": "slip",
+      "at": 65.32,
+      "part": "part_2",
+      "mattered": true,
+      "noticed": true,
+      "fixed": true
+     }
+    ],
+    "ok": true,
+    "summary": "Moved 2 to bin A, 3 to bin B. Left 3 in place.",
+    "refused": false,
+    "parts": [
+     {
+      "id": "p1",
+      "color": "red",
+      "shape": "cube",
+      "status": "skipped",
+      "defect": "not inspected",
+      "note": "not asked for"
+     },
+     {
+      "id": "p2",
+      "color": "red",
+      "shape": "cylinder",
+      "status": "done",
+      "defect": "not inspected",
+      "bin": "A"
+     },
+     {
+      "id": "p3",
+      "color": "blue",
+      "shape": "cube",
+      "status": "done",
+      "defect": "not inspected",
+      "bin": "B"
      },
      {
       "id": "p4",
@@ -939,63 +1040,71 @@
      {
       "id": "p5",
       "color": "red",
-      "shape": "cube",
+      "shape": "cylinder",
+      "status": "skipped",
+      "defect": "not inspected",
+      "note": "not asked for"
+     },
+     {
+      "id": "p6",
+      "color": "red",
+      "shape": "cylinder",
       "status": "done",
       "defect": "not inspected",
       "bin": "A"
      },
      {
-      "id": "p6",
-      "color": "green",
-      "shape": "cylinder",
-      "status": "skipped",
-      "defect": "not inspected",
-      "note": "not asked for"
-     },
-     {
       "id": "p7",
-      "color": "blue",
-      "shape": "cylinder",
-      "status": "done",
-      "defect": "not inspected",
-      "bin": "B"
-     },
-     {
-      "id": "p8",
       "color": "red",
       "shape": "cube",
       "status": "skipped",
       "defect": "not inspected",
       "note": "not asked for"
+     },
+     {
+      "id": "p8",
+      "color": "blue",
+      "shape": "cube",
+      "status": "done",
+      "defect": "not inspected",
+      "bin": "B"
      }
     ],
     "steps": 53,
-    "seconds": 86.5,
+    "seconds": 86.9,
     "thinking_seconds": 0.0,
     "tokens": {},
     "tally": {
      "parts_seen": 8,
      "in_bins": {
       "A": 2,
-      "B": 2
+      "B": 3
      },
-     "skipped": 4
+     "skipped": 3
     }
    },
    {
     "instruction": "put one green part in B, then three blue parts in A",
     "number": 10,
-    "seed": 17009,
+    "seed": 18009,
     "right": true,
     "problems": [],
     "faults": [
      {
       "fault": "slip",
-      "at": 39.9,
-      "part": "part_6",
+      "at": 55.28,
+      "part": "part_1",
       "mattered": true,
       "noticed": true,
-      "fixed": false
+      "fixed": true
+     },
+     {
+      "fault": "slip",
+      "at": 62.01,
+      "part": "part_1",
+      "mattered": true,
+      "noticed": true,
+      "fixed": true
      }
     ],
     "ok": true,
@@ -1004,27 +1113,27 @@
     "parts": [
      {
       "id": "p1",
-      "color": "green",
-      "shape": "cube",
-      "status": "done",
+      "color": "red",
+      "shape": "cylinder",
+      "status": "skipped",
       "defect": "not inspected",
-      "bin": "B"
+      "note": "not asked for"
      },
      {
       "id": "p2",
       "color": "blue",
       "shape": "cylinder",
-      "status": "skipped",
+      "status": "done",
       "defect": "not inspected",
-      "note": "not asked for"
+      "bin": "A"
      },
      {
       "id": "p3",
       "color": "blue",
-      "shape": "cylinder",
-      "status": "skipped",
+      "shape": "cube",
+      "status": "done",
       "defect": "not inspected",
-      "note": "not asked for"
+      "bin": "A"
      },
      {
       "id": "p4",
@@ -1036,46 +1145,46 @@
      },
      {
       "id": "p5",
-      "color": "blue",
+      "color": "red",
       "shape": "cylinder",
-      "status": "done",
+      "status": "skipped",
       "defect": "not inspected",
-      "bin": "A"
+      "note": "not asked for"
      },
      {
       "id": "p6",
-      "color": "blue",
-      "shape": "cylinder",
-      "status": "done",
-      "defect": "not inspected",
-      "bin": "A"
-     },
-     {
-      "id": "p7",
-      "color": "blue",
+      "color": "red",
       "shape": "cube",
       "status": "skipped",
       "defect": "not inspected",
       "note": "not asked for"
      },
      {
+      "id": "p7",
+      "color": "green",
+      "shape": "cylinder",
+      "status": "done",
+      "defect": "not inspected",
+      "bin": "B"
+     },
+     {
       "id": "p8",
-      "color": "blue",
+      "color": "red",
       "shape": "cube",
       "status": "skipped",
       "defect": "not inspected",
       "note": "not asked for"
      }
     ],
-    "steps": 26,
-    "seconds": 55.6,
+    "steps": 68,
+    "seconds": 89.6,
     "thinking_seconds": 0.0,
     "tokens": {},
     "tally": {
      "parts_seen": 8,
      "in_bins": {
-      "B": 1,
-      "A": 3
+      "A": 3,
+      "B": 1
      },
      "skipped": 4
     }
@@ -1085,7 +1194,7 @@
  {
   "what": "chaos",
   "kind": "offline_knocked_50",
-  "scenes": "known",
+  "scenes": "earlier",
   "right": 10,
   "of": 10,
   "faults": {
@@ -2120,7 +2229,7 @@
  {
   "what": "chaos",
   "kind": "offline_blocked_50",
-  "scenes": "known",
+  "scenes": "earlier",
   "right": 10,
   "of": 10,
   "faults": {
@@ -3229,7 +3338,7 @@
  {
   "what": "chaos",
   "kind": "offline_unclear_50",
-  "scenes": "known",
+  "scenes": "earlier",
   "right": 10,
   "of": 10,
   "faults": {
@@ -4293,7 +4402,7 @@
  {
   "what": "chaos",
   "kind": "offline_bumped_50",
-  "scenes": "known",
+  "scenes": "earlier",
   "right": 10,
   "of": 10,
   "faults": {
@@ -5509,7 +5618,7 @@
  {
   "what": "chaos",
   "kind": "offline_belt_50",
-  "scenes": "known",
+  "scenes": "earlier",
   "right": 10,
   "of": 10,
   "faults": {

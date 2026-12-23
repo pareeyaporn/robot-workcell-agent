@@ -3,7 +3,7 @@
  "kind": "ai_mixed_25",
  "first_seed": 16100,
  "model": "claude-sonnet-5-5",
- "right": 19,
+ "right": 18,
  "of": 20,
  "cost_dollars": 1.1126,
  "jobs": [
@@ -1256,8 +1256,10 @@
    "instruction": "put one green part in B, then three blue parts in A",
    "number": 10,
    "seed": 16109,
-   "right": true,
-   "problems": [],
+   "right": false,
+   "problems": [
+    "moved blue parts before the green ones were done"
+   ],
    "faults": [
     {
      "fault": "bumped",
@@ -1274,7 +1276,7 @@
      ],
      "mattered": true,
      "noticed": true,
-     "fixed": true
+     "fixed": false
     },
     {
      "fault": "slip",
@@ -1299,7 +1301,7 @@
      "until": 46.28,
      "mattered": false,
      "noticed": false,
-     "fixed": true
+     "fixed": false
     },
     {
      "fault": "blocked",
@@ -1308,7 +1310,7 @@
      "until": 60.47,
      "mattered": false,
      "noticed": false,
-     "fixed": true
+     "fixed": false
     },
     {
      "fault": "unclear",
@@ -1317,7 +1319,7 @@
      "until": 61.4,
      "mattered": false,
      "noticed": false,
-     "fixed": true
+     "fixed": false
     },
     {
      "fault": "slip",
@@ -1342,7 +1344,7 @@
      "until": 101.89,
      "mattered": false,
      "noticed": false,
-     "fixed": true
+     "fixed": false
     },
     {
      "fault": "knocked",
@@ -2979,7 +2981,7 @@
    "happened": 12,
    "mattered": 12,
    "noticed": 12,
-   "fixed": 9
+   "fixed": 8
   },
   "belt": {
    "happened": 22,
