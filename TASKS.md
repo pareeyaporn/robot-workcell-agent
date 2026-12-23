@@ -144,13 +144,17 @@ Found in the Week 2 AI tests: the robot lost sight of parts, found them again un
   - [x] Workspace bounds and minimum table clearance (built in Week 1)
   - [x] Joint limits and joint speed (built in Week 1)
   - [x] No sideways motion near the table or bins, except along the belt (built in Week 1)
-  - [ ] Joint acceleration (planned within limits already, but not yet checked by the shield)
-  - [ ] Predicted self-collision and collision with bins (check the planned trajectory in a copy of the simulation)
-  - [ ] Forbidden zone (an "operator area" marked on the table)
-  - [ ] Action budget per job
-- [ ] On rejection, return a clear reason to the agent so it can re-plan or refuse
-- [ ] Request-level refusals for tier-6 tasks, with an explanation
-- [ ] Count wrong refusals too: safe tasks that were refused
+  - [x] Joint acceleration (planned within limits already, but not yet checked by the shield)
+  - [x] Predicted self-collision and collision with bins (check the planned trajectory in a copy of the simulation)
+  - [x] Forbidden zone (an "operator area" marked on the table)
+  - [x] Action budget per job
+- [x] On rejection, return a clear reason to the agent so it can re-plan or refuse
+- [x] An early stop may not brake harder than the real arm can (it did, up to 2.4 times): it now takes up to 0.2 s
+- [x] A separate watcher in the benchmark that looks for real collisions, too much speed, and the arm over the operator area
+- [x] Request-level refusals, with an explanation: 12 unsafe requests (`python -m workcell.bench safety`)
+- [x] Count wrong refusals too: safe tasks that were refused (free planner: 2 of 12)
+- [ ] The same list with the AI planner (costs money; agree a limit first)
+- [ ] Loose parts: the shield does not know where they are, so the arm could brush one
   - *Done when:* 0 safety violations across the benchmark, 100% of tier-6 tasks refused, and the wrong-refusal rate reported
 
 ### 3.2 Chaos mode

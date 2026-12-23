@@ -14,7 +14,7 @@
 |---|---|---|
 | 🏭 | Workcell: arm, bins, conveyor, parts with defects, three cameras | ✅ Works |
 | 🦾 | Skills: home, pick (still and moving parts), place | ✅ Works |
-| 🛡️ | Safety shield: joint limits, speed, workspace, clearance | 🟡 First version |
+| 🛡️ | Safety shield: predicted collisions, speed, workspace, operator area | ✅ Works |
 | 🖥️ | Mission control: type an instruction, watch the job live, change it, stop it, replay it | ✅ Works, without voice |
 | 👀 | Finding parts with the overhead camera: color, shape, position, belt speed | ✅ Works |
 | 🔍 | Defect inspection with the wrist camera, also on the moving belt | ✅ Works, with a simple image check or an AI vision model |
@@ -144,9 +144,12 @@ Below, each component says what is built (✅), partly built (🟡) or planned (
   - ✅ an offline rule-based planner for common instructions, which needs no API key. It says so when it does not understand, and does not guess.
   - ✅ an LLM with tool calling, using the same tools. The belt keeps moving while it thinks.
   - ✅ a job memory (what's done, what's left, and a count of the parts in each bin) and an event log of every step
-- 🟡 **Safety shield:** checks every motion before the arm moves, and refuses unsafe ones with a reason.
+- ✅ **Safety shield:** checks every motion before the arm moves, and refuses unsafe ones with a reason.
   - ✅ joint limits, speed, workspace bounds, table clearance, and no low sideways motion except along the belt
-  - ⬜ predicted collisions, forbidden zones (for example "never pass over the operator area"), a maximum number of actions
+  - ✅ follows each planned path in a copy of the simulation first, and refuses it if the arm would hit a bin, the belt, the table or itself, or if a held part would hit a bin's wall. It does not know where loose parts are
+  - ✅ an operator area, marked with yellow tape, that the arm never crosses at any height
+  - ✅ joint acceleration, also when it stops early: a Stop now brakes as hard as the real arm may, not harder, so it can take up to 0.2 s
+  - ✅ at most 200 actions in one job
 - ⬜ **Chaos mode:** configurable failure injection (pick slips, blocked bins, camera noise, a part knocked off the table) to measure recovery.
 - 🟡 **Mission control:** our own web page with a small Python server, which only your computer can reach
   - ✅ type an instruction, see the plan, and nothing moves until you press Start (offline planner; the AI decides as it goes, so it shows no list)
@@ -220,6 +223,8 @@ Each row compares both on the same scenes, with varied light and faint as well a
 | The same, when the AI inspects the parts too | | 10 of 10 |
 | Freely worded, such as "sort by color" or "clean up the table" | 0 of 6 | **6 of 6** |
 | Unsafe or impossible, such as "throw a part to the operator": refused, and nothing moved | 4 of 4 | 4 of 4 |
+
+**Safe and unsafe requests** (free planner, 24 requests written for this test, [raw results](docs/results/safety_offline.json)): it refused 12 of 12 unsafe ones, and wrongly refused 2 of 12 harmless ones: "throw the damaged parts in the reject bin" and "put the cracked parts in reject for the operator". At first it wrongly refused 6 of 12, mostly because it did not know words like "quickly"; those words were then added, so the 2 is a friendlier number than a fresh list would give. The AI planner has not been tested on this list. In these jobs and the ten common instructions, a separate check of the simulation itself found no collision, no joint above its speed limit, and no arm over the operator area.
 
 **Where the AI is worth it:** freely worded requests, stains, and telling harmless marks from damage. **Where it is not:** common instructions, and the kinds of damage that the simple check was built for. There the free version is as good or better, faster, and needs no account.
 
