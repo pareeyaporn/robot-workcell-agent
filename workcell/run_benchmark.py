@@ -8,6 +8,9 @@ python -m workcell.run_benchmark --planner ai --model claude-sonnet-5-6 --budget
 Every task is saved when it is done. Run the same command again to go on after a break: tasks
 that are already in the folder are not repeated.
 
+If the AI cannot be reached, or its credit runs out, the run stops. That task is not scored, only
+its cost is kept, and it runs again the next time.
+
 Nobody answers the robot's questions here. After a question, it goes on with its best guess, or
 the job ends there if asking was the right thing to do.
 
@@ -230,7 +233,13 @@ def _work(number: int, kind: str, model: str | None, chaos: float, folder: Path)
     planner = make_planner(kind, model)
     job = run_task(TASKS[number - 1], planner, chaos, folder)
     job["cost_dollars"] = round(cost(planner.model, job["tokens"]), 5) if kind == "ai" else 0.0
-    (folder / f"task_{number:03}.json").write_text(json.dumps(job, indent=1) + "\n")
+    job["cut_off"] = getattr(planner, "cut_off", False)
+    if job["cut_off"]:
+        with (folder / "cut_off.jsonl").open("a") as lines:
+            lines.write(json.dumps({k: job[k] for k in (
+                "number", "summary", "cost_dollars")}) + "\n")
+    else:
+        (folder / f"task_{number:03}.json").write_text(json.dumps(job, indent=1) + "\n")
     return job
 
 
@@ -318,29 +327,42 @@ def main(arguments: list[str] | None = None) -> int:
     if done:
         print(f"{len(done)} tasks were done before")
 
-    def spent() -> float:
-        return sum(job["cost_dollars"] for job in done.values())
+    cut_off = folder / "cut_off.jsonl"
+    wasted = [json.loads(line)["cost_dollars"] for line in
+              (cut_off.read_text().splitlines() if cut_off.exists() else [])]
 
-    # Each task has a process of its own, started from scratch, so that none affects another.
+    def spent() -> float:
+        return sum(job["cost_dollars"] for job in done.values()) + sum(wasted)
+
+    unreachable = False
     with ProcessPoolExecutor(args.jobs, multiprocessing.get_context("spawn")) as pool:
         running: set = set()
         while left or running:
-            while left and len(running) < args.jobs and (
+            while left and not unreachable and len(running) < args.jobs and (
                     args.planner == "offline" or spent() < args.budget):
                 running.add(pool.submit(_work, left.pop(0), args.planner, args.model, args.chaos,
                                         folder))
+            if not running and unreachable:
+                print(f"stopped: the AI cannot be used now, {len(left)} other tasks left")
+                break
             if not running:
                 print(f"stopped: the budget of ${args.budget:.2f} is spent, {len(left)} tasks left")
                 break
             finished, running = wait(running, return_when=FIRST_COMPLETED)
             for job in (future.result() for future in finished):
+                if job["cut_off"]:
+                    unreachable = True
+                    wasted.append(job["cost_dollars"])
+                    print(f"not scored: {job['number']} {job['summary']}", flush=True)
+                    continue
                 done[job["number"]] = job
                 print(f"{'ok  ' if job['right'] else 'FAIL'} {job['number']:3} "
                       f"{job['instruction']}\n         {job['summary']}"
                       + "".join(f"\n         - {p}" for p in job["problems"]), flush=True)
     jobs = [done[n] for n in sorted(done)]
     report = {"what": "benchmark", "planner": args.planner, "model": args.model,
-              "chaos": args.chaos, "scores": summarize(jobs), "jobs": jobs}
+              "chaos": args.chaos, "scores": summarize(jobs),
+              "cost_with_cut_off_tasks": round(spent(), 4), "jobs": jobs}
     path = args.out / f"benchmark_{name}.json"
     path.write_text(json.dumps(report, indent=1) + "\n")
     print(show(report) + f"\nsaved {path}")

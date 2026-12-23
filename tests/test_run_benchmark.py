@@ -134,7 +134,8 @@ def _fake(number, kind, model, chaos, folder):
            "problems": [], "to_move": 1, "moved_right": 1, "summary": "", "refused": False,
            "damage": {"found": 0, "missed": 0, "false_alarms": 0}, "safety": [], "faults": [],
            "steps": 1, "seconds": 60.0, "thinking_seconds": 0.0, "wall_seconds": 1.0,
-           "cost_dollars": 0.4}
+           "cost_dollars": 0.4,
+           "cut_off": False}
     (folder / f"task_{number:03}.json").write_text(json.dumps(job))
     return job
 
@@ -170,3 +171,39 @@ def test_it_stops_at_the_budget_and_goes_on_later(tmp_path, monkeypatch, capsys)
     saved = json.loads((tmp_path / "benchmark_m.json").read_text())
     assert saved["scores"]["right"] == 4 and saved["scores"]["cost_dollars"] == 1.6
     assert saved["scores"]["parts_per_minute"] == 1.0
+
+
+def test_a_task_that_lost_the_ai_is_not_scored_but_its_cost_counts(tmp_path, monkeypatch, capsys):
+    from workcell import ai_planner
+
+    class Gone:
+        """Costs something, and then cannot be reached."""
+
+        name, model, thinking_seconds = "ai", "claude-opus-5-6", 0.0
+
+        def __init__(self, model=None):
+            self.tokens, self.cut_off = {"output": 10_000}, False
+
+        def run(self, instruction, toolbox):
+            self.cut_off = True
+            return "the AI could not be reached"
+
+    monkeypatch.setattr(ai_planner, "AIPlanner", Gone)
+    monkeypatch.setattr(run_benchmark, "TASKS", [task("", "red -> A")])
+    job = run_benchmark._work(1, "ai", "claude-opus-5-6", 0.0, tmp_path)
+    assert job["cut_off"] and job["cost_dollars"] == 0.2
+    assert not (tmp_path / "task_001.json").exists()
+    assert json.loads((tmp_path / "cut_off.jsonl").read_text())["cost_dollars"] == 0.2
+
+
+def test_it_stops_when_the_ai_cannot_be_reached(tmp_path, monkeypatch, capsys):
+    class Lost(Here):
+        def submit(self, work, *args):
+            future = super().submit(work, *args)
+            future.result()["cut_off"] = True
+            return future
+
+    monkeypatch.setattr(run_benchmark, "ProcessPoolExecutor", Lost)
+    main(["--planner", "ai", "--model", "m", "--only", "1", "2", "3", "--out", str(tmp_path)])
+    said = capsys.readouterr().out
+    assert "not scored: 1" in said and "the AI cannot be used now, 2 other tasks left" in said

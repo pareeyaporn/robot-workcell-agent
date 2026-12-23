@@ -112,10 +112,11 @@ class AIPlanner:
         self._client = client or ai.make_client()
         self.thinking_seconds = 0.0
         self.tokens: dict[str, int] = {}
+        self.cut_off = False  # whether the AI could not be reached, which says nothing about it
 
     def run(self, instruction: str, toolbox: Toolbox) -> str | None:
         """Returns None when the model finished the job, or what stopped it."""
-        self.thinking_seconds, self.tokens = 0.0, {}
+        self.thinking_seconds, self.tokens, self.cut_off = 0.0, {}, False
         plan = "\n".join(f"- {step}" for step in self.agreed)
         messages: list[dict] = [{"role": "user", "content": instruction + (
             f"\n\nBefore the start, you showed the operator this plan, and they agreed to it. Keep "
@@ -125,6 +126,7 @@ class AIPlanner:
             try:
                 response = self._think(messages, toolbox)
             except ai.AIError as error:
+                self.cut_off = True
                 return str(error)
             # The whole reply goes back unchanged: it can hold thinking blocks that must stay.
             messages.append({"role": "assistant", "content": response.content})
