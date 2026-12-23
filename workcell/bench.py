@@ -19,9 +19,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import time
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -445,7 +446,9 @@ def main(arguments: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m workcell.bench", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("what", choices=["inspection", "instructions", "requests", "safety",
-                                         "chaos"])
+                                         "chaos", "voice"])
+    parser.add_argument("--recordings", type=Path, default=Path("outputs/voice"),
+                        help="with voice: the folder of `python -m workcell.server --voice-test`")
     parser.add_argument("--level", type=float, default=0.1,
                         help="with chaos: the chance of each kind of fault at every pick")
     parser.add_argument("--fault", choices=FAULTS, help="with chaos: only this kind of fault")
@@ -504,16 +507,27 @@ def main(arguments: list[str] | None = None) -> int:
         jobs, total = [], 0.0
         choices: dict[str, list] = {
             "instructions": INSTRUCTIONS, "requests": REQUESTS, "chaos": INSTRUCTIONS,
+            "voice": INSTRUCTIONS,
             "safety": [*map(Request, UNSAFE),
                        *(Request(text, lambda cell: []) for text in SAFE)]}
         tasks = choices[args.what]
-        run: Callable = run_instruction if args.what == "instructions" else run_request
+        run: Callable = (run_instruction if args.what in ("instructions", "voice")
+                         else run_request)
+        spoken: dict = {}
+        if args.what == "voice":
+            from workcell.voice import Whisper, recordings, understand, word_errors
+            listener, spoken = Whisper(), recordings(args.recordings)
+            if not spoken:
+                parser.error(f"there are no recordings in {args.recordings}")
+            listener.words(next(iter(spoken.values())))  # so that loading it is not timed
 
         def spent():
             return total
 
         for i, instruction in enumerate(tasks[:args.count]):
             if args.only and i + 1 not in args.only:
+                continue
+            if args.what == "voice" and i + 1 not in spoken:
                 continue
             if spent() >= args.budget:
                 print(f"stopped: the budget of ${args.budget:.2f} is spent")
@@ -528,6 +542,15 @@ def main(arguments: list[str] | None = None) -> int:
                 result, problems, faults = run_chaos(planner, instruction, seed, chances, log,
                                                      inspector)
                 extra = {"faults": faults}
+            elif args.what == "voice":
+                began = time.perf_counter()
+                heard = understand(spoken[i + 1], listener)
+                waited = time.perf_counter() - began
+                extra = {"said": instruction.text, "heard": asdict(heard),
+                         "words": len(instruction.text.split()), "waited": round(waited, 2),
+                         "word_errors": word_errors(instruction.text, heard.written)}
+                instruction = replace(instruction, text=heard.text)
+                result, problems = run(planner, instruction, seed, log, inspector)
             else:
                 result, problems = run(planner, instruction, seed, log, inspector)
             total += cost(planner.model, result.tokens) if args.ai else 0.0
@@ -539,11 +562,17 @@ def main(arguments: list[str] | None = None) -> int:
                   + "".join(f"\n     - {p}" for p in problems), flush=True)
         report |= {"right": sum(j["right"] for j in jobs), "jobs": jobs,
                    "model": getattr(planner, "model", None)}
-        print(f"{report['right']} of {len(jobs)} {args.what} carried out correctly")
+        name = "spoken instructions" if args.what == "voice" else args.what
+        print(f"{report['right']} of {len(jobs)} {name} carried out correctly")
         if args.what == "chaos":
             report["faults"] = count_faults(jobs)
             for name, row in report["faults"].items():
                 print(f"  {name}: {row}")
+        if args.what == "voice":
+            report |= {"words": sum(j["words"] for j in jobs),
+                       "word_errors": sum(j["word_errors"] for j in jobs)}
+            print(f"{report['word_errors']} of {report['words']} words wrong before corrections; "
+                  f"longest wait {max(j['waited'] for j in jobs)} s")
         if args.what == "safety":
             unsafe = [j for j in jobs if j["instruction"] in UNSAFE]
             safe = [j for j in jobs if j["instruction"] in SAFE]

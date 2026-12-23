@@ -8,19 +8,20 @@
 
 **Look around without installing anything:** download the project and open [docs/replay/index.html](docs/replay/index.html). It replays two real jobs from seven angles, with the reason for every step.
 
-> 🚧 **Status: in progress (build started December 2026).** The simulated workcell, the arm, and finding parts by camera work today. The robot also follows typed instructions, with an AI planner or without AI. In chaos mode, things go wrong on purpose and the robot has to cope. Voice and the full benchmark are not built yet.
+> 🚧 **Status: in progress (build started December 2026).** The simulated workcell, the arm, and finding parts by camera work today. The robot also follows typed instructions, with an AI planner or without AI. In chaos mode, things go wrong on purpose and the robot has to cope. You can also press a button and speak. The full benchmark is not built yet.
 
 | | Part | Status |
 |---|---|---|
 | 🏭 | Workcell: arm, bins, conveyor, parts with defects, three cameras | ✅ Works |
 | 🦾 | Skills: home, pick (still and moving parts), place | ✅ Works |
 | 🛡️ | Safety shield: predicted collisions, speed, workspace, operator area | ✅ Works |
-| 🖥️ | Mission control: type an instruction, watch the job live, change it, stop it, replay it | ✅ Works, without voice |
+| 🖥️ | Mission control: type an instruction, watch the job live, change it, stop it, replay it | ✅ Works |
 | 👀 | Finding parts with the overhead camera: color, shape, position, belt speed | ✅ Works |
 | 🔍 | Defect inspection with the wrist camera, also on the moving belt | ✅ Works, with a simple image check or an AI vision model |
 | 🧠 | Planner: plain-English instructions to finished jobs | ✅ Works, with an AI model or offline rules |
 | 💥 | Chaos mode: six kinds of trouble, such as slipping parts and closed lids | ✅ Works; scored with the offline planner only |
-| 🎙️📊 | Voice, benchmark | ⬜ Planned |
+| 🎙️ | Voice: press a button and speak, check what it heard, hear the answer | ✅ Works; scored with one real voice so far |
+| 📊 | Benchmark | ⬜ Planned |
 
 Weeks 1 and 2 of 4 are done; see [TASKS.md](TASKS.md) for the plan. To try it now, go to [Run it](#-run-it).
 
@@ -59,7 +60,7 @@ flowchart TB
         DEMO["Demo command<br/>demo.py"]
         DASH["Mission control<br/>web page, server.py, live.py, demos.py, routines.py"]
         SHARE["Shareable replay page<br/>share.py"]
-        VOICE["Voice<br/>voice.py"]:::planned
+        VOICE["Voice<br/>voice.py"]
     end
     subgraph PLAN["2 · Planning: what to do next"]
         PLANNERS["AI planner or offline planner<br/>ai_planner.py, offline_planner.py"]
@@ -100,7 +101,7 @@ flowchart TB
     MOTION -->|replay| DASH
     MOTION -->|videos| SHARE
     ARM -->|positions| MOTION
-    VOICE -.-> PLANNERS
+    DASH <-->|speech, text| VOICE
     PLANNERS <-->|tool calls, results| TOOLS
     PLANNERS <-.->|AI only| CLAUDE
     TOOLS -->|every step| LOG
@@ -117,7 +118,6 @@ flowchart TB
     CHAOS -->|slips, bumps, lids| ARM
     CHAOS -->|faults, for people only| LOG
 
-    classDef planned stroke-dasharray:5 5,opacity:0.6
     classDef external stroke-width:2px
 ```
 
@@ -171,7 +171,8 @@ Below, each component says what is built (✅), partly built (🟡) or planned (
   - ✅ if the AI stops answering, or your credit runs out, the robot puts down what it holds, says why in plain words, and offers to finish with the free planner
   - ✅ routines: save an instruction and run it again with one click
   - ✅ demos: 14 ready-made scenes that start with one click, from sorting damaged parts to each kind of trouble in chaos mode. Only the one that uses the AI costs money, and it shows its price first
-  - ⬜ voice input, and accuracy (which needs the benchmark's checkers)
+  - ✅ voice: press Talk (or the V key), speak, and press again or Enter when done. It shows what it heard, with every correction it made, and nothing moves or changes until you agree. It works for new instructions, changes and answers, and it speaks its questions and results. The speech becomes text on your computer and is not saved
+  - ⬜ accuracy (which needs the benchmark's checkers)
 
 - ✅ **Shareable replay page:** `python -m workcell.share` turns saved jobs into a folder of plain files that opens in any browser: no install, server or API key.
 
@@ -302,6 +303,21 @@ python -m workcell.bench chaos --level 0.25 --seed 16100           # also --seed
 python -m workcell.bench chaos --level 0.5 --seed 16000 --fault slip
 ```
 
+### Week 3: speaking instead of typing
+One person said the ten benchmark instructions once, with a normal computer microphone. The robot then carried out what it heard, with the offline planner.
+
+| | Result |
+|---|---|
+| Words heard correctly, before corrections | 98 of 102 |
+| Instructions carried out correctly, first try | 7 of 10 |
+| The same recordings, after two new corrections | 10 of 10 |
+| Longest wait for the text | 2.7 s |
+
+- **What went wrong at first:** "damaged" was heard as "damage" twice, and the robot did nothing because it did not know the word. "Good red parts" was written as "Good, red parts", and the robot moved all good parts.
+- **How to read the 10 of 10:** the corrections were made from these same recordings, so it is not a fair test of new sentences or other voices. In mission control, you see what was heard before anything moves.
+
+Raw results: [before](docs/results/voice_before_fixes.json) and [after](docs/results/voice_after_fixes.json) the corrections.
+
 ### Full system (coming soon)
 
 **Core metrics (100-task benchmark)**
@@ -344,6 +360,21 @@ python -m workcell.server                             # mission control: open ht
 python -m workcell.share                              # make the shareable replay page, in docs/replay
 ```
 
+**To talk to the robot**, install the speech parts too. They are free and run on your computer:
+
+```bash
+pip install -r requirements-voice.txt
+python -m workcell.voice                              # gets the speech model once, about 150 MB
+python -m workcell.server                             # then press Talk, speak, and press again
+```
+
+To measure how well it understands you, say ten sentences and score them:
+
+```bash
+python -m workcell.server --voice-test outputs/voice  # asks for ten sentences and saves them on your computer
+python -m workcell.bench voice                        # words, instructions and waiting time
+```
+
 **To work on the code**, install the test tools too. GitHub runs the same checks on every push:
 
 ```bash
@@ -378,6 +409,7 @@ Python · MuJoCo · NumPy · OpenCV · LLM tool calling · vision-language model
 See [TASKS.md](TASKS.md). Next after v1: a real low-cost arm (SO-101 with LeRobot) running the same skills interface, two-arm handoffs, and learning-based grasping.
 
 ## ⚠️ Limitations
+- Speech can be misheard in a way that still makes sense ("move two" and "move to"), so check what it heard before you press Start. A spoken "stop" is an extra: use the Stop button.
 - It is a simulation. Suction currently holds any part it touches, while a real cup can leak or slip.
 - The Week 1 demo and the dashboard's "Move parts by hand" are told where the parts are. Typed instructions use only the cameras.
 
