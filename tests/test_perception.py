@@ -324,3 +324,42 @@ def test_parts_inside_a_bin_do_not_stand_on_its_wall():
     cell.run(0.4)
     image = cell.render("overhead", *IMAGE_SIZE)
     assert [find_on_a_wall(image, camera, color) for color in BIN_FOR] == [None] * 3
+
+
+def test_a_lost_belt_part_keeps_its_id_when_the_belt_changed_speed():
+    def burst(start, y, speed):
+        return [(start + t, [Detection("red", "cube", 0.66, y + speed * t, True, 0.95)])
+                for t in (0.0, 0.2, 0.4, 0.6)]
+
+    tracker = Tracker()
+    tracker.update(burst(0.0, -0.1, 0.05))
+    (part,) = tracker.parts
+    tracker.lose(tracker.parts[part])  # it was not where the arm wanted to meet it
+    tracker.update(burst(8.0, 0.13, 0.025))
+    assert set(tracker.parts) == {part}
+    tracker.lose(tracker.parts[part])
+    tracker.update(burst(9.0, -0.3, 0.025))  # a new one, further back
+    assert part not in tracker.parts and len(tracker.parts) == 1
+
+
+def test_a_dropped_part_is_certain_even_if_a_new_one_arrives_on_the_belt():
+    tracker = Tracker()
+    tracker.update(frames(0, ("red", 0.4, 0.0, False)))
+    (part,) = tracker.parts
+    tracker.lose(tracker.parts[part], within=np.inf)  # it came off the cup
+    tracker.update(frames(1, ("red", 0.5, 0.15, False), ("red", 0.66, -0.4, True)))
+    assert len(tracker.parts) == 2 and tracker.certain == {part}
+    tracker.lose(tracker.parts[part], within=np.inf)
+    tracker.update(frames(2, ("red", 0.45, 0.1, False), ("red", 0.5, -0.1, False),
+                          ("red", 0.66, -0.35, True)))
+    assert not tracker.certain  # either of the two on the table could be it
+
+
+@pytest.mark.parametrize(("x", "certain"), [(0.52, False), (0.36, True)])
+def test_a_hidden_part_counts_only_if_it_could_have_rolled_there(x, certain):
+    tracker = Tracker()
+    tracker.update(frames(0, ("red", x, 0.0, False), ("red", 0.5, 0.2, False)))
+    hidden, dropped = tracker.parts
+    tracker.lose(tracker.parts[dropped], within=np.inf)
+    tracker.update(frames(1, ("red", 0.5, 0.12, False)), hidden=lambda a, b: b < 0.05)
+    assert tracker.refound == {dropped} and tracker.certain == ({dropped} if certain else set())

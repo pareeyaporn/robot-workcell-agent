@@ -471,13 +471,15 @@ class Tracker:
         for place, part_id in found.items():
             matched[rest[place]] = part_id
             self.refound.add(part_id)
-            # It came off the cup. No new parts appear on the table, so if nothing else of its
-            # color is missing or turned up there, it is the same one.
+            # It came off the cup. New parts appear only on the belt, so if nothing else of its
+            # color turned up on the table, or is missing and could be here, it is the same one.
             color = missing[part_id][0].color
             if (part_id in self._lost and missing[part_id][1] == np.inf
                     and not sightings[rest[place]].on_belt
-                    and sum(p.color == color for p, _ in missing.values()) == 1
-                    and sum(sightings[i].color == color for i in rest) == 1):
+                    and sum(_pushed(sightings[rest[place]], p, within) is not None
+                            for p, within in missing.values()) == 1
+                    and sum(sightings[i].color == color and not sightings[i].on_belt
+                            for i in rest) == 1):
                 self.certain.add(part_id)
             self._lost.pop(part_id, None)
         for i, sighting in enumerate(sightings):
@@ -559,17 +561,20 @@ def _same(sighting: SeenPart, part: SeenPart, time: float) -> float | None:
               and beside and y - 0.14 < sighting.y < y + 0.02)
     # When a part is taken from the queue, those behind it move up.
     moved_up = part.on_belt and not part.speed and beside and y - 0.02 < sighting.y < y + 0.14
-    # The belt changed speed since: the part is somewhere between where the old and the new speed
-    # would have taken it.
-    ridden = sorted(part.y + v * (sighting.seen_at - part.seen_at)
-                    for v in (part.speed, sighting.speed))
-    new_speed = (part.speed and sighting.speed and beside
-                 and ridden[0] - 0.02 < sighting.y < ridden[1] + 0.02)
-    if not (distance < allowed or queued or moved_up or new_speed):
+    if not (distance < allowed or queued or moved_up or _rode_on(sighting, part)):
         return None
     # Squares, so that two parts that both moved up a little beat one that moved up a lot:
     # parts in a queue keep their order.
     return float(distance ** 2 + (0.03 ** 2 if sighting.shape != part.shape else 0))
+
+
+def _rode_on(sighting: SeenPart, part: SeenPart) -> bool:
+    """Whether the belt changed speed since: then the part is somewhere between where the old and
+    the new speed would have taken it."""
+    ridden = sorted(part.y + v * (sighting.seen_at - part.seen_at)
+                    for v in (part.speed, sighting.speed))
+    return bool(part.speed and sighting.speed and abs(sighting.x - part.x) < 0.05
+                and ridden[0] - 0.02 < sighting.y < ridden[1] + 0.02)
 
 
 def _pushed(sighting: SeenPart, part: SeenPart, within: float) -> float | None:
@@ -593,6 +598,8 @@ def _pushed(sighting: SeenPart, part: SeenPart, within: float) -> float | None:
         distance += 0.03
     if sighting.on_belt and _at_the_edge(part) and distance >= within:  # the belt took it along
         return distance if sighting.y > part.y and sighting.speed < 0.01 else None
+    if _rode_on(sighting, part):
+        return min(distance, within)
     return distance if distance < within and (
         sighting.on_belt == part.on_belt or _at_the_edge(part)) else None
 
