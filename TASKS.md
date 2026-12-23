@@ -232,7 +232,8 @@ Local and free: faster-whisper with its English base model. Keep that part easy 
 - [x] Write [100 tasks](docs/benchmark-tasks.md) across the six tiers, and the right result of each before any planner has seen them
 - [x] An automatic checker for each: the final bin contents, the order, refusals, questions and reports
 - [x] Use seeds never used while building or tuning, kept in one list and checked by a test
-- [ ] Pilot first: 10 tasks per model, to check the scoring and estimate the cost, then set a spending limit
+- [x] Pilot first: 10 tasks per model, to check the scoring and estimate the cost. Haiku 5.5: 9 right for $0.02, Sonnet 5.6: 10 for $0.33, Opus 5.6: 10 for $0.71
+- [ ] Set a spending limit for the full runs
 - [x] Runner: `python -m workcell.run_benchmark --planner {offline,ai} --model <name> --chaos <level>`. It stops at a budget, goes on after a break, and does not score tasks that lost the AI connection
 - [x] Run all 100 without AI: 58 right, and 57 in chaos mode (25%)
 - [ ] Fix what that run showed in the free planner, and score it on new tasks or scenes: a condition from one sentence is forgotten in the next (tasks 18 and 31), it does not stop after "first reject the damaged parts, then two good ones" (task 48), and it does not know words such as "except", "but", "not" and "if"
