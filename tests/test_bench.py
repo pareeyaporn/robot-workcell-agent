@@ -9,9 +9,9 @@ from workcell.tools import JobResult
 A_MIX = {"red": "cube", "green": "cylinder", "blue": "cylinder"}
 
 
-def cell(bins):
+def cell(bins, on_belt=False):
     """A finished job, with one part of each color in the given bins."""
-    parts = {color: SimpleNamespace(color=color, shape=shape, on_belt=False, defect=None)
+    parts = {color: SimpleNamespace(color=color, shape=shape, on_belt=on_belt, defect=None)
              for color, shape in A_MIX.items()}
     return SimpleNamespace(truth_parts=parts, truth_bin_of=dict(zip(A_MIX, bins)).get)
 
@@ -28,6 +28,10 @@ def test_checks_accept_right_results_only(text, right, wrong):
     request = next(r for r in REQUESTS if text in r.text)
     assert not request.problems(cell(right))
     assert request.problems(cell(wrong))
+
+
+def test_cleaning_up_includes_the_belt():
+    assert REQUESTS[0].problems(cell(["A", "A", None], on_belt=True))
 
 
 @pytest.mark.parametrize("request_", [r for r in REQUESTS if r.problems is None],
