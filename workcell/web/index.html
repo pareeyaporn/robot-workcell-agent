@@ -7,7 +7,7 @@
 <body data-s="ready">
 <header><h1>Mission control</h1><div id="state" role="status"><i></i><span id="says">Connecting</span></div>
 <div class="seg" id="mode"><button data-m="live" aria-pressed="true">Live</button><button data-m="replay" aria-pressed="false">Replay</button></div>
-<button id="present">Big screen</button><button id="gear">Setup</button><button id="leave">Leave big screen</button><button id="stop" title="Shortcut: S">Stop</button></header>
+<button id="present">Big screen</button><button id="demos">Demos</button><button id="gear">Setup</button><button id="leave">Leave big screen</button><button id="stop" title="Shortcut: S">Stop</button></header>
 
 <section id="stage" aria-label="Cameras">
 <div id="cams"></div><svg id="draw" aria-hidden="true"></svg>
@@ -31,6 +31,9 @@
 <div id="transport" hidden><select id="job" aria-label="Saved job"></select><button id="play">Pause</button>
 <label><span id="ticks"></span><input id="seek" type="range" min="0" step="0.05" aria-label="Position in the job"></label><span id="clock"></span></div></footer>
 
+<dialog id="shows" aria-label="Demos"><h2>Demos</h2><p>One click sets up the scene and starts the job. You can press Stop at any time.</p>
+<div id="list"></div><div class="do"><button id="hide">Close</button></div></dialog>
+
 <dialog id="drawer"><h2>Setup</h2>
 <h3>Scene</h3><p>The same number always gives the same parts.</p>
 <label>Scene number <input id="seed" type="number" min="0" max="9999"></label>
@@ -38,6 +41,8 @@
 <label>Conveyor <span><input id="belt" type="checkbox"></span></label>
 <label>Belt speed <span><input id="belt_speed" type="range" min="2" max="15"><output data-unit=" cm/s"></output></span></label>
 <label>Time between belt parts <span><input id="spawn_interval" type="range" min="4" max="30"><output data-unit=" s"></output></span></label>
+<label title="How likely each kind of fault is, every time the robot picks up a part">Chaos <span><input id="chaos" type="range" min="0" max="50" step="5"><output data-unit=" %"></output></span></label>
+<label>Kind of trouble <select id="fault"><option value="all">All kinds</option><option value="slip">Parts slip off the cup</option><option value="knocked">Parts knocked off the table</option><option value="blocked">Bin lids close</option><option value="unclear">Blurred or noisy pictures</option><option value="bumped">Camera bumped</option><option value="belt">Belt changes speed</option></select></label>
 <div class="do"><button id="new" class="go">New scene</button><button id="random">Random scene</button></div>
 <h3>Move parts by hand</h3><p>The robot does not use its cameras here: the simulator tells it where the part is.</p>
 <label>Part <select id="part"></select></label>

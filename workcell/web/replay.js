@@ -100,7 +100,7 @@ function show() {
     `<div class="${+value ? look ?? "" : "zero"}"><dt>${name}</dt><dd>${value}</dd></div>`).join("");
   const rows = moment.steps.map(i => {
     const s = job.steps[i], isOpen = opened.has(i), at = Math.max(s.time - job.started, 0);
-    const look = ["failed", "blocked"].includes(s.mark) ? "bad" : s.damaged ? "dmg" : ["look", "home", "skip", "thinking"].includes(s.kind) ? "quiet" : "";
+    const look = ["failed", "blocked"].includes(s.mark) ? "bad" : s.damaged || s.mark === "fault" ? "dmg" : ["look", "home", "skip", "thinking"].includes(s.kind) ? "quiet" : "";
     return `<li class="${look}"><button class="row" data-step="${i}" aria-expanded="${isOpen}"><time>${at.toFixed(1)}</time><i></i><span>${esc(s.text)}` +
       `${s.detail ? `<small>${esc(s.detail)}</small>` : ""}</span>${s.image ? `<img src="${job.folder}/${esc(s.image)}" alt="Close-up">` : ""}</button>` +
       (isOpen ? `<div class="more"><p>${esc(s.why || "No reason was given for this step.")}</p><button data-go="${at}">Play from here</button></div>` : "") + "</li>";

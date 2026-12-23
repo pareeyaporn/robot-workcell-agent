@@ -213,3 +213,28 @@ def test_routines(page):
     page.wait_for(lambda now: now["routines"] == [{"text": "put the red parts in A", "ai": False}])
     page.send("forget_routine", text="put the red parts in A")
     page.wait_for(lambda now: now["routines"] == [])
+
+
+def test_a_demo_makes_its_scene_and_starts(page, port):
+    listed = json.loads(get(port, "/api/demos"))
+    assert {"id", "name", "about", "text", "ai", "group"} == set(listed[0])
+    page.send("demo", id="knocked")
+    now = page.wait_for(lambda now: now["settings"]["fault"] == "knocked" and now["doing"])
+    assert now["settings"]["n_parts"] == 4 and now["settings"]["chaos"] == 0.4
+    assert "still working" in page.ask("demo", id="slip")["problem"]
+    page.send("stop")
+    page.wait_for(lambda now: not now["doing"])
+    assert "no such demo" in page.ask("demo", id="magic")["problem"]
+
+
+def test_a_demo_with_ai_only_shows_its_plan(page):
+    reply = page.ask("demo", id="free_wording")
+    assert reply == {"plan": None, "text": "clean up the table", "ai": True}
+    now = page.wait_for(lambda now: now["settings"]["n_parts"] == 8)
+    assert not now["doing"]
+
+
+def test_the_demo_without_a_planner_moves_parts(page):
+    page.send("speed", speed=4.0)
+    page.send("demo", id="week1")
+    page.wait_for(lambda now: any(p["where"] == "bin A" for p in now["parts"]), timeout=90)
