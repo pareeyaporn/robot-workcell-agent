@@ -1,10 +1,12 @@
 """Picking parts from the moving belt. True positions are used here, in tests, only."""
 
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
 from workcell.kinematics import BeltCatch, Kinematics
-from workcell.layout import BELT_X, BINS
+from workcell.layout import BELT_TOP, BELT_X, BINS
 from workcell.safety import Shield
 from workcell.scene import Workcell
 from workcell.skills import CATCH_Y, Robot
@@ -119,3 +121,18 @@ def test_shield_allows_low_motion_only_along_the_belt():
     assert check(BELT_X) is None
     assert "sideways" in check(0.45)
     assert CATCH_Y[0] > Shield().belt_y[0] and CATCH_Y[1] < Shield().belt_y[1]
+
+
+def test_looks_before_catching_a_part_on_the_belt():
+    """It does not touch a part of another color, or an empty belt, where its part should be."""
+    robot = Robot(Workcell(3, 2))
+    while not (seen := [p for p in robot.look().details["parts"] if p["speed"]]):
+        robot.wait(1.0)
+    part = robot._tracker.parts[seen[0]["id"]]
+    wrong = "red" if part.color != "red" else "blue"
+    robot._tracker.parts[part.id] = replace(part, color=wrong)
+    heights = []
+    robot.on_step = lambda: heights.append(robot.cell.data.site("cup_tip").xpos[2])
+    result = robot.pick_part(part.id)
+    assert (result.error, robot.cell.attached) == ("nothing_there", False)
+    assert min(heights) > BELT_TOP + 0.04 + 0.01  # it turned back above the part

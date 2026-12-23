@@ -133,3 +133,29 @@ def test_a_job_has_a_limited_number_of_actions(monkeypatch):
     assert not result.ok and "used all of its 4 actions" in result.summary
     assert not cell.attached
     cell.close()
+
+
+def test_loose_parts_count_where_the_robot_saw_them():
+    """The arm may not sweep through one or press a held part onto it, but can always leave."""
+    kin = Kinematics(Workcell(0, 1, belt=False).model)
+    above, on_it = (kin.inverse((0.45, 0.0, z)).qpos for z in (0.22, 0.05))
+    down, up = Trajectory([above, on_it]), Trajectory([on_it, above])
+
+    def problem(motion, x, load=0.0):
+        return Shield().check(motion, kin, motion.qpos(0), load,
+                              lambda time: np.array([[x, 0.0, 0.02]]))
+
+    assert problem(down, 0.45, load=0.04) == "the held part would hit a loose part"
+    lower = Trajectory([above, kin.inverse((0.45, 0.0, 0.03)).qpos])
+    assert problem(lower, 0.45) == "the arm would hit a loose part"
+    assert problem(lower, 0.52) is None
+    assert problem(up, 0.45, load=0.04) is None
+    assert Shield().check(lower, kin, above) is None  # nothing is known to be there
+
+
+def test_a_part_that_lies_against_a_bin_can_be_lifted(kin):
+    low = kin.inverse((0.33, 0.287, 0.04)).qpos
+    up = Trajectory(kin.straight_path(low, (0.33, 0.287, 0.22)))
+    into_the_wall = Trajectory(kin.straight_path(low, (0.33, 0.297, 0.05)))
+    assert Shield().check(up, kin, low, 0.04) is None
+    assert "wall of bin B" in Shield().check(into_the_wall, kin, low, 0.04)

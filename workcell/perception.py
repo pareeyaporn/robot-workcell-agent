@@ -139,6 +139,38 @@ def lid_closed(image: np.ndarray, camera: Camera, center: tuple[float, float]) -
     return bool(((hsv[:, 1] < 60) & (hsv[:, 2] > 120)).mean() > 0.2)
 
 
+def looks_like_a_cube(image: np.ndarray, camera: Camera, x: float, y: float, top: float,
+                      color: str) -> float:
+    """Tell the shape of a part in a wrist image, from the outline of its top face.
+
+    Above 0 for a cube and below 0 for a cylinder; near 0, it is not clear. (x, y) may be a few
+    millimeters off.
+    """
+    hsv = cv2.cvtColor(image, cv2.COLOR_RGB2HSV)
+    mask = np.zeros(hsv.shape[:2], np.uint8)
+    for low, high in HUES[color]:
+        mask |= cv2.inRange(hsv, (low, MIN_SATURATION, MIN_VALUE), (high, 255, 255))
+    angles = np.linspace(0, 2 * np.pi, 48, endpoint=False)
+
+    def share(radius: np.ndarray, dx: float, dy: float) -> float:
+        ring = np.column_stack([x + dx + radius * np.cos(angles), y + dy + radius * np.sin(angles),
+                                np.full(len(angles), top)])
+        pixels = np.round(camera.to_pixels(ring)).astype(int)
+        pixels = pixels[((pixels >= 0) & (pixels < camera.size)).all(axis=1)]
+        return float((mask[pixels[:, 1], pixels[:, 0]] > 0).mean()) if len(pixels) else 0.0
+
+    def fit(radius: np.ndarray) -> float:  # colored just inside the outline, but not outside it
+        return max(share(0.9 * radius, dx, dy) - share(1.12 * radius, dx, dy)
+                   for dx in (-0.004, 0.0, 0.004) for dy in (-0.004, 0.0, 0.004))
+
+    def square(yaw: float) -> np.ndarray:
+        corner = (angles - yaw + np.pi / 4) % (np.pi / 2) - np.pi / 4
+        return CUBE_HALF_WIDTH / np.cos(corner)
+
+    cube = max(fit(square(np.radians(yaw))) for yaw in range(0, 90, 5))
+    return cube - fit(np.full(len(angles), CYLINDER_RADIUS))
+
+
 @dataclass(frozen=True)
 class Detection:
     color: str
@@ -176,7 +208,7 @@ def _hide_bins(hsv: np.ndarray, camera: Camera) -> None:
     """Blank out the bins and their labels, which share the parts' colors."""
     x0 = min(b.center[0] for b in BINS.values()) - BIN_HALF_WIDTH - 0.03
     x1 = max(b.center[0] for b in BINS.values()) + BIN_HALF_WIDTH + 0.03
-    y0 = min(b.center[1] for b in BINS.values()) - BIN_HALF_WIDTH - 0.03
+    y0 = min(b.center[1] for b in BINS.values()) - BIN_HALF_WIDTH  # parts can lie right before it
     corners = [(x0, y0, 0), (x1, y0, 0), (x1, 0.75, 0), (x0, 0.75, 0)]
     cv2.fillConvexPoly(hsv, np.round(camera.to_pixels(np.array(corners))).astype(np.int32), 0)
 
@@ -278,6 +310,7 @@ class SeenPart:
     speed: float  # along the belt, m/s
     seen_at: float  # simulated time of the last sighting
     sure: bool = True  # whether its shape was ever seen without another part touching it
+    seen_close: bool = False  # its shape was corrected by the wrist camera, which sees it best
 
     def position_at(self, time: float) -> tuple[float, float]:
         y = self.y + self.speed * (time - self.seen_at)
@@ -310,7 +343,10 @@ class Tracker:
         # What is left may be parts that were pushed or dropped.
         rest = [i for i in range(len(sightings)) if i not in matched]
         missing = {p.id: (p, self.NUDGE) for p in self.parts.values()
-                   if p.id not in matched.values() and not hidden(*p.position_at(time))}
+                   if p.id not in matched.values()
+                   # One that lay on the table and is hidden now may have rolled into view. No
+                   # new parts appear there.
+                   and not (p.on_belt and not _at_the_edge(p) and hidden(*p.position_at(time)))}
         missing |= self._lost
         found = _assign([sightings[i] for i in rest], [p for p, _ in missing.values()],
                         lambda s, p: _pushed(s, p, missing[p.id][1]))
@@ -323,8 +359,11 @@ class Tracker:
             if i not in matched:
                 matched[i] = f"p{self._next}"
                 self._next += 1
-            before = self.parts.get(matched[i]) or found_again.get(matched[i])
-            if before and before.sure and not sighting.sure:
+            tracked = self.parts.get(matched[i])
+            before = tracked or found_again.get(matched[i])
+            if tracked and tracked.seen_close:
+                sighting = replace(sighting, shape=tracked.shape, sure=True, seen_close=True)
+            elif before and before.sure and not sighting.sure:
                 sighting = replace(sighting, shape=before.shape, sure=True)
             self.parts[matched[i]] = replace(sighting, id=matched[i])
             self._missed[matched[i]] = 0
@@ -336,11 +375,26 @@ class Tracker:
                 if self._missed[part_id] >= self.FORGET_AFTER:
                     self.lose(self.parts[part_id])
 
+    def fell_into_a_bin(self) -> str | None:
+        """A bin has one part more than was put there: the one that came off the cup last."""
+        off_the_cup = [i for i, (_, within) in self._lost.items() if within == np.inf]
+        if not off_the_cup:
+            return None
+        del self._lost[off_the_cup[-1]]
+        return off_the_cup[-1]
+
     def forget(self, part_id: str) -> None:
         """Stop tracking a part, because it was picked up."""
         self.parts.pop(part_id, None)
         self._missed.pop(part_id, None)
         self.refound.discard(part_id)
+
+    def correct_shape(self, part: SeenPart) -> None:
+        """Seen from close by, a part has the other shape. It may also be another part, so what
+        was known about it has to be checked again."""
+        other = "cylinder" if part.shape == "cube" else "cube"
+        self.parts[part.id] = replace(part, shape=other, sure=True, seen_close=True)
+        self.refound.add(part.id)
 
     def lose(self, part: SeenPart, within: float = NUDGE) -> None:
         """A part is not where it should be. It keeps its id if it turns up again."""
@@ -378,11 +432,25 @@ def _pushed(sighting: SeenPart, part: SeenPart, within: float) -> float | None:
     if within == np.inf:  # it came off the cup at (x, y), and can have rolled anywhere
         if sighting.speed < 0.01:
             return distance
-        # If it fell onto the belt, it rides on from there. Otherwise this is a new part.
-        ridden = part.y + sighting.speed * (sighting.seen_at - part.seen_at)
-        beside = abs(sighting.x - part.x) < 0.08 and abs(sighting.y - ridden) < 0.12
+        # If it fell onto the belt, it rides on from there, as far as the belt goes. It can have
+        # flown a little to the side first. Otherwise this is a new part.
+        ridden = min(part.y + sighting.speed * (sighting.seen_at - part.seen_at), BELT_END)
+        beside = abs(sighting.x - part.x) < 0.15 and (
+            abs(sighting.y - ridden) < 0.12
+            # At the end of the belt it is stopping, so it rode faster than it moves now.
+            or ridden < sighting.y and sighting.y > BELT_END - 0.05)
         return float(np.hypot(sighting.x - part.x, sighting.y - ridden)) if beside else None
-    return distance if distance < within and sighting.on_belt == part.on_belt else None
+    if sighting.shape != part.shape and sighting.sure and part.sure:
+        distance += 0.03
+    if sighting.on_belt and _at_the_edge(part) and distance >= within:  # the belt took it along
+        return distance if sighting.y > part.y and sighting.speed < 0.01 else None
+    return distance if distance < within and (
+        sighting.on_belt == part.on_belt or _at_the_edge(part)) else None
+
+
+def _at_the_edge(part: SeenPart) -> bool:
+    """Whether a part lies against the side of the belt, so that it may be on it or not."""
+    return BELT_HALF_WIDTH - 0.005 < abs(part.x - BELT_X) < BELT_HALF_WIDTH + 0.05
 
 
 def _assign(sightings: list[SeenPart], parts: list[SeenPart], misfit) -> dict[int, str]:

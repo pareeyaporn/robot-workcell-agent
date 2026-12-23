@@ -12,6 +12,8 @@ from dataclasses import dataclass
 import mujoco
 import numpy as np
 
+from workcell.layout import PART_HALF_HEIGHT
+
 N_JOINTS = 7
 # Franka's published limits for the Panda, and the fraction of them we allow ourselves.
 MAX_JOINT_SPEED = np.array([2.175, 2.175, 2.175, 2.175, 2.61, 2.61, 2.61])  # rad/s
@@ -21,6 +23,9 @@ ACCELERATION_FRACTION = 0.4
 
 # A comfortable elbow-up posture that solutions are drawn toward.
 NOMINAL_QPOS = np.array([0.0, 0.2, 0.0, -2.1, 0.0, 2.3, -0.7853])
+
+
+LOOSE_PART = "a loose part"
 
 
 @dataclass(frozen=True)
@@ -38,6 +43,7 @@ class Kinematics:
     ANGLE_TOLERANCE = 0.005
     CLEARANCE = 0.01  # meters between the arm and anything else that count as touching
     SELF_CLEARANCE = 0.005  # the same between two of its links
+    PART_CORE = 0.02  # radius of what is solid in every part, however it is turned
 
     def __init__(self, model: mujoco.MjModel):
         self.source = model  # the cell's own model, to notice a new scene
@@ -46,10 +52,19 @@ class Kinematics:
                      == model.body("link0").id and model.geom_bodyid[g] != model.body("link0").id}
         for geom in range(model.ngeom):
             body = model.body(model.geom_bodyid[geom]).name
-            if body.startswith("part_"):  # nobody here knows where the parts are
+            if body.startswith("part_"):  # nobody here knows where the parts are: see set_parts
                 model.geom_contype[geom] = model.geom_conaffinity[geom] = 0
             elif geom in self._arm and body != "suction_cup":
                 model.geom_margin[geom] = self.CLEARANCE
+        self._parts = []  # stand-ins, to put where the robot believes that parts are
+        for body in range(model.nbody):
+            if model.body(body).name.startswith("part_"):
+                geom = model.body_geomadr[body]
+                model.geom_type[geom] = mujoco.mjtGeom.mjGEOM_CYLINDER
+                model.geom_size[geom] = (self.PART_CORE, PART_HALF_HEIGHT, 0)
+                model.geom_rbound[geom] = np.hypot(self.PART_CORE, PART_HALF_HEIGHT)
+                model.geom_aabb[geom] = [0, 0, 0, self.PART_CORE, self.PART_CORE, PART_HALF_HEIGHT]
+                self._parts.append((geom, model.jnt_qposadr[model.body_jntadr[body]]))
         self._data = mujoco.MjData(model)
         self._tip = model.site("cup_tip").id
         margin = 0.02
@@ -75,9 +90,17 @@ class Kinematics:
         tip, _ = self.forward(qpos)
         return np.vstack([self._data.xpos[self._links], tip])
 
+    def set_parts(self, centers: np.ndarray) -> None:
+        """Where the robot believes that loose parts are, for `touches`. Empty for none."""
+        for i, (geom, address) in enumerate(self._parts):
+            here = i < len(centers)
+            self.model.geom_contype[geom] = self.model.geom_conaffinity[geom] = here
+            if here:
+                self._data.qpos[address:address + 7] = [*centers[i], 1, 0, 0, 0]
+
     def touches(self, qpos: np.ndarray) -> str | None:
-        """What the arm would hit with these joint angles, if anything. Loose parts and a part
-        in the cup are not included."""
+        """What the arm would hit with these joint angles, if anything. Loose parts only count
+        where `set_parts` put them, and a part in the cup is not included."""
         self.forward(qpos)
         mujoco.mj_collision(self.model, self._data)
         for contact in self._data.contact[: self._data.ncon]:
@@ -89,6 +112,8 @@ class Kinematics:
             body = self.model.body(self.model.geom_bodyid[others[0]]).name
             if body == "link0":
                 return "its own base"
+            if body.startswith("part_"):
+                return LOOSE_PART
             if body.startswith("bin_"):
                 return "bin " + body[4:] if body != "bin_reject" else "the reject bin"
             name = self.model.geom(others[0]).name
@@ -111,7 +136,8 @@ class Kinematics:
         Uses damped least squares. `yaw` is the direction of the cup's x axis; leave it
         out when it does not matter, which makes more targets reachable. `start` is
         tried first, so that nearby targets get nearby solutions. With `keep_posture`, the
-        elbow stays where it is in `start` and is not drawn to its usual place.
+        elbow stays where it is in `start` and is not drawn to its usual place, and the answer
+        is more exact: along a path, small errors from point to point would be jerks.
         """
         position = np.asarray(position, dtype=float)
         nominal = NOMINAL_QPOS.copy()
@@ -124,7 +150,8 @@ class Kinematics:
             starts.append(other)
         best: IKSolution | None = None
         for guess in starts:
-            solution = self._descend(position, yaw, guess, guess if keep_posture else nominal)
+            solution = self._descend(position, yaw, guess, guess if keep_posture else nominal,
+                                     exact=keep_posture)
             if solution.ok:
                 return solution
             if best is None or solution.position_error < best.position_error:
@@ -132,10 +159,12 @@ class Kinematics:
         assert best is not None  # there is always at least one guess
         return best
 
-    def _descend(self, position, yaw, guess, nominal, iterations: int = 150) -> IKSolution:
+    def _descend(self, position, yaw, guess, nominal, exact: bool = False,
+                 iterations: int = 150) -> IKSolution:
         qpos = np.clip(guess, self.lower, self.upper)
         jac_pos = np.zeros((3, self.model.nv))
         jac_rot = np.zeros((3, self.model.nv))
+        fine = 0.05 if exact else 1.0
         rows = 2 if yaw is None else 3  # a free yaw leaves only the tilt to correct
         for _ in range(iterations):
             tip, rotation = self.forward(qpos)
@@ -147,8 +176,8 @@ class Kinematics:
             distance = float(np.linalg.norm(to_target))
             angle = float(np.linalg.norm(turn))
             facing_down = rotation[2, 2] < 0
-            if (distance < self.POSITION_TOLERANCE and angle < self.ANGLE_TOLERANCE
-                    and facing_down):
+            if (distance < fine * self.POSITION_TOLERANCE
+                    and angle < fine * self.ANGLE_TOLERANCE and facing_down):
                 return IKSolution(qpos, True, distance, angle)
             mujoco.mj_comPos(self.model, self._data)
             mujoco.mj_jacSite(self.model, self._data, jac_pos, jac_rot, self._tip)
@@ -160,7 +189,8 @@ class Kinematics:
             step = damped @ error + posture
             step *= min(1.0, 0.3 / max(np.abs(step).max(), 1e-9))
             qpos = np.clip(qpos + step, self.lower, self.upper)
-        return IKSolution(qpos, False, distance, angle)
+        close = distance < self.POSITION_TOLERANCE and angle < self.ANGLE_TOLERANCE
+        return IKSolution(qpos, bool(close and facing_down), distance, angle)
 
     def straight_path(self, start_qpos: np.ndarray, position) -> np.ndarray | None:
         """Joint waypoints that move the cup tip in a straight line, or None if blocked."""

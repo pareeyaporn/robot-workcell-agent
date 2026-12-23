@@ -1,5 +1,7 @@
 """Skills on parts that are not moving. True positions are used here, in tests, only."""
 
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
@@ -116,8 +118,9 @@ def test_errors_say_what_went_wrong():
     assert robot.place("reject").ok
 
 
-@pytest.mark.parametrize("seconds, error", [(0.4, "dropped"), (0.8, "wrong_bin")])
-def test_losing_the_part_is_reported(seconds, error):
+@pytest.mark.parametrize("seconds", np.arange(0.2, 2.4, 0.3))
+@pytest.mark.parametrize("bin_name", ["A", "B", "reject"])
+def test_a_part_that_comes_off_never_lands_in_another_bin(bin_name, seconds):
     robot = Robot(Workcell(1, 1, belt=False))
     assert pick_part(robot, "part_0").ok
     dropped_at = robot.cell.time + seconds
@@ -127,10 +130,27 @@ def test_losing_the_part_is_reported(seconds, error):
             robot.cell.suction_off()
 
     robot.on_step = lose_it
+    result = robot.place(bin_name)
+    fell_into = robot.cell.truth_bin_of("part_0")
+    assert fell_into in (None, bin_name)
+    assert result.ok == (fell_into == bin_name)  # and it says so truthfully
+    assert result.ok or result.error == "dropped"
+
+
+def test_falling_into_another_bin_is_reported():
+    robot = Robot(Workcell(1, 1, belt=False))
+    assert pick_part(robot, "part_0").ok
+    robot._carry_above = robot_over_b(robot)
     result = robot.place("A")
-    assert result.error == error
-    # On the way to A it passes over the other bins, and says truthfully where the part fell.
-    assert robot.cell.truth_bin_of("part_0") == result.details.get("fell_into")
+    assert (result.error, result.details["fell_into"]) == ("wrong_bin", "B")
+
+
+def robot_over_b(robot):
+    """Something goes wrong with the route, and the part comes off over bin B."""
+    def carry(x, y, bin_name, until):
+        robot._move_above(*BINS["B"].center)
+        robot.cell.suction_off()
+    return carry
 
 
 def test_nothing_moves_when_the_shield_refuses():
@@ -162,3 +182,31 @@ def test_stops_at_any_moment_and_can_go_on(moment):
     robot.should_stop = lambda: False
     assert (robot.place("A") if held else robot.home()).ok
     cell.close()
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_knows_a_cube_from_a_cylinder_just_before_touching_it(seed):
+    """A neighbor of the same color, but another shape, is not picked by mistake."""
+    robot = Robot(Workcell(seed, 4, belt=False, varied=True))
+    for found in robot.look().details["parts"]:
+        part = robot._tracker.parts[found["id"]]
+        other = "cylinder" if part.shape == "cube" else "cube"
+        robot._tracker.parts[part.id] = replace(part, shape=other)
+        result = robot.pick_part(part.id)
+        assert (result.error, robot.cell.attached) == ("other_shape", False)
+        now = next(p for p in robot.look().details["parts"] if p["id"] == part.id)
+        assert now["shape"] == part.shape and now["refound"]  # it believes the closer look
+        assert robot.pick_part(part.id).ok
+        assert robot.place("A").ok
+
+
+def test_a_part_that_falls_while_waiting_over_its_bin_is_counted():
+    robot = Robot(Workcell(1, 1, belt=False))
+    found = robot.look().details["parts"][0]["id"]
+    assert robot.pick_part(found).ok
+    robot._move_above(*BINS["B"].center)
+    robot.cell.suction_off()
+    result = robot.place("B")
+    assert result.ok and result.details["came_off"]
+    assert robot.cell.truth_bin_of("part_0") == "B"
+    assert robot.place("B").error == "not_holding"

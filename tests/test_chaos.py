@@ -5,14 +5,14 @@ import pytest
 
 from workcell.bench import INSTRUCTIONS, run_chaos
 from workcell.chaos import FAULTS, ChaoticWorkcell
-from workcell.layout import BINS
+from workcell.layout import BINS, LID_HEIGHT
 from workcell.log import EventLog
 from workcell.mission import follow
 from workcell.offline_planner import OfflinePlanner
 from workcell.recording import Recorder, Recording, SceneSettings
 from workcell.scene import Workcell
 from workcell.skills import Robot
-from workcell.tools import run_job
+from workcell.tools import Toolbox, run_job
 
 
 @pytest.fixture
@@ -174,3 +174,20 @@ def test_a_replay_shows_the_lids(tmp_path):
         again.show(time, recording.at(time), recording.lids_at(time))
         assert again._lid("B")[2] == pytest.approx(height, abs=1e-3)
     cell.close(), again.close()
+
+
+def test_a_part_that_falls_in_when_the_lid_opens_is_counted():
+    cell = ChaoticWorkcell(1, 1, belt=False, chaos=0)
+    toolbox = Toolbox(Robot(cell))
+    found = toolbox.call("look")["parts"][0]["id"]
+    assert toolbox.call("pick", {"part_id": found})["ok"]
+    cell._lid("B")[2] = LID_HEIGHT
+    assert toolbox.call("place", {"bin": "B"})["error"] == "bin_blocked"
+    cell.suction_off()  # it now lies on the lid
+    assert toolbox.call("place", {"bin": "B"})["error"] == "dropped"
+    assert toolbox.tally()["in_bins"] == {}
+    cell._lid("B")[2] = -0.35
+    toolbox.call("home")
+    assert toolbox.call("look")["fell_in"] == {found: "B"}
+    assert toolbox.tally() == {"parts_seen": 1, "in_bins": {"B": 1}}
+    assert cell.truth_bin_of("part_0") == "B"
