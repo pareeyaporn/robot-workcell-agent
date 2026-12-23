@@ -136,6 +136,7 @@ Below, each component says what is built (✅), partly built (🟡) or planned (
   - ✅ `look()` → parts on the table and belt, with id, color, shape, position, speed
   - ✅ `pick_part(id)` → pick a part that `look` found, wherever it has moved to since. The wrist camera checks that it is under the cup before touching
   - ✅ `inspect(part_id)` → wrist-camera close-up and a defect verdict with confidence
+  - ✅ `put_back()` → put a held part on a free spot on the table, when a job stops early. The planner cannot call it
   - ✅ `report(summary)`, and `skip` and `wait` for the planner
 - ✅ **Motion:** damped-least-squares inverse kinematics, smooth trajectories, and grasp timing that predicts where a moving part will be. The arm's measured acceleration and torque stay within the real Panda's limits.
 - ✅ **Perception, two stages:** ✅ (1) OpenCV color and shape detection on the overhead image, converted to table coordinates through the camera model, with tracking that keeps ids and measures belt speed; ✅ (2) a simple image check, or a vision-language model, reviews wrist-camera close-ups and returns `{defect, type, confidence}`. The agent works only from what the cameras see.
@@ -156,6 +157,7 @@ Below, each component says what is built (✅), partly built (🟡) or planned (
   - ✅ replay of any saved job, from any angle and any moment
   - ✅ change your mind during a job ("actually, put those in B"). The robot keeps what it knows and plans again
   - ✅ it asks one short question when a request is unclear and a wrong guess would matter, with the likely answers as buttons
+  - ✅ if the AI stops answering, or your credit runs out, the robot puts down what it holds, says why in plain words, and offers to finish with the free planner
   - ✅ routines: save an instruction and run it again with one click
   - ⬜ voice input, and accuracy (which needs the benchmark's checkers)
 
@@ -226,7 +228,8 @@ Each row compares both on the same scenes, with varied light and faint as well a
 **What went wrong on the way**
 - The first instructions to the AI inspector told it that labels are harmless. It then took 4 chips for labels, and 14 of 27 dents for holes or buttons that belong there. The scores above are from the improved instructions. The table close-ups are of new parts; the belt scenes are the same as in the first try.
 - On its first ten scenes, in an earlier test, the AI planner scored 8 of 10, because the arm was hiding parts from the overhead camera. That was fixed in the robot's skills.
-- Two of the AI's reports were wrong, although every part was in a bin. After "sort by color" it reported one part as lost, and after "clean up the table" it reported two. When the robot loses sight of a part and finds it again, it took it for a new one, and still listed the old one as lost. That is fixed since: parts keep their names, and the job counts for itself. The AI's written reports have not been measured again yet.
+- Two of the AI's reports were wrong, although every part was in a bin. After "sort by color" it reported one part as lost, and after "clean up the table" it reported two. When the robot loses sight of a part and finds it again, it took it for a new one, and still listed the old one as lost. That is fixed since: parts keep their names, and the job counts for itself. In a repeat of four of the ten requests afterwards ([raw results](docs/results/requests_ai_again.json)), every number in the AI's reports was right.
+- In that repeat, the AI did 3 of the 4 requests right, not 4. For "sort by color" it now left the red parts where they were, because no bin was named for them, and said so. The same request in the same scene can go differently each time.
 - When the offline planner does not understand, it does nothing and says so.
 
 The simple check also found 43 of 43 damaged parts in 40 tight piles at the end of the belt, with 2 false alarms in 148 close-ups. That was not measured with the AI.

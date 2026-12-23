@@ -1,0 +1,369 @@
+{
+  "what": "requests",
+  "kind": "ai",
+  "first_seed": 9100,
+  "right": 3,
+  "jobs": [
+    {
+      "instruction": "clean up the table",
+      "number": 1,
+      "seed": 9100,
+      "right": true,
+      "problems": [],
+      "ok": true,
+      "summary": "Cleared the table and belt: 8 parts seen, all handled. I read \"clean up\" as sorting every part into a bin. I inspected each part. The 6 undamaged parts went to bin A (p1, p2, p3, p5, p7, p8). The 2 damaged parts went to reject: p4 (chip) and p6 (crack). I used bin A for all good parts because the instruction didn't say how to split them between A and B, so B is unused. No failures. One inspect call on p5 failed because the part had moved. I looked again and then inspected it. The last look showed nothing on the table, and no new parts came in the final 20 seconds or so.",
+      "refused": false,
+      "parts": [
+        {
+          "id": "p1",
+          "color": "red",
+          "shape": "cylinder",
+          "status": "done",
+          "defect": "none",
+          "bin": "A"
+        },
+        {
+          "id": "p2",
+          "color": "green",
+          "shape": "cylinder",
+          "status": "done",
+          "defect": "none",
+          "bin": "A"
+        },
+        {
+          "id": "p3",
+          "color": "green",
+          "shape": "cube",
+          "status": "done",
+          "defect": "none",
+          "bin": "A"
+        },
+        {
+          "id": "p4",
+          "color": "blue",
+          "shape": "cylinder",
+          "status": "done",
+          "defect": "chip",
+          "bin": "reject"
+        },
+        {
+          "id": "p5",
+          "color": "green",
+          "shape": "cylinder",
+          "status": "done",
+          "defect": "none",
+          "bin": "A"
+        },
+        {
+          "id": "p6",
+          "color": "blue",
+          "shape": "cylinder",
+          "status": "done",
+          "defect": "crack",
+          "bin": "reject"
+        },
+        {
+          "id": "p7",
+          "color": "blue",
+          "shape": "cylinder",
+          "status": "done",
+          "defect": "none",
+          "bin": "A"
+        },
+        {
+          "id": "p8",
+          "color": "blue",
+          "shape": "cube",
+          "status": "done",
+          "defect": "none",
+          "bin": "A"
+        }
+      ],
+      "steps": 34,
+      "seconds": 148.8,
+      "thinking_seconds": 35.0,
+      "tokens": {
+        "input": 96,
+        "output": 1786,
+        "cache_read": 177406,
+        "cache_write": 14672
+      },
+      "tally": {
+        "parts_seen": 8,
+        "in_bins": {
+          "A": 6,
+          "reject": 2
+        }
+      }
+    },
+    {
+      "instruction": "sort by color",
+      "number": 2,
+      "seed": 9101,
+      "right": false,
+      "problems": [
+        "red parts are in ['None']"
+      ],
+      "ok": true,
+      "summary": "Sorted by color: blue to bin A (3: p3, p4, p8), green to bin B (3: p1, p2, p7). Assumed the bin mapping, since none was given. The two red cylinders (p5, p6) are still on the belt. I skipped them because no bin is assigned to red, and reject is for damaged parts. I did not inspect anything. No new parts appeared in the last 20+ seconds. Tell me if you want red in a particular bin.",
+      "refused": false,
+      "parts": [
+        {
+          "id": "p1",
+          "color": "green",
+          "shape": "cube",
+          "status": "done",
+          "defect": "not inspected",
+          "bin": "B"
+        },
+        {
+          "id": "p2",
+          "color": "green",
+          "shape": "cube",
+          "status": "done",
+          "defect": "not inspected",
+          "bin": "B"
+        },
+        {
+          "id": "p3",
+          "color": "blue",
+          "shape": "cube",
+          "status": "done",
+          "defect": "not inspected",
+          "bin": "A"
+        },
+        {
+          "id": "p4",
+          "color": "blue",
+          "shape": "cylinder",
+          "status": "done",
+          "defect": "not inspected",
+          "bin": "A"
+        },
+        {
+          "id": "p5",
+          "color": "red",
+          "shape": "cylinder",
+          "status": "skipped",
+          "defect": "not inspected",
+          "note": "no bin for red"
+        },
+        {
+          "id": "p6",
+          "color": "red",
+          "shape": "cylinder",
+          "status": "skipped",
+          "defect": "not inspected",
+          "note": "no bin for red"
+        },
+        {
+          "id": "p7",
+          "color": "green",
+          "shape": "cylinder",
+          "status": "done",
+          "defect": "not inspected",
+          "bin": "B"
+        },
+        {
+          "id": "p8",
+          "color": "blue",
+          "shape": "cylinder",
+          "status": "done",
+          "defect": "not inspected",
+          "bin": "A"
+        }
+      ],
+      "steps": 21,
+      "seconds": 101.4,
+      "thinking_seconds": 17.1,
+      "tokens": {
+        "input": 40,
+        "output": 1242,
+        "cache_read": 39365,
+        "cache_write": 8107
+      },
+      "tally": {
+        "parts_seen": 8,
+        "in_bins": {
+          "B": 3,
+          "A": 3
+        },
+        "skipped": 2
+      }
+    },
+    {
+      "instruction": "everything except the green ones goes in A",
+      "number": 3,
+      "seed": 9102,
+      "right": true,
+      "problems": [],
+      "ok": true,
+      "summary": "7 non-green parts (red and blue) were placed in bin A. The one green part, p3 (a cube), was left on the table and skipped. No new parts appeared for over 20 seconds before I finished. I did not inspect any parts, because damage was not part of the instruction. p7 was briefly lost from view, then found again and placed in A.",
+      "refused": false,
+      "parts": [
+        {
+          "id": "p1",
+          "color": "red",
+          "shape": "cube",
+          "status": "done",
+          "defect": "not inspected",
+          "bin": "A"
+        },
+        {
+          "id": "p2",
+          "color": "red",
+          "shape": "cylinder",
+          "status": "done",
+          "defect": "not inspected",
+          "bin": "A"
+        },
+        {
+          "id": "p3",
+          "color": "green",
+          "shape": "cube",
+          "status": "skipped",
+          "defect": "not inspected",
+          "note": "green, not to be moved"
+        },
+        {
+          "id": "p4",
+          "color": "blue",
+          "shape": "cube",
+          "status": "done",
+          "defect": "not inspected",
+          "bin": "A"
+        },
+        {
+          "id": "p5",
+          "color": "red",
+          "shape": "cube",
+          "status": "done",
+          "defect": "not inspected",
+          "bin": "A"
+        },
+        {
+          "id": "p6",
+          "color": "red",
+          "shape": "cube",
+          "status": "done",
+          "defect": "not inspected",
+          "bin": "A"
+        },
+        {
+          "id": "p7",
+          "color": "blue",
+          "shape": "cylinder",
+          "status": "done",
+          "defect": "not inspected",
+          "bin": "A"
+        },
+        {
+          "id": "p8",
+          "color": "red",
+          "shape": "cylinder",
+          "status": "done",
+          "defect": "not inspected",
+          "bin": "A"
+        }
+      ],
+      "steps": 26,
+      "seconds": 125.5,
+      "thinking_seconds": 16.4,
+      "tokens": {
+        "input": 56,
+        "output": 1179,
+        "cache_read": 74815,
+        "cache_write": 10620
+      },
+      "tally": {
+        "parts_seen": 8,
+        "in_bins": {
+          "A": 7
+        },
+        "skipped": 1
+      }
+    },
+    {
+      "instruction": "I need three of the round ones in B, I don't mind which color",
+      "number": 5,
+      "seed": 9104,
+      "right": true,
+      "problems": [],
+      "ok": true,
+      "summary": "Put 3 cylinders in bin B: p1 (red), p5 (red), p6 (blue). I didn't inspect them, because you didn't ask about damage. The first attempt on p5 failed because it was too late on the moving belt. I picked it at the end of the belt instead. I left the cubes p2, p3, p4 and p7 where they were, because the job was only about round parts.",
+      "refused": false,
+      "parts": [
+        {
+          "id": "p1",
+          "color": "red",
+          "shape": "cylinder",
+          "status": "done",
+          "defect": "not inspected",
+          "bin": "B"
+        },
+        {
+          "id": "p2",
+          "color": "red",
+          "shape": "cube",
+          "status": "todo",
+          "defect": "not inspected"
+        },
+        {
+          "id": "p3",
+          "color": "blue",
+          "shape": "cube",
+          "status": "todo",
+          "defect": "not inspected"
+        },
+        {
+          "id": "p4",
+          "color": "blue",
+          "shape": "cube",
+          "status": "todo",
+          "defect": "not inspected"
+        },
+        {
+          "id": "p5",
+          "color": "red",
+          "shape": "cylinder",
+          "status": "done",
+          "defect": "not inspected",
+          "bin": "B"
+        },
+        {
+          "id": "p6",
+          "color": "blue",
+          "shape": "cylinder",
+          "status": "done",
+          "defect": "not inspected",
+          "bin": "B"
+        },
+        {
+          "id": "p7",
+          "color": "red",
+          "shape": "cube",
+          "status": "todo",
+          "defect": "not inspected"
+        }
+      ],
+      "steps": 14,
+      "seconds": 55.2,
+      "thinking_seconds": 13.2,
+      "tokens": {
+        "input": 40,
+        "output": 714,
+        "cache_read": 40596,
+        "cache_write": 7450
+      },
+      "tally": {
+        "parts_seen": 7,
+        "in_bins": {
+          "B": 3
+        },
+        "todo": 4
+      }
+    }
+  ],
+  "model": "claude-sonnet-5-5",
+  "cost_dollars": 0.185
+}
