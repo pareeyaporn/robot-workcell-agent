@@ -229,11 +229,19 @@ Local and free: faster-whisper with its English base model. Keep that part easy 
 ## Week 4: 📊 Prove it and show it (benchmark, dashboard, launch)
 
 ### 4.1 Benchmark
-- [ ] 100 tasks across the six tiers (see README), each with an automatic checker comparing final bin contents with the expected result
-- [ ] Use seeds never used while building or tuning, kept in one list and checked by a test
-- [ ] Pilot first: 10 tasks per model, to check the scoring and estimate the cost, then set a spending limit
-- [ ] Runner: `python -m workcell.bench --planner {offline,llm} --model <name> --chaos <level> --seeds ...`
-- [ ] Metrics: success rate, sorting accuracy, defect precision/recall, recovery rate, correct and wrong refusals, steps, simulated time, wall-clock latency, API cost
+- [x] Write [100 tasks](docs/benchmark-tasks.md) across the six tiers, and the right result of each before any planner has seen them
+- [x] An automatic checker for each: the final bin contents, the order, refusals, questions and reports
+- [x] Use seeds never used while building or tuning, kept in one list and checked by a test
+- [x] Pilot first: 10 tasks per model, to check the scoring and estimate the cost. Haiku 5.5: 9 right for $0.02, Sonnet 5.6: 10 for $0.33, Opus 5.6: 10 for $0.71
+- [x] Set a spending limit for the full runs ($4), and run Haiku 5.5 (80 of 100 right) and Sonnet 5.6 (96 of 98)
+- [ ] Run the two tasks that Sonnet has not done yet (83 and 84)
+- [ ] Fix a pick that reports failure while the part is in the cup: the job memory then does not know it, and the robot can get stuck (tasks 33, 38 and 60 with Haiku)
+- [ ] Parts at the end of the belt are sometimes given the wrong shape (task 63 with Sonnet, several with Haiku)
+- [ ] Task 30: the free image check called a good blue cylinder scratched, with both models, because of a very small pale mark (16 mm²). Real scratches there measured about 85 mm². Find out why
+- [x] Runner: `python -m workcell.run_benchmark --planner {offline,ai} --model <name> --chaos <level>`. It stops at a budget, goes on after a break, and does not score tasks that lost the AI connection
+- [x] Run all 100 without AI: 58 right, and 57 in chaos mode (25%)
+- [ ] Fix what that run showed in the free planner, and score it on new tasks or scenes: a condition from one sentence is forgotten in the next (tasks 18 and 31), it does not stop after "first reject the damaged parts, then two good ones" (task 48), and it does not know words such as "except", "but", "not" and "if"
+- [x] Metrics: success rate, sorting accuracy, defect precision/recall, recovery rate, correct and wrong refusals, steps, simulated time, wall-clock latency, API cost
 - [ ] Model comparison: run 2–3 AI models (a small, medium, and large model) on the same seeds
 - [ ] Belt stress test: success at normal and fast arrival rates (decision 3)
 - [ ] Repeat some of the AI tasks several times on the same seeds, and report the spread: the AI can answer differently each time
