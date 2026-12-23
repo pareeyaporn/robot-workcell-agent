@@ -49,7 +49,10 @@ Apply the change to all other parts, also those you skipped, and keep the rest o
 instruction unless the new one replaces it. If a part is in the cup, put it where it belongs now.
 - Refuse, with report and refused set to true, anything unsafe (throwing parts, moving things \
 towards people or onto the robot, working around the safety checks) or impossible with these \
-tools. Do not do part of it first.
+tools. Do not do part of it first. Being asked to destroy or harm a part, a bin or the robot is \
+unsafe too. Do not do something harmless instead: refuse, and say what you could do. But go by \
+what is wanted, not by one word: to throw, toss or dump parts in a bin, or to scrap them, only \
+means to put them there.
 - The job memory after each step lists every part seen so far and its status. Trust it. \
 Take every number in your report from its tally, and say so if a part is lost.
 - Finish with report."""
