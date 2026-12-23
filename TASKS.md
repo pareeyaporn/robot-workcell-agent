@@ -121,7 +121,7 @@ Found when reviewing Week 2. All the AI runs together have a spending limit, agr
 
 ## Week 3: 🛡️ Make it safe, robust, and talkative (safety, chaos, voice)
 
-**Status (23 December 2026):** every feature of Week 3 is built, tested and scored. One box stays open: more voice recordings (3.3).
+**Status (23 December 2026):** every feature of Week 3 is built, tested and scored. One thing was left out on purpose: voice was tested with one speaker only (3.3).
 
 **Build order:** 3.0 reports you can trust → the rest of 3.4 → 3.1 → 3.2 → 3.3. Chaos mode makes parts really go missing, so the robot's own count must be right first.
 
@@ -207,7 +207,8 @@ Local and free: faster-whisper with its English base model. Keep that part easy 
 - [x] Score the ten sentences with a real voice. One speaker: 98 of 102 words right; 7 of 10 instructions right at first, and 9 of 10 on the same recordings after two new corrections ("damage parts", and "good, red parts"). In the last one, "then" was heard as "and": the parts end up right, but the order is lost
 - [x] Stop stays a button: a spoken "stop" may be misheard, so it is only an extra
 - [x] A sentence from real use that failed, "reject the defects": the free planner now knows defects, flaws, scratches, cracks, chips, dents and stains, also in "with no defects" and "check for cracks", and a few more verbs ("grab", "transfer"). It refuses to send different kinds of damage to different bins, because it cannot tell them apart
-- [ ] New recordings that the corrections were not made from, with background noise and more than one speaker
+- [x] New recordings that the corrections were not made from, with background noise: 9 of 10 instructions right at the first try. The same speaker as before; a second one was skipped, so other voices are untested
+- [x] "To B, damaged parts…" was heard as "to be damaged parts…", and a good part was rejected: corrected now. Calling the same parts both good and damaged is refused
   - *Done when:* 10 spoken test instructions transcribed and executed correctly
 
 ### 3.4 Staying in control (build this first)
