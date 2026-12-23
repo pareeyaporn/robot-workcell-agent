@@ -20,6 +20,7 @@ from workcell.inspection import check_close_up
 from workcell.log import EventLog
 from workcell.mission import doing, draw_parts, follow, last_seen, where_now
 from workcell.offline_planner import OfflinePlanner
+from workcell.operator import Operator
 from workcell.recording import Recorder, SceneSettings
 from workcell.scene import Workcell
 from workcell.scripted import deliver
@@ -50,6 +51,7 @@ class Snapshot:
     events: tuple[dict, ...] = ()  # the log of the latest instruction
     step: dict | None = None  # the tool that is running now, and its arguments
     holding: bool = False  # whether a part is in the cup
+    question: dict | None = None  # what the robot asks you: "question" and "options"
     job: str | None = None  # the folder that the latest instruction is saved in
 
 
@@ -75,6 +77,7 @@ class LiveCell:
         self._pending: SceneSettings | None = settings
         self._requested = self._answered = 1
         self._jobs: deque[tuple] = deque()  # what to do, and its arguments
+        self._operator: Operator | None = None  # while an instruction is carried out
         self._stop_job = threading.Event()
         self._lock = threading.Lock()
         self._stop = threading.Event()
@@ -110,6 +113,20 @@ class LiveCell:
         """Have a planner carry out an instruction. With `ai`, calls are billed."""
         with self._lock:
             self._jobs.append(("instruct", instruction, ai))
+
+    def change(self, instruction: str) -> None:
+        """Change the instruction of the job that is running. The arm finishes its step first."""
+        operator = self._operator
+        if operator is None:
+            raise ValueError("no instruction is running")
+        operator.change(instruction)
+
+    def answer(self, text: str) -> None:
+        """Answer the robot's question."""
+        operator = self._operator
+        if operator is None:
+            raise ValueError("there is no question to answer")
+        operator.answer(text)
 
     def put_down(self, bin_name: str) -> None:
         """Put the part that is in the cup into a bin."""
@@ -272,7 +289,11 @@ class LiveCell:
 
         log = self._job_log = EventLog(path, on_event, on_start)
         try:
-            result = run_job(planner, instruction, robot, log)
+            operator = self._operator = Operator()
+            result = run_job(planner, instruction, robot, log, operator)
+            if operator.has_changed:
+                self._operator = None
+                return f"failed: the job was done before \"{operator.take_change()}\""
         except Stopped:
             holding = " It still holds a part." if robot.cell.attached else ""
             step = self._step  # a pick that was cut short may have got hold of its part
@@ -282,6 +303,7 @@ class LiveCell:
                     summary=f"Stopped by the operator.{holding}", held=held)
             raise
         finally:
+            self._operator = None
             if self._recorder is not None and self._cell is not None:
                 self._recorder.save(self._cell)
         return f"{'' if result.ok or result.refused else 'failed: '}{instruction}"
@@ -336,4 +358,5 @@ class LiveCell:
                           "defect": true.defect or "none", "where": where})
         return Snapshot(cell.time, self._settings, frames, choice.main, thoughts, tuple(parts),
                         self._error, self.playing, self._doing, len(self._jobs),
-                        tuple(self._log), self._answered, events, step, cell.attached, self._job)
+                        tuple(self._log), self._answered, events, step, cell.attached,
+                        self._operator.question if self._operator else None, self._job)

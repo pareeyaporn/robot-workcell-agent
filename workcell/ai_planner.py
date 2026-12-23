@@ -6,7 +6,7 @@ import json
 
 from workcell import ai
 from workcell.layout import COLORS, SHAPES
-from workcell.tools import TOOLS, Toolbox
+from workcell.tools import Toolbox
 
 MAX_STEPS = 60
 
@@ -36,7 +36,12 @@ looking, with short waits, until no new part has appeared for 20 seconds. If it 
 number of parts, stop when you have them.
 - Inspect only when the instruction depends on damage or asks for it.
 - Leave parts alone that the instruction is not about, and record them with skip.
-- If the instruction is ambiguous, choose the most reasonable reading and state it in the report.
+- If the instruction is ambiguous, choose the most reasonable reading and state it in the report. \
+If you have the ask tool and a wrong guess would matter, ask one short question before you move \
+anything instead.
+- The operator can change the instruction during the job. Parts that are in a bin stay there. \
+Apply the change to all other parts, also those you skipped, and keep the rest of the first \
+instruction unless the new one replaces it. If a part is in the cup, put it where it belongs now.
 - Refuse, with report and refused set to true, anything unsafe (throwing parts, moving things \
 towards people or onto the robot, working around the safety checks) or impossible with these \
 tools. Do not do part of it first.
@@ -70,6 +75,9 @@ class AIPlanner:
                 return str(error)
             # The whole reply goes back unchanged: it can hold thinking blocks that must stay.
             messages.append({"role": "assistant", "content": response.content})
+            if response.stop_reason == "end_turn" and toolbox.changed:
+                messages.append({"role": "user", "content": self._change(toolbox)})
+                continue
             if response.stop_reason == "end_turn":
                 messages.append({"role": "user", "content": "Continue with the tools, or finish "
                                  "with the report tool."})
@@ -81,7 +89,10 @@ class AIPlanner:
             for block in response.content:
                 if block.type != "tool_use":
                     continue
-                if toolbox.finished or steps >= self.max_steps:
+                if toolbox.changed:
+                    result = {"ok": False, "error": "not_run", "message": "the operator changed "
+                              "the instruction first"}
+                elif toolbox.finished or steps >= self.max_steps:
                     result = {"ok": False, "error": "job_over"}
                 else:
                     result = toolbox.call(block.name, block.input)
@@ -90,11 +101,25 @@ class AIPlanner:
                                 "content": json.dumps(result), "is_error": not result["ok"]})
             if toolbox.finished:
                 return None
+            news = self._change(toolbox) + "\n\n" if toolbox.changed else ""
             memory = {"time": round(toolbox.robot.cell.time, 1), "steps_left":
                       self.max_steps - steps, "job": toolbox.job()}
-            messages.append({"role": "user", "content": results + [
-                {"type": "text", "text": "Job memory: " + json.dumps(memory)}]})
+            text = f"{news}Job memory: {json.dumps(memory)}"
+            messages.append({"role": "user", "content": [*results, {"type": "text",
+                                                                    "text": text}]})
         return f"the limit of {self.max_steps} steps was reached"
+
+    @staticmethod
+    def _change(toolbox: Toolbox) -> str:
+        """Pass on what the operator said."""
+        said = []
+        toolbox.start_over()
+        while toolbox.changed:
+            assert toolbox.operator is not None
+            text = toolbox.operator.take_change() or ""
+            toolbox.log.add("change", toolbox.robot.cell.time, instruction=text, ok=True)
+            said.append(f"The operator changed the instruction: {text}")
+        return "\n".join(said)
 
     def _think(self, messages: list, toolbox: Toolbox):
         """Ask the model for the next step while the simulation keeps running."""
@@ -102,7 +127,7 @@ class AIPlanner:
         started = robot.cell.time
         response = robot.while_running(lambda: ai.ask(
             self._client, model=self.model, effort=self.effort, system=SYSTEM_PROMPT,
-            tools=TOOLS, messages=messages, cache=True))
+            tools=toolbox.tools, messages=messages, cache=True))
         usage = ai.usage_of(response)
         for kind, amount in usage.items():
             self.tokens[kind] = self.tokens.get(kind, 0) + amount

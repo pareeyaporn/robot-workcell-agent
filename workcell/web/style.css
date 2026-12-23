@@ -100,3 +100,9 @@ body.big{display:block;padding:0}.big #stage{position:fixed;inset:0;border-radiu
 @media(prefers-reduced-motion:reduce){.pulse{animation:none}}
 #speed{min-width:52px}#state span{overflow:hidden;text-overflow:ellipsis}#card p+p{margin-top:8px}
 @media(max-width:900px){dialog{inset:112px 0 0 auto;z-index:10}}.big dialog{display:none}
+.routine{display:inline-flex;flex:none;border:1px solid #33617a;border-radius:17px;overflow:hidden}.routine:hover{border-color:var(--cyan)}.chips .routine button{border:0;color:var(--ink);border-radius:0}.chips .routine [data-forget]{padding:0 12px 0 2px;color:var(--soft)}
+form #keep{min-height:44px}button:disabled{opacity:.45;cursor:default}
+.cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}.main:not(.wide) video{object-fit:contain}
+.shared #stage .main.wide{cursor:default}a.button{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:var(--raise);color:var(--ink);text-decoration:none}a.button:hover{border-color:var(--soft)}
+@media(max-width:520px){#angles{font-size:0}#angles::after{content:"Views";font-size:15px}}
+.shared #job{flex:0 1 340px}.shared #clock{min-width:92px;text-align:right;color:var(--soft)}.shared #steps .note{padding:8px;font-size:14px;margin:0}.shared #picker button{min-height:36px}

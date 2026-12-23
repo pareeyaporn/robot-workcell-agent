@@ -33,9 +33,10 @@ from starlette.websockets import WebSocket, WebSocketDisconnect
 from workcell.layout import BINS
 from workcell.live import LiveCell, Snapshot
 from workcell.mission import doing, follow
-from workcell.offline_planner import Refused, explain_plan
+from workcell.offline_planner import Refused, Unclear, explain_plan
 from workcell.recording import SceneSettings
 from workcell.replay import Player, Scene, saved_jobs
+from workcell.routines import Routines
 from workcell.views import LABELS, ORBITS
 
 WEB = Path(__file__).parent / "web"
@@ -47,11 +48,12 @@ MAX_INSTRUCTION = 500  # characters
 class Session:
     """One open page."""
 
-    def __init__(self, socket: WebSocket, live: LiveCell, player: Player, jobs: Path):
+    def __init__(self, socket: WebSocket, live: LiveCell, player: Player,
+                 routines: Routines):
         self._socket = socket
         self._live = live
         self._player = player
-        self._jobs = jobs
+        self._routines = routines
         self._replaying = False
         self._ready = asyncio.Event()  # the page has dealt with the last message
         self._ready.set()
@@ -61,6 +63,10 @@ class Session:
             "next": lambda r: self._ready.set(),
             "plan": self._plan,
             "run": self._run,
+            "change": lambda r: live.change(_instruction(r)),
+            "answer": lambda r: live.answer(_instruction(r)),
+            "save_routine": self._save_routine,
+            "forget_routine": lambda r: routines.forget(str(r["text"])),
             "stop": lambda r: live.stop_job(),
             "put_down": lambda r: live.put_down(_one_of(r["bin"], BINS)),
             "play": self._play,
@@ -104,8 +110,22 @@ class Session:
             return {"plan": None, "text": text, "ai": True}
         try:
             return {"plan": explain_plan(text), "text": text, "ai": False}
+        except Unclear as unclear:
+            return {"question": unclear.question, "text": text, "answers": unclear.answers}
         except Refused as refusal:
             return {"refused": str(refusal), "text": text}
+
+    def _save_routine(self, request: dict) -> dict | None:
+        """Only saves what can run as it is, so that one click is enough."""
+        text, ai = _instruction(request), request.get("ai") is True
+        if not ai:
+            try:
+                explain_plan(text)
+            except Refused:
+                return {"problem": "Only an instruction that is clear by itself can be saved. "
+                        "Try it with Run first."}
+        self._routines.save(text, ai)
+        return None
 
     def _run(self, request: dict) -> None:
         self._replaying = False
@@ -190,10 +210,12 @@ class Session:
         }
         slow: dict[str, Any] = {"board": {**asdict(board), "per_minute": board.per_minute},
                                 "speed": self._live.speed,
+                                "routines": self._routines.all,
                                 "orbits": {name: asdict(orbit) for name, orbit
                                            in self._live.choice.orbits.items()}}
         if isinstance(shot, Snapshot):
-            header |= {"doing": shot.doing, "waiting": shot.waiting, "holding": shot.holding}
+            header |= {"doing": shot.doing, "waiting": shot.waiting, "holding": shot.holding,
+                       "question": shot.question}
             slow |= {"parts": shot.parts, "settings": asdict(shot.settings), "log": shot.log}
         else:
             header |= {"start": shot.start, "end": shot.end}
@@ -230,6 +252,7 @@ def _instruction(request: dict) -> str:
 def make_app(jobs: Path, settings: SceneSettings = SceneSettings(), height: int = 720) -> Starlette:
     """The web app. `height` is that of the large view, in pixels."""
     jobs.mkdir(parents=True, exist_ok=True)
+    routines = Routines(jobs / "routines.json")
 
     @contextlib.asynccontextmanager
     async def lifespan(app: Starlette):
@@ -247,7 +270,8 @@ def make_app(jobs: Path, settings: SceneSettings = SceneSettings(), height: int 
             await socket.close(1008)
             return
         await socket.accept()
-        await Session(socket, socket.app.state.live, socket.app.state.player, jobs).run()
+        await Session(socket, socket.app.state.live, socket.app.state.player,
+                      routines).run()
 
     async def list_jobs(request) -> JSONResponse:
         return JSONResponse(await asyncio.to_thread(saved_jobs, jobs))

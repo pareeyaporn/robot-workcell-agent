@@ -93,6 +93,17 @@ def follow(events: Iterable[dict]) -> Board:
                                         detail=event["summary"], why="Someone pressed Stop.",
                                         kind="end"))
             continue
+        if kind == "change":
+            for row in board.parts.values():
+                if event["ok"] and row["now"].startswith("left"):
+                    row["now"] = "waiting"
+            board.steps.append(Step(
+                event["step"], event["time"], "ok" if event["ok"] else "failed",
+                "New instruction" if event["ok"] else "Did not change the job",
+                detail=event["instruction"] if event["ok"] else event["problem"],
+                why="Now: " + "; ".join(event["plan"]) + "." if event.get("plan") else
+                "You gave this instruction during the job.", kind=kind))
+            continue
         mark = "thinking"
         if kind == "tool":
             tool, given, result = event["tool"], event["args"], event["result"]
@@ -162,16 +173,19 @@ ERRORS = {
     "unknown_part": "The robot does not know this part.",
     "not_seen": "The part had moved.",
     "unreachable": "The arm cannot reach that spot.",
+    "no_answer": "There was no answer in time.",
 }
 DOING = {"look": "Looking over the cell", "inspect": "Checking {part}",
          "pick": "Picking up {part}", "place": "Placing in {bin}", "skip": "Leaving {part}",
-         "wait": "Waiting for the belt", "home": "Moving the arm aside", "report": "Finishing"}
+         "wait": "Waiting for the belt", "home": "Moving the arm aside", "report": "Finishing",
+         "ask": "Waiting for your answer"}
 DONE = {"look": "Looked over the cell", "inspect": "Checked {part}", "pick": "Picked up {part}",
         "place": "Placed in {bin}", "skip": "Left {part}", "wait": "Waited",
         "home": "Moved the arm aside", "report": "Finished"}
 FAILED = {"look": "Could not look", "inspect": "Could not check {part}",
           "pick": "Could not pick up {part}", "place": "Could not place it in {bin}",
-          "skip": "Could not leave {part}", "home": "Could not move aside"}
+          "skip": "Could not leave {part}", "home": "Could not move aside",
+          "ask": "Asked a question"}
 
 
 def _fill(phrase: str, board: Board, given: dict, part: str | None) -> str:
@@ -192,6 +206,8 @@ def _tell(event: dict, board: Board, part: str | None) -> tuple[str, str]:
     if not result["ok"]:
         return (_fill(FAILED.get(tool, f"{tool} failed"), board, given, part),
                 ERRORS.get(result["error"], result.get("message", result["error"])))
+    if tool == "ask":
+        return f"You answered: {result['answer']}", given["question"]
     if tool == "report":
         return "Refused" if given.get("refused") else "Finished", given.get("summary", "")
     if tool == "inspect":

@@ -57,7 +57,7 @@ async function receive(data) {
 // --- what is shown -----------------------------------------------------------------------
 
 function show() {
-  showState(); showScore(); showSteps(); showParts(); showThoughts(); showMessage(); showSetup();
+  showState(); showScore(); showSteps(); showParts(); showThoughts(); showMessage(); showSetup(); showRoutines();
   const paused = !now.playing;
   $("pause").textContent = $("play").textContent = paused ? "Play" : "Pause";
   $("speed").textContent = `${now.speed}×`;
@@ -84,6 +84,8 @@ function showState() {
     state = now.step ? "working" : "ready";
     text = `<b>${now.playing ? "Replaying" : "Replay paused"}</b>` +
       (now.step ? ` · ${esc(now.step.text)}` : "");
+  } else if (now.question) {
+    state = "refused"; text = `<b>Waiting for you</b> · ${esc(now.question.question)}`;
   } else if (now.doing) {
     state = "working";
     const step = now.step ? now.step.text : board.state === "running" && ai ? "Thinking" : cap(now.doing);
@@ -180,11 +182,18 @@ function showThoughts() {
   svg.innerHTML = html;
 }
 
+function question(title, options, look = "data-answer") {
+  return `<b>${esc(title)}</b><p>A wrong guess cannot be undone, so I am asking.</p><div>` +
+    options.map(o => `<button ${look}="${esc(o)}">${esc(o)}</button>`).join("") + "</div>";
+}
+
+let unclear = null; // a question about an instruction that has not started: its answers
 let said = null; // a message from the page itself, until the next instruction
 function showMessage() {
   let html = "";
   const board = now.board, last = now.log?.[0] ?? "";
-  if (now.error) html = `<b>That did not work</b><p>${esc(now.error)}</p>`;
+  if (mode === "live" && now.question) html = question(now.question.question, now.question.options);
+  else if (now.error) html = `<b>That did not work</b><p>${esc(now.error)}</p>`;
   else if (mode === "live" && now.holding && !now.doing) {
     const p = board.parts[board.held];
     html = `<b>Still holding ${p ? esc(`${p.part}, ${p.color} ${p.shape}`) : "a part"}</b><p>Where should it go?</p>` +
@@ -194,6 +203,7 @@ function showMessage() {
   else if (mode === "live" && !now.doing && last.includes("failed")) html = `<b>That did not work</b><p>${esc(last)}</p>`;
   if ($("msg").dataset.html !== html) {
     $("msg").dataset.html = html; $("msg").innerHTML = html; $("msg").hidden = !html;
+    if (html.includes("data-answer") || html.includes("data-clear")) $("msg").querySelector("button").focus();
   }
 }
 
@@ -207,7 +217,10 @@ function card(html) {
 
 function answered(reply) {
   if (reply.problem) said = `<b>That did not work</b><p>${esc(reply.problem)}</p>`;
-  else if (reply.refused) said = `<b>Not started</b><p>${esc(reply.refused)}</p>`;
+  else if (reply.question) {
+    unclear = reply.answers;
+    said = question(reply.question, Object.keys(reply.answers), "data-clear");
+  } else if (reply.refused) said = `<b>Not started</b><p>${esc(reply.refused)}</p>`;
   else {
     asked = reply;
     const plan = reply.ai ? `<p>The AI decides each step as it goes, so there is no list to show first. ` +
@@ -247,25 +260,62 @@ $("card").onclick = ({target}) => {
 
 // --- instructions ------------------------------------------------------------------------
 
-$("chips").innerHTML = EXAMPLES.map(text => `<button type="button">${text}</button>`).join("");
+// Your own routines come first. One click runs them; the AI ones show their price first.
+let shownChips = null;
+function showRoutines() {
+  const routines = now.routines ?? [], key = JSON.stringify(routines);
+  if (key !== shownChips) {
+    shownChips = key;
+    $("chips").innerHTML = routines.map((r, i) => `<span class="routine"><button type="button" data-routine="${i}" ` +
+      `title="Run this now">${esc(r.text)}${r.ai ? " (AI)" : ""}</button><button type="button" data-forget="${i}" ` +
+      `aria-label="Remove the routine ${esc(r.text)}" title="Remove">×</button></span>`).join("") +
+      EXAMPLES.map(text => `<button type="button" data-example>${text}</button>`).join("");
+  }
+  const text = $("text").value.trim();
+  $("keep").disabled = !text || routines.some(r => r.text === text && r.ai === ai);
+  const changing = now.doing && now.board.state === "running";
+  $("run").textContent = changing ? "Change" : "Run";
+  $("text").placeholder = now.question ? "Or type your answer" : changing ?
+    "Change the instruction, like: actually, put those in B" : "Tell the robot what to do";
+}
 $("chips").onclick = ({target}) => {
-  if (target.closest("button")) { $("text").value = target.textContent; $("text").focus(); }
+  const {routine, forget, example} = target.dataset;
+  if (example !== undefined) { $("text").value = target.textContent; $("text").focus(); }
+  if (forget) send("forget_routine", {text: now.routines[forget].text});
+  if (!routine) return;
+  const {text, ai: withAi} = now.routines[routine];
+  if (!isFree()) return;
+  if (withAi) return send("plan", {text, ai: true});
+  opened.clear(); send("run", {text, ai: false});
 };
+$("keep").onclick = () => { said = null; send("save_routine", {text: $("text").value.trim(), ai}); };
+
+function isFree() { // whether a new job can start
+  said = null;
+  if (now.doing) said = "<b>Still working</b><p>Press Stop first, or wait until this job is done.</p>";
+  return !now.doing && !now.holding;
+}
 $("form").onsubmit = event => {
   event.preventDefault();
   const text = $("text").value.trim();
   if (!text) return $("text").focus();
   if (/^stop[.! ]*$/i.test(text)) { $("text").value = ""; return stop(); }
-  said = null;
-  if (now.doing) { said = "<b>Still working</b><p>Press Stop first, or wait until this job is done.</p>"; return; }
-  if (now.holding) return;
-  send("plan", {text, ai});
+  if (now.question) { send("answer", {text}); $("text").value = ""; return; }
+  if (now.doing && now.board.state === "running") {
+    said = null; send("change", {text}); $("text").value = ""; return;
+  }
+  if (isFree()) send("plan", {text, ai});
 };
 $("brain").onclick = ({target}) => {
   const button = target.closest("button");
   if (button) { ai = !!button.dataset.ai; press("brain", b => b === button); }
 };
-$("msg").onclick = ({target}) => { if (target.dataset.bin) send("put_down", {bin: target.dataset.bin}); };
+$("msg").onclick = ({target}) => {
+  const {bin, answer, clear} = target.dataset;
+  if (bin) send("put_down", {bin});
+  if (answer) send("answer", {text: answer});
+  if (clear) { said = null; $("text").value = unclear[clear]; send("plan", {text: unclear[clear], ai: false}); }
+};
 
 function stop() {
   send("stop");
