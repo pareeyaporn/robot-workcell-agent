@@ -22,7 +22,7 @@ jobs:
           - test_perception
           - test_inspection
           - test_agent
-          - test_share test_bench test_benchmark test_voice
+          - test_share test_bench test_benchmark test_run_benchmark test_voice
     env:
       MUJOCO_GL: egl
     steps:
