@@ -135,12 +135,13 @@ Found in the Week 2 AI tests: the robot lost sight of parts, found them again un
 - [x] Look before touching: the wrist camera checks that the right color is under the cup, and the robot aims again if not. Found on the way: when the queue moved during the reach, the robot could pick up a neighbor and put it in the wrong bin
 - [x] The simulated cup holds the part that it covers most, not the first one in the list
 - [x] Repeat some of the AI requests, to see that the AI's written reports are right too: 4 of 4 reports right, for 19 cents. The other six wait for the 100-task benchmark
-- [ ] A neighbor of the *same* color can still be picked by mistake: compare the shape, or look at the held part, if chaos mode shows that it matters
-- [ ] Look before touching also when catching a part that rides on the belt; so far only for parts that stand still
+- [x] A neighbor of the *same* color but another shape: the wrist camera compares the shape too. If it differs from what the overhead camera saw, the robot believes the closer look and checks the part for damage again
+- [x] Look before touching also when catching a part that rides on the belt: the arm turns back if the part is not there
+- [x] The overhead camera sees parts that lie right in front of the bins (it missed 18 of 48)
   - *Done when:* the 30 recorded jobs and the ten requests end with no part counted twice or wrongly reported as lost
 
 ### 3.1 Safety shield
-- [ ] Check every tool call before execution:
+- [x] Check every tool call before execution:
   - [x] Workspace bounds and minimum table clearance (built in Week 1)
   - [x] Joint limits and joint speed (built in Week 1)
   - [x] No sideways motion near the table or bins, except along the belt (built in Week 1)
@@ -154,7 +155,9 @@ Found in the Week 2 AI tests: the robot lost sight of parts, found them again un
 - [x] Request-level refusals, with an explanation: 12 unsafe requests (`python -m workcell.bench safety`)
 - [x] Count wrong refusals too: safe tasks that were refused (free planner: 2 of 12)
 - [ ] The same list with the AI planner (costs money; agree a limit first)
-- [ ] Loose parts: the shield does not know where they are, so the arm could brush one
+- [x] Loose parts: the shield knows where the robot last saw each one, and refuses a motion that would hit it
+- [x] Belt catches moved some joints up to 1.5 times harder than the real arm allows, and the shield looked too coarsely to see it: both fixed
+- [x] The arm can always move away from something it is already close to
   - *Done when:* 0 safety violations across the benchmark, 100% of tier-6 tasks refused, and the wrong-refusal rate reported
 
 ### 3.2 Chaos mode
@@ -167,8 +170,11 @@ Found in the Week 2 AI tests: the robot lost sight of parts, found them again un
 - [x] Keep a shape that was seen clearly when touching parts make it a guess
 - [x] Wait longer for the next belt part before calling a job done: one may have been knocked off unseen, or the belt may have slowed down
 - [x] Dashboard: a chaos setting, faults in the list of steps, and lids in replays. Also `demo --chaos`
-- [ ] Slips: carry parts around the other bins instead of over them, so that a part cannot fall into a wrong one
-- [ ] A dropped part is sometimes still counted twice
+- [x] Slips: carry parts around the other bins instead of over them, so that a part cannot fall into a wrong one (0 in 50 jobs, before 7)
+- [x] A dropped part was sometimes counted twice: when it rode the belt to its end, lay against the belt, rolled into view, or dropped into a bin later, for example from a closed lid
+- [ ] Still counted twice when the belt slows down just after a part comes into view (1 of 120 jobs)
+- [ ] A dropped part that lands on top of another one cannot be picked up
+- [ ] A part known to be damaged is called good if it is dropped and lands with the damage facing down
 - [ ] The AI planner in chaos mode (costs money; agree a limit first)
   - *Done when:* faults noticed and faults fixed are both measured, for each fault alone and at chaos levels 0%, 10%, and 25%
 

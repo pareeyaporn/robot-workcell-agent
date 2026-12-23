@@ -115,6 +115,9 @@ def tell(folder: Path, out: Path) -> dict:
                 steps.append(step)
             shown.append(steps.index(step))
         at = min(event["time"] + event.get("seconds", 0.0), end)
+        # Both numbers are rounded, so together they can come out just after the next step.
+        begins = [e["time"] for e in events[number:]]
+        at = max(min([at, *begins]), start)
         moments.append({"time": round(at - start, 2), "steps": shown, "board": board})
     running = [{"from": round(e["time"] - start, 2),
                 "to": round(e["time"] - start + e["seconds"], 2), "tool": e["tool"],

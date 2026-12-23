@@ -3,18 +3,20 @@
 It follows the planned path in a copy of the simulation and checks joint limits, speed and
 acceleration, the workspace, the operator area, the height above the table, collisions of the arm
 with the cell and with itself, a held part against the bins, and that nothing moves sideways near
-the table or bins, except along the belt. It does not know where loose parts are. The limit on the
-number of actions in a job is in tools.py.
+the table or bins, except along the belt. Loose parts count where the robot last saw them, or where
+the belt has taken them since. The limit on the number of actions in a job is in tools.py.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
 
 from workcell.kinematics import (
     ACCELERATION_FRACTION,
+    LOOSE_PART,
     MAX_JOINT_ACCELERATION,
     MAX_JOINT_SPEED,
     SPEED_FRACTION,
@@ -30,6 +32,7 @@ from workcell.layout import (
     CUBE_HALF_WIDTH,
     OPERATOR_X,
     OPERATOR_Y,
+    PART_HALF_HEIGHT,
 )
 
 HELD_RADIUS = CUBE_HALF_WIDTH * 2**0.5  # a cube turned any way
@@ -56,11 +59,12 @@ class Shield:
 
     def check(
         self, trajectory: Trajectory, kinematics: Kinematics, current_qpos: np.ndarray,
-        load_height: float = 0.0,
+        load_height: float = 0.0, loose: Callable[[float], np.ndarray] | None = None,
     ) -> str | None:
         """Why this motion is unsafe, or None if it is safe.
 
-        `load_height` is how far a held part hangs below the cup tip.
+        `load_height` is how far a held part hangs below the cup tip. `loose(time)` gives
+        the centers of the loose parts, so many seconds after the start of the motion.
         """
         if np.abs(trajectory.qpos(0.0) - current_qpos).max() > 0.05:
             return "the motion does not start where the arm is"
@@ -70,12 +74,18 @@ class Shield:
         lowest = min(self.table_clearance, start_tip[2] - load_height - 0.002)
         count = max(20, int(trajectory.duration / 0.02))
         times = np.linspace(0.0, trajectory.duration, count)
-        velocity = np.array([trajectory.qvel(time) for time in times])
-        acceleration = np.abs(np.gradient(velocity, times, axis=0))
+        often = np.linspace(0.0, trajectory.duration, 4 * count)  # or short jerks go unseen
+        velocity = np.array([trajectory.qvel(time) for time in often])
+        acceleration = np.abs(np.gradient(velocity, often, axis=0))
         if (acceleration > 1.05 * ACCELERATION_FRACTION * MAX_JOINT_ACCELERATION).any():
             too_hard = "a joint would speed up or brake too hard"
         else:
             too_hard = None
+        # What is already this close at the start may stay so, or a part that lies against a bin or
+        # under the cup would keep the arm from ever moving away.
+        wall_gap = {name: max(BIN_HALF_WIDTH, min(BIN_HALF_WIDTH + HELD_RADIUS, np.abs(
+            start_tip[:2] - bin_.center).max()) - 0.002) for name, bin_ in BINS.items()}
+        below = start_tip - (0, 0, load_height)
         for time in times:
             qpos = trajectory.qpos(time)
             if not np.isfinite(qpos).all():
@@ -95,6 +105,11 @@ class Shield:
                 return "the cup would hit the robot's base"
             if self.in_operator_area(kinematics.arm_points(qpos)):
                 return "the arm would cross the operator area"
+            parts = loose(time) if loose else np.empty((0, 3))
+            if len(parts):
+                parts = parts[(np.linalg.norm(parts[:, :2] - start_tip[:2], axis=1) > 0.03)
+                              | (below[2] > self.travel_clearance)]
+            kinematics.set_parts(parts)
             hit = kinematics.touches(qpos)
             if hit:
                 return f"the arm would hit {hit}"
@@ -102,9 +117,13 @@ class Shield:
             if load_height and bottom < BIN_WALL_HEIGHT:
                 for name, bin_ in BINS.items():
                     off = np.abs(tip[:2] - bin_.center).max()
-                    if BIN_HALF_WIDTH - BIN_WALL < off + HELD_RADIUS and (
-                            off - HELD_RADIUS < BIN_HALF_WIDTH):
+                    if BIN_HALF_WIDTH - BIN_WALL - HELD_RADIUS < off < wall_gap[name]:
                         return f"the held part would hit the wall of bin {name}"
+            # Parts may stand against each other, so only a clear overlap counts.
+            if load_height and len(parts) and (
+                    (np.linalg.norm(parts[:, :2] - tip[:2], axis=1) < 1.7 * CUBE_HALF_WIDTH)
+                    & (bottom < parts[:, 2] + PART_HALF_HEIGHT - 0.002)).any():
+                return f"the held part would hit {LOOSE_PART}"
             if bottom < lowest:
                 return "the cup or its part would hit the table"
             if bottom < self.travel_clearance:

@@ -9,7 +9,14 @@ import numpy as np
 import pytest
 
 from workcell.layout import BELT_X
-from workcell.perception import IMAGE_SIZE, Camera, Detection, Tracker, detect_parts
+from workcell.perception import (
+    IMAGE_SIZE,
+    Camera,
+    Detection,
+    SeenPart,
+    Tracker,
+    detect_parts,
+)
 from workcell.scene import Workcell
 from workcell.skills import Robot
 
@@ -227,3 +234,32 @@ def test_a_guessed_shape_does_not_replace_one_seen_clearly():
     assert tracker.parts["p1"].shape == "cylinder"
     tracker.update(seen(3, "cube", True, x=0.45))  # but a clear view counts
     assert tracker.parts["p1"].shape == "cube"
+
+
+def test_a_part_dropped_on_the_belt_is_known_again_at_its_end():
+    """It slows down as it reaches the end, so its speed there says little about the ride."""
+    dropped = SeenPart("p1", "blue", "cube", 0.625, -0.055, False, 0.0, 54.1)
+    tracker = Tracker()
+    tracker.lose(dropped, within=np.inf)
+    frames = [(62.1 + 0.15 * i, [Detection("blue", "cube", 0.624, 0.335 + 0.0046 * i, True, 1.0)])
+              for i in range(5)]
+    tracker.update(frames)
+    assert list(tracker.parts) == ["p1"]
+
+
+def test_a_hidden_part_that_rolled_into_view_is_not_a_new_one():
+    tracker = Tracker()
+    tracker.parts["p1"] = SeenPart("p1", "red", "cylinder", 0.10, 0.12, False, 0.0, 1.0)
+    frames = [(3 + 0.15 * i, [Detection("red", "cylinder", 0.14, 0.16, False, 1.0)])
+              for i in range(5)]
+    tracker.update(frames, hidden=lambda x, y: x < 0.12)
+    assert list(tracker.parts) == ["p1"]
+
+
+def test_a_part_that_the_belt_took_along_is_not_a_new_one():
+    tracker = Tracker()
+    tracker.lose(SeenPart("p1", "red", "cube", 0.591, 0.12, False, 0.0, 1.0))
+    frames = [(11 + 0.15 * i, [Detection("red", "cube", 0.635, 0.359, True, 1.0)])
+              for i in range(5)]
+    tracker.update(frames)
+    assert list(tracker.parts) == ["p1"]

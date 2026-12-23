@@ -100,6 +100,7 @@ class Toolbox:
         self.operator = operator  # None if nobody is there to answer or to change the job
         self.actions, self.max_actions = 0, MAX_ACTIONS
         self._asked = False
+        self._meant: dict[str, str] = {}  # the bin that each lost part was on its way to
         self._why = ""  # the reason for the tool that is running
         self.log = log or EventLog()
         self.parts: dict[str, JobPart] = {}
@@ -171,6 +172,11 @@ class Toolbox:
         result = self._plain(self.robot.look())
         if result["ok"]:
             self.seen = {p["id"]: p for p in result["parts"]}
+            for part_id, bin in result.get("fell_in", {}).items():
+                fallen = self.parts.get(part_id)
+                if fallen:
+                    fallen.status = "done" if self._meant.get(part_id) == bin else "misplaced"
+                    fallen.bin, fallen.note = bin, "fell in later"
             for part in result["parts"]:
                 known = self.parts.setdefault(
                     part["id"], JobPart(part["id"], part["color"], part["shape"]))
@@ -199,7 +205,7 @@ class Toolbox:
             return result
         if result["ok"]:
             part.status, part.note = "held", ""
-        elif result["error"] not in ("already_holding", "too_late"):
+        elif result["error"] not in ("already_holding", "too_late", "other_shape"):
             part.tries += 1
             part.note = result["error"]
             if part.tries >= MAX_TRIES or result["error"] in ("unreachable", "unsafe"):
@@ -209,6 +215,7 @@ class Toolbox:
     def _place(self, bin: str) -> dict:
         result = self._plain(self.robot.place(bin))
         for part in self.with_status("held"):
+            self._meant[part.id] = bin
             if result["ok"]:
                 part.status, part.bin = "done", bin
             elif result["error"] == "wrong_bin":

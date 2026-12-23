@@ -121,7 +121,7 @@ def follow(events: Iterable[dict]) -> Board:
             tool, given, result = event["tool"], event["args"], event["result"]
             part = given.get("part_id", board.held if tool in ("place", "put_back") else None)
             mark = "ok" if result["ok"] else "failed"
-            if result.get("error") == "unsafe":
+            if result.get("error") in ("unsafe", "part_in_the_way"):
                 mark = "blocked"
                 board.blocked += 1
             if not result["ok"]:
@@ -201,6 +201,8 @@ ERRORS = {
     "unsafe": "The safety shield refused this motion.",
     "too_late": "It had already passed. It will stop at the end of the belt.",
     "nothing_there": "The cup did not touch a part.",
+    "other_shape": "From close by, it has the other shape. The robot now knows better.",
+    "part_in_the_way": "Another part is in the way.",
     "unknown_part": "The robot does not know this part.",
     "not_seen": "The part had moved.",
     "unreachable": "The arm cannot reach that spot.",
@@ -243,7 +245,7 @@ def _tell(event: dict, board: Board, part: str | None) -> tuple[str, str]:
     if not result["ok"]:
         return (_fill(FAILED.get(tool, f"{tool} failed"), board, given, part),
                 f"The safety shield refused this: {result['message']}."
-                if result["error"] == "unsafe" and "message" in result else
+                if result["error"] in ("unsafe", "part_in_the_way") and "message" in result else
                 ERRORS.get(result["error"], result.get("message", result["error"])))
     if tool == "ask":
         return f"You answered: {result['answer']}", given["question"]

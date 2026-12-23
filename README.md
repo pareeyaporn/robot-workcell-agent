@@ -267,28 +267,39 @@ In chaos mode, each of six kinds of trouble can strike at every pick. The robot 
 | Chance of each kind, per pick | Jobs done right | Faults that affected the job | Noticed | Fixed, of those that can be |
 |---|---|---|---|---|
 | 0% | 20 of 20 | 0 | | |
-| 10% | 19 of 20 | 34 | 34 | 28 of 30 |
-| 25% | 16 of 20 | 81 | 78 | 54 of 71 |
+| 10% | 20 of 20 | 16 | 15 | 15 of 15 |
+| 25% | 19 of 20 | 82 | 75 | 66 of 72 |
 
 **One kind at a time**, at 50% ([raw results](docs/results/chaos_offline_each_fault.json), 10 jobs per row):
 
 | Fault | Jobs done right | Affected the job | Noticed | Fixed |
 |---|---|---|---|---|
-| A part slips off the cup | 7 of 10 | 24 | 24 | 18 |
-| A part is knocked off the table | 10 of 10 | 7 | 5 | cannot be |
-| A bin's lid closes | 10 of 10 | 4 | 4 | 4 |
-| Overhead picture blurred or noisy | 10 of 10 | 17 | 17 | 17 |
-| Overhead camera bumped | 10 of 10 | 15 | 15 | 15 |
-| Belt changes speed | 10 of 10 | 10 | 10 | 10 |
+| A part slips off the cup | 8 of 10 | 33 | 33 | 30 |
+| A part is knocked off the table | 10 of 10 | 9 | 7 | cannot be |
+| A bin's lid closes | 10 of 10 | 5 | 5 | 5 |
+| Overhead picture blurred or noisy | 10 of 10 | 14 | 14 | 14 |
+| Overhead camera bumped | 10 of 10 | 18 | 18 | 18 |
+| Belt changes speed | 10 of 10 | 16 | 16 | 16 |
+
+**Compared with the version before it,** which carried parts over the other bins and did not check the shape, in the same 50 scenes ([raw results](docs/results/chaos_offline_before_carrying_around.json)):
+
+| | Before | Now |
+|---|---|---|
+| Mixed, 10% | 19 of 20 | 20 of 20 |
+| Mixed, 25% | 17 of 20 | 19 of 20 |
+| Slips only, 50% | 6 of 10 | 8 of 10 |
+| Parts that ended up in a wrong bin | 7 | **0** |
 
 - "Fixed" means that the whole job came out right, or for a slip, that the part got where it belonged. So when one slip spoils a job, the other faults in it count as not fixed either.
-- A part on the floor is out of reach. It does not count against the job, and counts as noticed if the robot reports a part as lost. Of the two that it did not report, one fell before the camera ever saw it, and the other was a part that the robot had already decided to leave.
-- **Slips are the weak spot.** Four of the five jobs that went wrong in the mixed test had a part that slipped into a wrong bin, and the robot cannot pick from bins. In one of those it did not know that, and reported the part as lost. In the fifth, it counted one part twice.
-- A separate check of the simulation found no collision, no joint above its speed limit, and no arm over the operator area in any of these 120 jobs.
+- A part on the floor is out of reach. It does not count against the job, and counts as noticed if the robot reports a part as lost.
+- With this few jobs, a difference of one or two can be luck. The clearest change is that no slipping part fell into a wrong bin.
+- **What still went wrong,** in three jobs: the belt slowed down just after a part came into view, and the robot counted it as a new one; a dropped part landed on top of another; and a dropped part landed with its scratch facing down, so the second check called it good.
+- The arm cannot reach parts that fall close to its own base (within about 28 cm). It reports them as failed.
+- A separate check of the simulation found no collision, no joint above its speed limit, and no arm over the operator area in any of these jobs.
 
 ```bash
-python -m workcell.bench chaos --level 0.25 --seed 13100           # also --seed 13200, and --level 0.1 or 0
-python -m workcell.bench chaos --level 0.5 --seed 13000 --fault slip
+python -m workcell.bench chaos --level 0.25 --seed 16100           # also --seed 16200, and --level 0.1 or 0
+python -m workcell.bench chaos --level 0.5 --seed 16000 --fault slip
 ```
 
 ### Full system (coming soon)

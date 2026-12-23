@@ -6,10 +6,12 @@ its cameras, its joints, the cup's vacuum, and a part counter in each bin (see c
 
 from __future__ import annotations
 
+import itertools
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field, replace
+from typing import NoReturn
 
 import numpy as np
 
@@ -23,9 +25,16 @@ from workcell.inspection import (
     crop_close_up,
     shows_part,
 )
-from workcell.kinematics import MAX_JOINT_ACCELERATION, BeltCatch, Kinematics, Trajectory
+from workcell.kinematics import (
+    LOOSE_PART,
+    MAX_JOINT_ACCELERATION,
+    BeltCatch,
+    Kinematics,
+    Trajectory,
+)
 from workcell.layout import (
     BELT_TOP,
+    BIN_HALF_WIDTH,
     BINS,
     HOME_QPOS,
     MIN_PART_SPACING,
@@ -43,14 +52,16 @@ from workcell.perception import (
     detect_parts,
     is_clear,
     lid_closed,
+    looks_like_a_cube,
 )
-from workcell.safety import Shield
+from workcell.safety import HELD_RADIUS, Shield
 
 TRAVEL_HEIGHT = 0.22  # cup tip height when moving across the table
 APPROACH_HEIGHT = 0.07  # where the slow final approach to a part begins
 LOWEST_PICK = 0.028  # lower than any part's top: reaching it means nothing is there
 CHECK_HEIGHT = 0.12  # cup tip height below which the wrist camera checks what is under it
 CENTERED = 0.85  # how much of a ring around the cup's target must have the part's color
+SHAPE_CLEAR = 0.06  # see looks_like_a_cube: when it is clear that the shape is another one
 APPROACH_SPEED = 0.06  # m/s, on average
 SEARCH_SPEED = 0.015  # m/s, when no part was where its top should be
 PRESS = 0.001  # aim slightly below the part's top, to be sure of touching it
@@ -64,6 +75,11 @@ LOOK_FRAMES = 5  # images per look, to measure how fast parts move
 LOOK_INTERVAL = 0.15  # seconds between them
 INSPECT_HEIGHT = 0.15  # cup tip height while the wrist camera looks at a part
 QUEUE_Y = 0.20  # beyond this, parts may be waiting at the end of the belt
+FALL_TIME = 0.19  # seconds that a part takes to fall from travel height to the table
+# Where to pause beside a bin before going in, seen from its center, and points on the way there.
+ENTRIES = [(dx, dy) for dx in (0.0, 0.06, 0.10) for dy in (-0.14, -0.12)]
+DETOURS: list[tuple[tuple[float, float], ...]] = [
+    (), ((0.55, 0.18),), ((0.60, 0.12),), ((0.45, 0.15),)]
 SERVO_LAG = 0.1  # seconds; the arm's damping gain divided by its stiffness gain
 
 
@@ -111,6 +127,8 @@ class Robot:
         self._camera = Camera(*self.cell.camera_calibration("overhead"))
         self._tracker = Tracker()
         self._held: SeenPart | None = None  # the part in the cup, if `look` had found it
+        self._counts = {name: self.cell.bin_count(name) for name in BINS}  # that it knows of
+        self._target: str | None = None  # the part that the cup is meant to touch
 
     def path_ahead(self, points: int = 24) -> np.ndarray:
         """Where the cup will go in the motion that is under way, for showing to people."""
@@ -132,6 +150,7 @@ class Robot:
         `details["parts"]` lists them, each with an id that stays the same from look to
         look. Parts that the arm hides are remembered, with `visible` set to False. A part with
         `refound` was lost for a while: it may be another one that looks the same.
+        `fell_in` lists parts that came off the cup earlier and dropped into a bin since.
         `was_unclear` says that some pictures were too blurred or noisy and were taken again, and
         `camera_moved` that the camera is not where it was, which is now taken into account.
         """
@@ -165,9 +184,17 @@ class Robot:
         For a part moving along the belt, give its `speed` in m/s, and in `seen_at` the
         time when it was at (x, y), if that is not now. The arm meets it further along.
         """
-        if speed:
-            return self._run(self._catch, x, y, speed, seen_at)
-        return self._run(self._pick, x, y)
+        near = {p.id: float(np.hypot(p.position_at(self.cell.time)[0] - x,
+                                     p.position_at(seen_at or self.cell.time)[1] - y))
+                for p in self._tracker.parts.values()}
+        self._target = min(near, key=lambda i: near[i]) if min(
+            near.values(), default=1.0) < PART_HEIGHT else None
+        try:
+            if speed:
+                return self._run(self._catch, x, y, speed, seen_at)
+            return self._run(self._pick, x, y)
+        finally:
+            self._target = None
 
     def place(self, bin_name: str) -> SkillResult:
         """Put the held part into a bin: "A", "B" or "reject"."""
@@ -223,6 +250,7 @@ class Robot:
     def _look(self) -> dict:
         frames: list[tuple[float, list]] = []
         notes: dict[str, bool] = {}
+        fell_in = self._late_arrivals()
         give_up = self.cell.time + CLEAR_WITHIN
         while len(frames) < LOOK_FRAMES:
             if frames:
@@ -251,7 +279,19 @@ class Robot:
                 "x": round(x, 4), "y": round(y, 4), "on_belt": part.on_belt,
                 "speed": round(part.speed, 4), "visible": part.seen_at == now,
             })
-        return {"parts": parts, **notes}
+        return {"parts": parts, **notes, **({"fell_in": fell_in} if fell_in else {})}
+
+    def _late_arrivals(self) -> dict[str, str]:
+        """Parts that came off the cup earlier, and have dropped into a bin since: for example
+        from its closed lid, when that opened. Each with its bin."""
+        found = {}
+        for name in BINS:
+            while self.cell.bin_count(name) > self._counts[name]:
+                self._counts[name] += 1
+                part_id = self._tracker.fell_into_a_bin()
+                if part_id:
+                    found[part_id] = name
+        return found
 
     def _hidden(self, x: float, y: float, cup_only: bool = False) -> bool:
         """Whether the arm is between the overhead camera and a point on the table."""
@@ -355,17 +395,20 @@ class Robot:
 
     def _pick_part(self, part_id: str) -> dict:
         part = self._known(part_id)
+        self._target = part_id
         try:
             if part.speed:
-                details = self._catch(part.x, part.y, part.speed, part.seen_at)
+                details = self._catch(part.x, part.y, part.speed, part.seen_at, part)
             else:
-                details = self._pick(part.x, part.y, part.color)
+                details = self._pick(part.x, part.y, part)
         except _Failed as failure:
             if failure.result.error == "nothing_there":
                 self._tracker.lose(part)  # it is not where it was
             elif failure.result.error == "dropped":
                 self._lose_held(part)
             raise
+        finally:
+            self._target = None
         self._tracker.forget(part_id)
         self._held = part
         return {"part": part_id, "color": part.color, "shape": part.shape, **details}
@@ -375,7 +418,7 @@ class Robot:
         self._follow(Trajectory([self._qpos, HOME_QPOS]))
         return {}
 
-    def _pick(self, x: float, y: float, color: str | None = None) -> dict:
+    def _pick(self, x: float, y: float, part: SeenPart | None = None) -> dict:
         if self.cell.attached:
             raise _Failed("already_holding", message="place the held part first")
         if not np.isfinite([x, y]).all():
@@ -384,20 +427,19 @@ class Robot:
         on_belt = (self.cell.belt_speed > 0
                    and self.shield.belt_x[0] <= x <= self.shield.belt_x[1])
         surface = (BELT_TOP if on_belt else 0.0) + PART_HEIGHT
-        seen: list[bool] = []
+        seen: list[str] = []
 
         def check() -> bool:  # on the way down, just before the cup blocks the view
-            if color and not seen and self._kinematics.forward(self._qpos)[0][2] < CHECK_HEIGHT:
-                seen.append(self._under_cup(x, y, surface, color))
+            if part and not seen and self._kinematics.forward(self._qpos)[0][2] < CHECK_HEIGHT:
+                seen.append(self._under_cup(x, y, surface, part))
             return False
 
         self._move_straight((x, y, APPROACH_HEIGHT), until=check)
         # Come to rest right at the top of the part, so that touching it is gentle. If
         # nothing is there, feel for it slowly a little further down.
-        if seen == [False]:
-            self._rise()  # a queue on the belt can move while the arm is on its way
-            raise _Failed("nothing_there", message=f"the {color} part is not right under the "
-                          "cup; look again", x=x, y=y)
+        if part and seen not in ([], ["right"]):
+            self._rise()
+            self._refuse(part, seen[0])
         top = surface - PRESS
         height = APPROACH_HEIGHT
         for target, speed in ((top, APPROACH_SPEED), (LOWEST_PICK, SEARCH_SPEED)):
@@ -414,8 +456,9 @@ class Robot:
             raise _Failed("dropped", message="the part came off while lifting", x=x, y=y)
         return {"x": x, "y": y}
 
-    def _under_cup(self, x: float, y: float, top: float, color: str) -> bool:
-        """Whether the wrist camera sees a part of this color right where the cup will touch.
+    def _under_cup(self, x: float, y: float, top: float, part: SeenPart) -> str:
+        """What the wrist camera sees just where the cup will touch: the "right" part, the
+        "other_shape", or something else, "not_there".
 
         Off-center, the cup could touch a neighbor first.
         """
@@ -424,9 +467,24 @@ class Robot:
         angles = np.linspace(0, 2 * np.pi, 24, endpoint=False)
         ring = np.column_stack([x + 0.015 * np.cos(angles), y + 0.015 * np.sin(angles),
                                 np.full(24, top)])
-        return color_share(image, camera.to_pixels(ring), color) > CENTERED
+        if color_share(image, camera.to_pixels(ring), part.color) <= CENTERED:
+            return "not_there"
+        cube = looks_like_a_cube(image, camera, x, y, top, part.color)
+        return "right" if (cube if part.shape == "cube" else -cube) > -SHAPE_CLEAR else (
+            "other_shape")
 
-    def _catch(self, x: float, y: float, speed: float, seen_at: float | None) -> dict:
+    def _refuse(self, part: SeenPart, seen: str) -> NoReturn:
+        """Say why this part was not touched, after looking at it from close by."""
+        if seen == "other_shape":
+            self._tracker.correct_shape(part)
+            raise _Failed("other_shape", message=f"from close by it is not a {part.shape}; "
+                          "look again", part=part.id)
+        # For example, a queue on the belt can move while the arm is on its way.
+        raise _Failed("nothing_there", message=f"the {part.color} part is not right under the "
+                      "cup; look again", part=part.id)
+
+    def _catch(self, x: float, y: float, speed: float, seen_at: float | None,
+               part: SeenPart | None = None) -> dict:
         if self.cell.attached:
             raise _Failed("already_holding", message="place the held part first")
         seen_at = self.cell.time if seen_at is None else seen_at
@@ -447,8 +505,18 @@ class Robot:
         if motion is None:
             raise _Failed("unreachable", message="the arm cannot follow the part", x=x, y=y)
         # Checked as if already holding the part, which is the stricter case.
-        self._follow(motion, each=self.cell.suction_on, load=PART_HEIGHT)
+        seen: list[str] = []
+
+        def not_there() -> bool:  # on the way down, just before the cup blocks the view
+            if part and not seen and self._kinematics.forward(self._qpos)[0][2] < CHECK_HEIGHT:
+                here = y + speed * (self.cell.time - seen_at)
+                seen.append(self._under_cup(x, here, BELT_TOP + PART_HEIGHT, part))
+            return seen not in ([], ["right"])
+
+        self._follow(motion, until=not_there, each=self.cell.suction_on, load=PART_HEIGHT)
         self._rise()
+        if part and seen not in ([], ["right"]):
+            self._refuse(part, seen[0])
         if not self.cell.attached:
             raise _Failed("nothing_there", message="the cup touched no part",
                           x=x, y=round(catch.contact_y, 3))
@@ -487,6 +555,8 @@ class Robot:
         if bin_name not in BINS:
             raise _Failed("unknown_bin", bin=bin_name, choices=list(BINS))
         if not self.cell.attached:
+            if self._held:  # it came off while the arm was waiting
+                return self._came_off(bin_name)
             raise _Failed("not_holding", message="pick a part first")
         before = self.cell.bin_count(bin_name)
         # Fill the bin in layers of four, so that parts do not pile up in the middle.
@@ -494,12 +564,11 @@ class Robot:
         cx, cy = BINS[bin_name].center
         x = cx + (0.035 if slot in (1, 2) else -0.035)
         y = cy + (0.035 if slot >= 2 else -0.035)
-        counts = {name: self.cell.bin_count(name) for name in BINS}
 
         def came_off() -> bool:
             return not self.cell.attached
 
-        self._move_above(x, y, until=came_off)
+        self._carry_above(x, y, bin_name, until=came_off)
         if self.cell.attached:
             image = self.cell.render("wrist", *CLOSE_UP_SIZE)
             camera = Camera(*self.cell.camera_calibration("wrist"), CLOSE_UP_SIZE)
@@ -507,19 +576,9 @@ class Robot:
                 raise _Failed("bin_blocked", bin=bin_name, message="the bin's lid is closed; the "
                               "part is still in the cup. Wait a little, then place it again")
             self._move_straight((x, y, (layer + 1) * PART_HEIGHT + 0.025), until=came_off)
-        held, self._held = self._held, None
         if not self.cell.attached:
-            self._wait(0.6)  # until it has landed
-            into = next((n for n in BINS if self.cell.bin_count(n) > counts[n]), None)
-            self._rise()
-            if into == bin_name:
-                return {"bin": bin_name, "parts_in_bin": self.cell.bin_count(bin_name),
-                        "came_off": True}
-            if into:
-                raise _Failed("wrong_bin", bin=bin_name, fell_into=into, message="the part came "
-                              f"off on the way and fell into {into}, where it cannot be picked")
-            self._lose_held(held)
-            raise _Failed("dropped", message="the part came off on the way", bin=bin_name)
+            return self._came_off(bin_name)
+        held, self._held = self._held, None
         self.cell.suction_off()
         self._wait(0.3)
         self._rise()
@@ -527,7 +586,25 @@ class Robot:
         if self.cell.bin_count(bin_name) <= before:
             self._lose_held(held)
             raise _Failed("missed_bin", message="the part is not in the bin", bin=bin_name)
+        self._counts[bin_name] = self.cell.bin_count(bin_name)
         return {"bin": bin_name, "parts_in_bin": self.cell.bin_count(bin_name)}
+
+    def _came_off(self, bin_name: str) -> dict:
+        """Find out where a part fell that was on its way to a bin."""
+        held, self._held = self._held, None
+        self._wait(0.6)  # until it has landed
+        into = next((n for n in BINS if self.cell.bin_count(n) > self._counts[n]), None)
+        if into:
+            self._counts[into] += 1
+        self._rise()
+        if into == bin_name:
+            return {"bin": bin_name, "parts_in_bin": self.cell.bin_count(bin_name),
+                    "came_off": True}
+        if into:
+            raise _Failed("wrong_bin", bin=bin_name, fell_into=into, message="the part came "
+                          f"off on the way and fell into {into}, where it cannot be picked")
+        self._lose_held(held)
+        raise _Failed("dropped", message="the part came off on the way", bin=bin_name)
 
     def _put_back(self) -> dict:
         if not self.cell.attached:
@@ -592,11 +669,60 @@ class Robot:
             swing = Trajectory(path)
         self._follow(swing, until)
 
+    def _carry_above(self, x: float, y: float, bin_name: str, until: Callable[[], bool]) -> None:
+        """Bring a part above a bin by the quickest way on which it cannot fall into another."""
+        self._rise()
+        start = self._qpos
+
+        def motions(points) -> list[Trajectory]:
+            stops = [start]
+            for point in points:
+                there = self._kinematics.inverse((*point, TRAVEL_HEIGHT), start=stops[-1])
+                if not there.ok:
+                    return []
+                stops.append(there.qpos)
+            if len(stops) == 2:
+                return [Trajectory(stops)]
+            return [Trajectory(stops[:-1]), Trajectory(stops[-2:])]  # with a rest at the entry
+
+        cx, cy = BINS[bin_name].center
+        ways = [motions([(x, y)])] + [
+            motions([*detour, (cx + dx, cy + dy), (x, y)])
+            for detour, (dx, dy) in itertools.product(DETOURS, ENTRIES)]
+        for way in sorted(filter(None, ways), key=lambda way: sum(m.duration for m in way)):
+            if any(self._could_fall_into_another(m, bin_name)
+                   or self.shield.check(m, self._kinematics, m.qpos(0.0), PART_HEIGHT,
+                                        self._loose)
+                   for m in way):
+                continue
+            for motion in way:
+                self._follow(motion, until)
+                if until():
+                    return
+            return
+        self._move_above(x, y, until)  # a short risk is better than not placing it at all
+
+    def _could_fall_into_another(self, motion: Trajectory, bin_name: str) -> bool:
+        """Whether a part that comes off during this motion could land in a different bin."""
+        times = np.linspace(0.0, motion.duration, 50)
+        tips = np.array([self._kinematics.forward(motion.qpos(t))[0][:2] for t in times])
+        speed = np.gradient(tips, times, axis=0)
+        landing = np.concatenate([tips + speed * fall for fall in (0.0, FALL_TIME / 2, FALL_TIME)])
+        return any((np.abs(landing - other.center).max(axis=1) < BIN_HALF_WIDTH + HELD_RADIUS)
+                   .any() for name, other in BINS.items() if name != bin_name)
+
     def _problem(self, trajectory: Trajectory, load: float | None = None) -> str | None:
         """What the safety shield has against a motion, if anything."""
         if load is None:
             load = PART_HEIGHT if self.cell.attached else 0.0
-        return self.shield.check(trajectory, self._kinematics, self._qpos, load)
+        return self.shield.check(trajectory, self._kinematics, self._qpos, load, self._loose)
+
+    def _loose(self, after: float) -> np.ndarray:
+        """Where the parts should be some seconds from now, except the one to pick up."""
+        moment = self.cell.time + after
+        return np.array([
+            (*p.position_at(moment), (BELT_TOP if p.on_belt else 0.0) + PART_HALF_HEIGHT)
+            for p in self._tracker.parts.values() if p.id != self._target]).reshape(-1, 3)
 
     def _rise(self) -> None:
         tip, _ = self._kinematics.forward(self._qpos)
@@ -620,6 +746,8 @@ class Robot:
         update.
         """
         problem = self._problem(trajectory, load)
+        if problem and LOOSE_PART in problem:
+            raise _Failed("part_in_the_way", message=f"{problem}; look again")
         if problem:
             raise _Failed("unsafe", message=problem)
         steps = int(np.ceil(trajectory.duration / self.cell.control_period))
