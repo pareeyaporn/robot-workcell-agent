@@ -10,7 +10,7 @@
 
 **[🕹️ Look around in your browser](https://pareeyaporn.github.io/robot-workcell-agent/replay/index.html)**, without installing anything: replay two real jobs from seven angles, with the reason for every step.
 
-> 🚧 **Status: in progress (build started December 2026).** The simulated workcell, the arm, and finding parts by camera work today. The robot also follows typed instructions, with an AI planner or without AI. In chaos mode, things go wrong on purpose and the robot has to cope. You can also press a button and speak. The 100-task benchmark is built and run without AI and with two AI models.
+> ✅ **Status: version 1 is finished (December 2026).** Tell the robot what to do by typing or speaking, with an AI planner or without AI. It finds the parts by camera, checks them for damage, picks them from the table or the moving belt, and can recover when things go wrong, such as a part that slips. Claude Sonnet 5.6 did 98 of the [100 benchmark tasks](#the-100-task-benchmark) right. Everything runs in simulation, and nothing has been tried on a real arm.
 
 | | Part | Status |
 |---|---|---|
@@ -23,21 +23,21 @@
 | 🧠 | Planner: plain-English instructions to finished jobs | ✅ Works, with an AI model or offline rules |
 | 💥 | Chaos mode: six kinds of trouble, such as slipping parts and closed lids | ✅ Works; scored with and without AI |
 | 🎙️ | Voice: press a button and speak, check what it heard, hear the answer | ✅ Works; scored with one real voice so far |
-| 📊 | Benchmark: 100 tasks with fixed right answers | 🟡 Run without AI and with two AI models. Chaos mode with AI, and repeats are left |
+| 📊 | Benchmark: 100 tasks with fixed right answers | ✅ Run without AI and with two AI models, with some tasks repeated. In chaos mode, the 100 tasks were run without AI only |
 
-Weeks 1 to 3 of 4 are done. Voice was tested with one person only. Week 4 is the full benchmark, which has started. See [TASKS.md](TASKS.md) for the plan. To try it now, go to [Run it](#-run-it).
+Voice was tested with one person only. The other limits are listed under [Limitations](#%EF%B8%8F-limitations), and [TASKS.md](TASKS.md) shows how it was built, week by week. To try it now, go to [Run it](#-run-it).
 
 ## 🎯 The goal
 
 > 🎙️ *"Inspect everything on the belt. Good red parts go to bin A, anything damaged goes to reject, and tell me what you found."*
 
-When finished, a robot arm will work a small simulated factory cell: parts arrive on a moving conveyor, an AI agent turns spoken or typed instructions into a plan, the robot's cameras find and inspect each part, a safety layer checks every move before it happens, and the arm picks and places parts in a physics simulation. When something fails (a part slips, a bin is blocked, a part was mis-sorted), the agent notices and fixes it. A mission-control dashboard shows the cameras, the plan, and live factory metrics.
+A robot arm works a small simulated factory cell: parts arrive on a moving conveyor, an AI agent turns spoken or typed instructions into a plan, the robot's cameras find and inspect each part, a safety layer checks every move before it happens, and the arm picks and places parts in a physics simulation. When something fails (a part slips, a bin is blocked, a part was mis-sorted), the agent notices and fixes it. A mission-control dashboard shows the cameras, the plan, and live factory metrics.
 
 ---
 
-## ✨ Highlights of the full design
+## ✨ Highlights
 
-All of these work today, except that a few benchmark runs are left.
+All of these work today.
 
 | | Feature | What it shows |
 |---|---|---|
@@ -561,7 +561,7 @@ A key can also go in `.env`: copy `.env.example`.
 Python · MuJoCo · NumPy · OpenCV · LLM tool calling · vision-language model · faster-whisper · Starlette and WebSockets · pytest · Ruff · mypy · GitHub Actions · built with Claude Code
 
 ## 🗺️ Roadmap
-See [TASKS.md](TASKS.md). Next after v1: a real low-cost arm (SO-101 with LeRobot) running the same skills interface, two-arm handoffs, and learning-based grasping.
+Version 1 is done. Ideas for later: a real low-cost arm (SO-101 with LeRobot) running the same skills interface, two-arm handoffs, and learning-based grasping. See [TASKS.md](TASKS.md).
 
 ## ⚠️ Limitations
 - Speech can be misheard in a way that still makes sense ("move two" and "move to"), so check what it heard before you press Start. A spoken "stop" is an extra: use the Stop button.
