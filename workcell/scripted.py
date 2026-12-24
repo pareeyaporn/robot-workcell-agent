@@ -18,6 +18,8 @@ OUT_OF_FEEDER = FEEDER_Y[1] + 0.03
 
 @dataclass(frozen=True)
 class Delivery:
+    """How moving one part to a bin went."""
+
     part: str
     bin: str
     result: SkillResult

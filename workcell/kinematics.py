@@ -8,11 +8,15 @@ from __future__ import annotations
 import copy
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Any
 
 import mujoco
 import numpy as np
 
-from workcell.layout import PART_HALF_HEIGHT
+from workcell.layout import (
+    PART_HALF_HEIGHT,
+    Numbers,
+)
 
 N_JOINTS = 7
 # Franka's published limits for the Panda, and the fraction of them we allow ourselves.
@@ -30,6 +34,8 @@ LOOSE_PART = "a loose part"
 
 @dataclass(frozen=True)
 class IKSolution:
+    """Joint angles for a cup position, and how far off they are."""
+
     qpos: np.ndarray
     ok: bool
     position_error: float  # meters
@@ -128,7 +134,7 @@ class Kinematics:
         return view.xpos.copy(), -view.xmat.reshape(3, 3)[:, 2]
 
     def inverse(
-        self, position, yaw: float | None = None, start: np.ndarray | None = None,
+        self, position: Numbers, yaw: float | None = None, start: np.ndarray | None = None,
         keep_posture: bool = False,
     ) -> IKSolution:
         """Joint angles that put the cup tip at `position`, pointing straight down.
@@ -159,7 +165,7 @@ class Kinematics:
         assert best is not None  # there is always at least one guess
         return best
 
-    def postures(self, position, near: np.ndarray, count: int = 80) -> list[np.ndarray]:
+    def postures(self, position: Numbers, near: np.ndarray, count: int = 80) -> list[np.ndarray]:
         """Other joint angles that put the cup tip there, the ones closest to `near` first.
 
         Close to its own base the arm has to fold in ways that `inverse` does not try.
@@ -168,7 +174,8 @@ class Kinematics:
         found = [self._descend(np.asarray(position, dtype=float), None, g, g) for g in guesses]
         return sorted((s.qpos for s in found if s.ok), key=lambda q: np.abs(q - near).max())
 
-    def _descend(self, position, yaw, guess, nominal, exact: bool = False,
+    def _descend(self, position: Numbers, yaw: float | None, guess: np.ndarray, nominal: np.ndarray,
+                 exact: bool = False,
                  iterations: int = 150) -> IKSolution:
         qpos = np.clip(guess, self.lower, self.upper)
         jac_pos = np.zeros((3, self.model.nv))
@@ -201,7 +208,7 @@ class Kinematics:
         close = distance < self.POSITION_TOLERANCE and angle < self.ANGLE_TOLERANCE
         return IKSolution(qpos, bool(close and facing_down), distance, angle)
 
-    def straight_path(self, start_qpos: np.ndarray, position) -> np.ndarray | None:
+    def straight_path(self, start_qpos: np.ndarray, position: Numbers) -> np.ndarray | None:
         """Joint waypoints that move the cup tip in a straight line, or None if blocked."""
         start, _ = self.forward(start_qpos)
         position = np.asarray(position, dtype=float)
@@ -285,7 +292,7 @@ def _interpolate(points: np.ndarray, slopes: np.ndarray, fraction: float) -> np.
     )
 
 
-def minimum_jerk(fraction):
+def minimum_jerk(fraction: Any) -> Any:
     """Smooth progress from 0 to 1, starting and ending at rest."""
     f = np.clip(fraction, 0.0, 1.0)
     return f**3 * (10 - 15 * f + 6 * f**2)
@@ -316,16 +323,16 @@ class BeltCatch:
     def duration(self) -> float:
         return self.DESCENT + self.DWELL + self.LIFT
 
-    def _travel(self, time):
+    def _travel(self, time: Any) -> Any:
         """Distance moved along the belt since the start."""
         # The integral of a speed that rises and falls smoothly (smoothstep).
-        def ramp(t):
+        def ramp(t: Any) -> Any:
             f = np.clip(t / self.RAMP, 0.0, 1.0)
             return self.RAMP * (f**3 - f**4 / 2) + np.maximum(t - self.RAMP, 0.0)
 
         return self.speed * (ramp(time) - ramp(time - (self.duration - self.RAMP)))
 
-    def tip(self, time) -> np.ndarray:
+    def tip(self, time: Any) -> np.ndarray:
         """Cup tip position at a time (or array of times)."""
         time = np.asarray(time, dtype=float)
         y = self.contact_y + self._travel(time) - self._travel(self.DESCENT)

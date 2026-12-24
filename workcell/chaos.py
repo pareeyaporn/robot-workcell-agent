@@ -15,6 +15,7 @@ a real cell. What went wrong goes to `faults`, for the log and for scoring.
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import Any
 
 import cv2
 import mujoco
@@ -30,14 +31,14 @@ class ChaoticWorkcell(Workcell):
     """`chaos` is the chance of each fault at every pick, or a chance for each kind."""
 
     def __init__(self, seed: int = 0, n_parts: int = 6, belt: bool = True,
-                 chaos: float | dict[str, float] = 0.1, **kwargs):
+                 chaos: float | dict[str, float] = 0.1, **kwargs: Any) -> None:
         self.chances = dict.fromkeys(FAULTS, chaos) if isinstance(chaos, (int, float)) else chaos
         if unknown := set(self.chances) - set(FAULTS):
             raise ValueError(f"unknown faults: {sorted(unknown)}")
         self.on_fault: Callable[[dict], object] | None = None
         super().__init__(seed, n_parts, belt, **kwargs)
 
-    def reset(self, seed: int, *args, **kwargs) -> None:
+    def reset(self, seed: int, *args: Any, **kwargs: Any) -> None:
         super().reset(seed, *args, **kwargs)
         self._chance = np.random.default_rng([seed, 4])
         self.faults: list[dict] = []
@@ -85,7 +86,7 @@ class ChaoticWorkcell(Workcell):
         self.suction_off()
         return {"part": part}
 
-    def _knocked(self, _) -> dict | None:
+    def _knocked(self, _: Any) -> dict | None:
         on_table = [n for n in self.truth_parts if n != self._attached and n not in self._waiting
                     and self.truth_bin_of(n) is None and 0 < self.truth_position(n)[2] < 0.06]
         if not on_table:
@@ -96,7 +97,7 @@ class ChaoticWorkcell(Workcell):
         joint.qvel[:] = [0, 0.5, 0, 2, 0, 0]
         return {"part": name}
 
-    def _blocked(self, _) -> dict | None:
+    def _blocked(self, _: Any) -> dict | None:
         cup = self.data.site("cup_tip").xpos
         far = [n for n, b in BINS.items() if n not in self._reopen
                and np.abs(cup[:2] - b.center).max() > BIN_HALF_WIDTH + 0.08]
@@ -107,13 +108,13 @@ class ChaoticWorkcell(Workcell):
         self._reopen[name] = self.time + seconds
         return {"bin": name, "until": round(self.time + seconds, 2)}
 
-    def _unclear(self, _) -> dict:
+    def _unclear(self, _: Any) -> dict:
         self._unclear_until = self.time + float(self._chance.uniform(2, 8))
         self._blurred = bool(self._chance.random() < 0.5)
         return {"how": "blurred" if self._blurred else "noisy",
                 "until": round(self._unclear_until, 2)}
 
-    def _bumped(self, _) -> dict:
+    def _bumped(self, _: Any) -> dict:
         camera = self.model.camera("overhead")
         shift = self._chance.uniform(-0.015, 0.015, 3)
         turn = np.radians(self._chance.uniform(-0.8, 0.8, 3))
@@ -125,7 +126,7 @@ class ChaoticWorkcell(Workcell):
         return {"shift_mm": (1000 * shift).round(1).tolist(),
                 "turn_degrees": np.degrees(turn).round(2).tolist()}
 
-    def _belt(self, _) -> dict | None:
+    def _belt(self, _: Any) -> dict | None:
         if not self.belt_speed:
             return None
         factor = float(self._chance.choice([0.5, 0.7, 1.4]))
@@ -137,7 +138,7 @@ class ChaoticWorkcell(Workcell):
 
     # --- cameras ----------------------------------------------------------------------
 
-    def render(self, camera="front", width: int = 640, height: int = 480) -> np.ndarray:
+    def render(self, camera: Any = "front", width: int = 640, height: int = 480) -> np.ndarray:
         image = super().render(camera, width, height)
         if isinstance(camera, str) and camera == "overhead" and self.time < self._unclear_until:
             if self._blurred:

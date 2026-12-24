@@ -46,6 +46,7 @@ class Rule:
     step: int = 0
 
     def fits(self, part: Part) -> bool:
+        """Whether the rule is about this part."""
         return ((not self.quality or (self.quality == "damaged") == bool(part.defect))
                 and (not self.colors or part.color in self.colors)
                 and self.shape in (None, part.shape)
@@ -54,6 +55,8 @@ class Rule:
 
 @dataclass(frozen=True)
 class Task:
+    """One of the 100 tasks: an instruction, the scene, and the right result."""
+
     number: int
     group: int  # 1 to 6
     text: str
@@ -65,6 +68,7 @@ class Task:
     limit: float | None = None  # seconds, if the instruction names a time
 
     def scene(self) -> Workcell:
+        """The cell as it is at the start of this task."""
         return Workcell(self.seed, 8, self.belt, belt_speed=self.belt_speed,
                         spawn_interval=self.spawn_interval, varied=True)
 
@@ -455,6 +459,7 @@ def _group(rule: Rule) -> str:
 
 
 def as_page() -> str:
+    """All tasks as a Markdown page."""
     lines = ["# The 100 benchmark tasks", "",
              "Made by `python -m workcell.benchmark` from "
              "[benchmark.py](../workcell/benchmark.py): change the tasks there, not here.", "",

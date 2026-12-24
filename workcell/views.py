@@ -7,12 +7,19 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
+from typing import Any
 
 import cv2
 import mujoco
 import numpy as np
 
-from workcell.layout import BIN_HALF_WIDTH, BIN_WALL_HEIGHT, BINS, PART_HALF_HEIGHT
+from workcell.layout import (
+    BIN_HALF_WIDTH,
+    BIN_WALL_HEIGHT,
+    BINS,
+    PART_HALF_HEIGHT,
+    Numbers,
+)
 from workcell.perception import Camera
 from workcell.scene import Workcell
 
@@ -37,6 +44,7 @@ class Orbit:
             distance=min(max(distance, FREE_VIEW_NEAREST), FREE_VIEW_FURTHEST))
 
     def for_mujoco(self) -> mujoco.MjvCamera:
+        """This angle as a camera of the simulator."""
         camera = mujoco.MjvCamera()
         camera.type = mujoco.mjtCamera.mjCAMERA_FREE
         camera.lookat[:] = self.lookat
@@ -45,6 +53,7 @@ class Orbit:
         return camera
 
     def for_drawing(self, size: tuple[int, int]) -> Camera:
+        """The same angle, to work out where to draw on the picture."""
         turn, tilt = np.radians(self.azimuth), np.radians(self.elevation)
         forward = np.array([np.cos(tilt) * np.cos(turn), np.cos(tilt) * np.sin(turn),
                             np.sin(tilt)])
@@ -73,12 +82,14 @@ class Choice:
     orbits: Mapping[str, Orbit] = field(default_factory=lambda: dict(ORBITS))
 
     def showing(self, main: str, small: list[str]) -> Choice:
+        """The same choice with other views on show."""
         if main not in LABELS or any(view not in LABELS for view in small):
             raise ValueError("no such view")
         others = [view for view in dict.fromkeys(small) if view != main]
         return replace(self, main=main, small=tuple(others[:3]))
 
     def turned(self, view: str, azimuth: float, elevation: float, distance: float) -> Choice:
+        """The same choice with one view turned, tilted or zoomed."""
         if view not in ORBITS:
             raise ValueError("this view cannot be turned")
         orbit = self.orbits[view].turned(azimuth, elevation, distance)
@@ -87,6 +98,8 @@ class Choice:
 
 @dataclass(frozen=True)
 class Frame:
+    """One picture for the page."""
+
     jpeg: bytes
     number: int  # goes up with every picture drawn, so that each is sent only once
 
@@ -120,7 +133,7 @@ class Painter:
             self._frames[view] = Frame(jpeg(image), self._count)
         return dict(self._frames)
 
-    def picture(self, choice: Choice, on_overhead=None) -> np.ndarray:
+    def picture(self, choice: Choice, on_overhead: Callable | None = None) -> np.ndarray:
         """Only the large view, as an image."""
         self._follow_gripper()
         return self._render(choice, choice.main, on_overhead)
@@ -152,7 +165,7 @@ class Painter:
         away = gripper - self._target
         self._target += away * (1.0 if np.linalg.norm(away) > 0.3 else 0.1)
 
-    def _render(self, choice: Choice, view: str, on_overhead) -> np.ndarray:
+    def _render(self, choice: Choice, view: str, on_overhead: Callable | None) -> np.ndarray:
         size = self._size(choice, view)
         if view in ORBITS:
             return self._cell.render(self._orbit(choice, view).for_mujoco(), *size)
@@ -163,12 +176,14 @@ class Painter:
 
 
 def jpeg(image: np.ndarray) -> bytes:
+    """A picture as JPEG data."""
     done, data = cv2.imencode(".jpg", image[:, :, ::-1], [cv2.IMWRITE_JPEG_QUALITY, JPEG_QUALITY])
     assert done
     return data.tobytes()
 
 
-def drawing(camera: Camera, label: str, part=None, path=(), bin_name: str | None = None) -> dict:
+def drawing(camera: Camera, label: str, part: Any = None, path: Numbers = (),
+            bin_name: str | None = None) -> dict:
     """What to draw on a view: a box around a part, the path of the cup, and a bin.
 
     `part` is the center of the part and `path` the points that the cup will pass, both in
@@ -177,7 +192,7 @@ def drawing(camera: Camera, label: str, part=None, path=(), bin_name: str | None
     width, height = camera.size
     result: dict = {"label": label}
 
-    def project(points) -> list[list[float]] | None:
+    def project(points: Any) -> list[list[float]] | None:
         points = np.atleast_2d(np.asarray(points, dtype=float))
         if len(points) == 0 or (camera.depth(points) < 0.05).any():
             return None  # behind the camera

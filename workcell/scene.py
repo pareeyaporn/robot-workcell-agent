@@ -8,6 +8,7 @@ from __future__ import annotations
 import colorsys
 from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import Any
 
 import mujoco
 import numpy as np
@@ -44,6 +45,7 @@ from workcell.layout import (
     PARTS_Y,
     SHAPES,
     Bin,
+    Numbers,
 )
 
 ARM_XML = Path(__file__).parent / "assets" / "franka_emika_panda" / "panda_nohand.xml"
@@ -73,7 +75,7 @@ class Workcell:
     benchmark checkers, and must never feed the agent.
     """
 
-    def __init__(self, seed: int = 0, n_parts: int = 6, belt: bool = True, **kwargs):
+    def __init__(self, seed: int = 0, n_parts: int = 6, belt: bool = True, **kwargs: Any) -> None:
         self._renderers: dict[tuple[int, int], mujoco.Renderer] = {}
         self.reset(seed, n_parts, belt, **kwargs)
 
@@ -376,19 +378,20 @@ def _build_cell(with_belt: bool) -> mujoco.MjSpec:
     return spec
 
 
-def _material(spec, name, rgba, specular=0.1, shininess=0.1, reflectance=0.0):
+def _material(spec: mujoco.MjSpec, name: str, rgba: Numbers, specular: float = 0.1,
+              shininess: float = 0.1, reflectance: float = 0.0) -> str:
     spec.add_material(
         name=name, rgba=rgba, specular=specular, shininess=shininess, reflectance=reflectance
     )
     return name
 
 
-def _visual(body, **kwargs):
+def _visual(body: Any, **kwargs: Any) -> None:
     """A geom that is only seen: no contacts and no mass."""
     return body.add_geom(contype=0, conaffinity=0, mass=0, **kwargs)
 
 
-def _add_room(spec) -> None:
+def _add_room(spec: mujoco.MjSpec) -> None:
     world = spec.worldbody
     spec.add_texture(
         name="sky",
@@ -435,7 +438,7 @@ def _add_room(spec) -> None:
     )
 
 
-def _add_bin(spec, bin_: Bin) -> None:
+def _add_bin(spec: mujoco.MjSpec, bin_: Bin) -> None:
     x, y = bin_.center
     body = spec.worldbody.add_body(name=f"bin_{bin_.name}", pos=[x, y, 0])
     material = _material(spec, f"bin_{bin_.name}", bin_.rgba)
@@ -466,7 +469,7 @@ def _add_bin(spec, bin_: Bin) -> None:
             material=texture)
 
 
-def _label_image(text: str, rgba) -> np.ndarray:
+def _label_image(text: str, rgba: Numbers) -> np.ndarray:
     image = Image.new("RGB", (320, 128), tuple(int(255 * c) for c in rgba[:3]))
     draw = ImageDraw.Draw(image)
     font = ImageFont.load_default(size=96 if len(text) == 1 else 72)
@@ -474,7 +477,7 @@ def _label_image(text: str, rgba) -> np.ndarray:
     return np.asarray(image)
 
 
-def _add_belt(spec) -> None:
+def _add_belt(spec: mujoco.MjSpec) -> None:
     world = spec.worldbody
     y0, y1 = BELT_Y
     center, half = (y0 + y1) / 2, (y1 - y0) / 2
@@ -513,7 +516,7 @@ def _add_belt(spec) -> None:
     world.add_geom(type=_BOX, size=[outer, 0.004, 0.045], pos=[BELT_X, f0, 0.045], material="steel")
 
 
-def _add_suction_cup(spec) -> None:
+def _add_suction_cup(spec: mujoco.MjSpec) -> None:
     flange = spec.body("attachment")
     # The cup frame has +z out of the flange, so +z points down when picking.
     cup = flange.add_body(name="suction_cup", pos=[0, 0, 0])
@@ -529,7 +532,8 @@ def _add_suction_cup(spec) -> None:
     _add_camera(cup, "wrist", (0.055, 0, 0.02), (0.02, 0, 0.2), (1, 0, 0), 60)
 
 
-def _add_camera(body, name, pos, target, up, fovy) -> None:
+def _add_camera(body: Any, name: str, pos: Numbers, target: Numbers, up: Numbers,
+                fovy: float) -> None:
     """A camera at `pos` looking at `target`, both in the body's frame."""
     back = np.subtract(pos, target).astype(float)
     back /= np.linalg.norm(back)
@@ -541,7 +545,7 @@ def _add_camera(body, name, pos, target, up, fovy) -> None:
     body.add_camera(name=name, pos=pos, quat=quat, fovy=fovy)
 
 
-def _sample_table_positions(rng, n: int) -> list[np.ndarray]:
+def _sample_table_positions(rng: np.random.Generator, n: int) -> list[np.ndarray]:
     """Random part centers that keep a minimum distance from each other."""
     for _ in range(20):
         points: list[np.ndarray] = []
@@ -556,7 +560,7 @@ def _sample_table_positions(rng, n: int) -> list[np.ndarray]:
     raise ValueError(f"{n} parts do not fit on the table")
 
 
-def _add_part(spec, part: Part, mark: str | None, rng) -> None:
+def _add_part(spec: mujoco.MjSpec, part: Part, mark: str | None, rng: np.random.Generator) -> None:
     body = spec.worldbody.add_body(name=part.name, pos=[0, 0, 1])
     body.add_freejoint(name=f"{part.name}_free")
     material = _material(spec, f"{part.name}_paint", COLORS[part.color], specular=0.15)
@@ -574,7 +578,7 @@ def _add_part(spec, part: Part, mark: str | None, rng) -> None:
     )
 
 
-def _vary_appearance(spec, parts: list[str], rng) -> None:
+def _vary_appearance(spec: mujoco.MjSpec, parts: list[str], rng: np.random.Generator) -> None:
     warmth = rng.uniform(-0.08, 0.08)
     tint = np.array([1 + warmth, 1.0, 1 - warmth])
     key, fill = spec.light("key"), spec.light("fill")
@@ -596,7 +600,7 @@ def _vary_appearance(spec, parts: list[str], rng) -> None:
         paint.rgba = [*shade, 1.0]
 
 
-def _fade_defects(spec, parts: list[str], rng) -> None:
+def _fade_defects(spec: mujoco.MjSpec, parts: list[str], rng: np.random.Generator) -> None:
     """Shrink each part's defect and blend it into the paint, by a random amount."""
     for name in parts:
         strength, scale = rng.uniform(0.35, 1.0), rng.uniform(0.7, 1.0)
@@ -609,12 +613,12 @@ def _fade_defects(spec, parts: list[str], rng) -> None:
                 geom.rgba[:3] = paint + max(strength, 0.6) * (geom.rgba[:3] - paint)
 
 
-def _add_defect(body, defect: str, rng, paint: np.ndarray) -> None:
+def _add_defect(body: Any, defect: str, rng: np.random.Generator, paint: np.ndarray) -> None:
     """Draw a mark on the top face: thin shapes that do not affect contacts."""
     top = PART_HALF_HEIGHT
     angle = rng.uniform(-np.pi, np.pi)
 
-    def mark(start, end, width, rgba):
+    def mark(start: np.ndarray, end: np.ndarray, width: float, rgba: Numbers) -> None:
         middle, delta = (start + end) / 2, end - start
         yaw = np.arctan2(delta[1], delta[0])
         _visual(body, type=_BOX, size=[np.linalg.norm(delta) / 2, width / 2, DEFECT_THICKNESS],
@@ -643,7 +647,8 @@ def _add_defect(body, defect: str, rng, paint: np.ndarray) -> None:
     else:
         spot = direction * rng.uniform(0.002, 0.007)
 
-        def disc(center, radius, layer, rgba):  # each layer lies just above the one before
+        def disc(center: Numbers, radius: float, layer: int,
+                 rgba: Numbers) -> None:  # each layer lies just above the one before
             _visual(body, type=_CYLINDER, size=[radius, DEFECT_THICKNESS, 0],
                     pos=[*center, top + 0.00005 * layer], rgba=rgba)
 

@@ -22,6 +22,8 @@ OUTLINES = {"todo": (255, 255, 255), "good": (90, 230, 120), "damaged": (255, 90
 
 @dataclass(frozen=True)
 class Step:
+    """One line in the list of steps on the page."""
+
     number: int
     time: float
     mark: str  # "ok", "failed", "recovered", "blocked", "fault", "thinking"

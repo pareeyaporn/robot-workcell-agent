@@ -74,11 +74,15 @@ class VoiceError(Exception):
 
 @dataclass(frozen=True)
 class Words:
+    """What was heard."""
+
     text: str
     sure: float  # mean log-probability: 0 is certain, below -1 is mostly guessing
 
 
 class Listener(Protocol):
+    """Turns speech into text."""
+
     def words(self, sound: np.ndarray, hint: str = "") -> Words:
         """What was said. `sound` has `RATE` samples per second, from -1 to 1. `hint` is a sentence
         with words that are likely to come."""

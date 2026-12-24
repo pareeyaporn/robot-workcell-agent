@@ -41,6 +41,7 @@ ignore = ["B008", "B905"]  # frozen defaults such as Shield() are safe; zip of e
 [tool.mypy]
 files = ["workcell"]
 check_untyped_defs = true
+disallow_untyped_defs = true
 
 [[tool.mypy.overrides]]
 module = ["mujoco.*", "imageio.*", "cv2.*", "faster_whisper.*"]

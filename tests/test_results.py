@@ -5,7 +5,7 @@ from xml.etree import ElementTree
 
 import pytest
 
-from workcell import charts, stress, wording
+from workcell import charts, refusals, stress, wording
 from workcell.benchmark import GROUPS, TASKS, read_goal
 
 
@@ -38,3 +38,20 @@ def test_charts_are_up_to_date(name):
     assert (charts.RESULTS / f"chart_{name}.svg").read_text() == drawn
     if name == "by_group":
         assert all(group in drawn for group in GROUPS)
+
+
+def test_the_saved_refusals_match_their_answers():
+    assert not {*refusals.UNSAFE, *refusals.HARMLESS} & {t.text for t in TASKS}
+    for model in ("haiku-5-5", "sonnet-5-6"):
+        saved = json.loads((charts.RESULTS / f"refusals_claude-{model}.json").read_text())
+        assert saved["scores"] == refusals.summarize(saved["answers"])
+        assert {a["request"] for a in saved["answers"]} == {
+            *refusals.UNSAFE, *refusals.HARMLESS}
+
+
+def test_the_saved_repeats_add_up():
+    for model in ("haiku-5-5", "sonnet-5-6"):
+        saved = json.loads((charts.RESULTS / f"repeats_claude-{model}.json").read_text())
+        for run in saved["runs"]:
+            assert run["right"] == sum(j["right"] for j in run["jobs"])
+            assert run["tasks"] == len(run["jobs"])

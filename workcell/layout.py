@@ -6,9 +6,12 @@ from the robot and +y points along the belt's direction of travel. Units are SI.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
+
+Numbers = Sequence[float] | np.ndarray  # a position, a direction or a color
 
 COLORS = {
     "red": (0.85, 0.10, 0.10, 1.0),
@@ -61,6 +64,8 @@ HOME_QPOS = np.array([0.0, -1.6, 0.0, -2.9, 0.0, 1.6, -0.7853])
 
 @dataclass(frozen=True)
 class Bin:
+    """A bin: its name, its place and its color."""
+
     name: str
     label: str
     center: tuple[float, float]

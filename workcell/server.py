@@ -15,7 +15,7 @@ import asyncio
 import contextlib
 import json
 import os
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -26,6 +26,7 @@ import uvicorn
 from starlette.applications import Starlette
 from starlette.middleware import Middleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
+from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Mount, Route, WebSocketRoute
 from starlette.staticfiles import StaticFiles
@@ -320,7 +321,7 @@ class Session:
         return b"".join([len(text_bytes).to_bytes(4, "big"), text_bytes, *pictures])
 
 
-def _one_of(value, allowed):
+def _one_of(value: Any, allowed: Any) -> Any:
     if value not in allowed:
         raise ValueError(f"{value} is not a choice")
     return value
@@ -342,7 +343,7 @@ def make_app(jobs: Path, settings: SceneSettings = SceneSettings(), height: int 
     routines = Routines(jobs / "routines.json")
 
     @contextlib.asynccontextmanager
-    async def lifespan(app: Starlette):
+    async def lifespan(app: Starlette) -> AsyncIterator[None]:
         app.state.live = LiveCell(settings, save_to=jobs, height=height)
         app.state.player = Player(jobs, height)
         yield
@@ -360,17 +361,17 @@ def make_app(jobs: Path, settings: SceneSettings = SceneSettings(), height: int 
         await Session(socket, socket.app.state.live, socket.app.state.player,
                       routines, listener, recordings).run()
 
-    async def list_jobs(request) -> JSONResponse:
+    async def list_jobs(request: Request) -> JSONResponse:
         return JSONResponse(await asyncio.to_thread(saved_jobs, jobs))
 
-    async def list_demos(request) -> JSONResponse:
+    async def list_demos(request: Request) -> JSONResponse:
         return JSONResponse([{"id": d.id, "group": d.group, "name": d.name, "about": d.about,
                               "text": d.text, "ai": d.ai} for d in DEMOS])
 
-    async def about_voice(request) -> JSONResponse:
+    async def about_voice(request: Request) -> JSONResponse:
         return JSONResponse({"test": [i.text for i in INSTRUCTIONS] if recordings else []})
 
-    async def list_views(request) -> JSONResponse:
+    async def list_views(request: Request) -> JSONResponse:
         return JSONResponse([{"view": view, "label": label, "turns": view in ORBITS}
                              for view, label in LABELS.items()])
 

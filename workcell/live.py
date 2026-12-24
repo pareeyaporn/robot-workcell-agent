@@ -13,6 +13,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -151,10 +152,12 @@ class LiveCell:
             self._jobs.clear()
 
     def snapshot(self) -> Snapshot:
+        """The latest state, for the page."""
         self._watched_at = time.monotonic()
         return self._snapshot
 
     def stop(self) -> None:
+        """End the thread that runs the cell."""
         self._stop.set()
         self._thread.join(timeout=5)
 
@@ -227,7 +230,7 @@ class LiveCell:
         self._shown_at = 0.0
         self._log.clear()
 
-    def _do(self, cell: Workcell, kind: str, *details) -> None:
+    def _do(self, cell: Workcell, kind: str, *details: Any) -> None:
         assert self._robot is not None  # made together with the cell
         robot = self._robot
         self._doing = {"home": "going home", "put_down": "putting the part down",

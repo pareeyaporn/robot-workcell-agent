@@ -21,6 +21,8 @@ JUMP = 0.1  # meters: a part that moves further between two moments has just arr
 
 @dataclass(frozen=True)
 class SceneSettings:
+    """What a scene is made from. The same settings always give the same scene."""
+
     seed: int = 3
     n_parts: int = 8
     belt: bool = True
@@ -31,6 +33,7 @@ class SceneSettings:
     astray: bool = False  # one part lies in the operator area, where the arm may not go
 
     def build(self) -> Workcell:
+        """Make the scene."""
         cell = self._build()
         if self.astray and cell.truth_parts:
             cell.leave_in_operator_area(next(iter(cell.truth_parts)))
@@ -47,6 +50,8 @@ class SceneSettings:
 
 
 class Recorder:
+    """Saves a job while it runs: its settings, and the arm and parts over time."""
+
     def __init__(self, folder: Path, settings: SceneSettings):
         self._folder = folder
         self._settings = settings
@@ -85,6 +90,7 @@ class Recording:
             self._lids = saved["lids"] if "lids" in saved else None  # not in older jobs
 
     def lids_at(self, time: float) -> np.ndarray | None:
+        """Which bins had their lid closed at a time."""
         if self._lids is None:
             return None
         return self._lids[max(int(np.searchsorted(self.times, time, "right")) - 1, 0)]

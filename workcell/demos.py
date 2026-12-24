@@ -12,6 +12,8 @@ from workcell.recording import SceneSettings
 
 @dataclass(frozen=True)
 class Demo:
+    """A scene and an instruction that start with one click."""
+
     id: str
     group: str
     name: str

@@ -8,6 +8,7 @@ the known sizes of the parts, and the robot's own joint angles. Never true part 
 from __future__ import annotations
 
 import copy
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from itertools import combinations
 
@@ -30,6 +31,7 @@ from workcell.layout import (
     MARK_RADIUS,
     MARKS,
     PART_HALF_HEIGHT,
+    Numbers,
 )
 
 IMAGE_SIZE = (1280, 960)  # width, height
@@ -51,7 +53,8 @@ BELT_END = BELT_Y[1] - 0.02  # the center of a part resting against the stop
 class Camera:
     """Converts between pixels and positions in the cell."""
 
-    def __init__(self, position, rotation, fovy: float, size: tuple[int, int] = IMAGE_SIZE):
+    def __init__(self, position: Numbers, rotation: Numbers, fovy: float,
+                 size: tuple[int, int] = IMAGE_SIZE) -> None:
         self.position = np.asarray(position)
         self._rotation = np.asarray(rotation)  # columns: right, up, backward
         self.size = size
@@ -72,6 +75,7 @@ class Camera:
         return moved
 
     def to_pixels(self, points: np.ndarray) -> np.ndarray:
+        """Where points in the cell appear in the image."""
         local = (np.atleast_2d(points) - self.position) @ self._rotation
         scale = self._focal / -local[:, 2]
         return np.stack([self.size[0] / 2 + local[:, 0] * scale - 0.5,
@@ -81,7 +85,7 @@ class Camera:
         """How far in front of the camera points are. Negative if behind it."""
         return -((np.atleast_2d(points) - self.position) @ self._rotation)[:, 2]
 
-    def to_plane(self, pixel, height: float) -> np.ndarray:
+    def to_plane(self, pixel: Numbers, height: float) -> np.ndarray:
         """The (x, y) where the line of sight through a pixel crosses a height."""
         local = np.array([(pixel[0] + 0.5 - self.size[0] / 2) / self._focal,
                           -(pixel[1] + 0.5 - self.size[1] / 2) / self._focal, -1.0])
@@ -212,6 +216,8 @@ def looks_like_a_cube(image: np.ndarray, camera: Camera, x: float, y: float, top
 
 @dataclass(frozen=True)
 class Detection:
+    """One part as seen in one image."""
+
     color: str
     shape: str
     x: float
@@ -301,14 +307,14 @@ def _hide_bins(hsv: np.ndarray, camera: Camera) -> None:
     cv2.fillConvexPoly(hsv, np.round(camera.to_pixels(np.array(corners))).astype(np.int32), 0)
 
 
-def _surface(camera: Camera, pixel) -> tuple[bool, float]:
+def _surface(camera: Camera, pixel: Numbers) -> tuple[bool, float]:
     """Whether a pixel shows the belt, and the height of the surface there."""
     x, _ = camera.to_plane(pixel, BELT_TOP + PART_HALF_HEIGHT)
     on_belt = abs(x - BELT_X) < BELT_HALF_WIDTH + 0.01
     return on_belt, BELT_TOP if on_belt else 0.0
 
 
-def _silhouette(shape: str, x, y, yaw, bottom: float, camera: Camera,
+def _silhouette(shape: str, x: float, y: float, yaw: float, bottom: float, camera: Camera,
                 layers: int = 1) -> np.ndarray:
     """The outline that a part would have in the image."""
     if shape == "cube":
@@ -394,13 +400,13 @@ def _recognize_pair(pieces: list[np.ndarray], color: str, camera: Camera) -> lis
     seen[spots[:, 1], spots[:, 0]] = True
     options = [("cylinder", 0.0)] + [("cube", np.radians(a)) for a in range(0, 90, 10)]
 
-    def mask(shape, yaw, x, y) -> np.ndarray:
+    def mask(shape: str, yaw: float, x: float, y: float) -> np.ndarray:
         # Half on the belt and half off it, a part lies at a height in between.
         beyond = abs(x - BELT_X) - BELT_HALF_WIDTH
         bottom = 0.0 if beyond > CUBE_HALF_WIDTH else BELT_TOP
         return _fill(_silhouette(shape, x, y, yaw, bottom, camera), origin, size)[0]
 
-    def fit(one, other) -> float:
+    def fit(one: np.ndarray, other: np.ndarray) -> float:
         both = one | other
         return (seen & both).sum() / max((seen | both).sum(), 1)
 
@@ -432,7 +438,8 @@ def _recognize_pair(pieces: list[np.ndarray], color: str, camera: Camera) -> lis
     return [d for d in found if not (d.on_belt and d.y < VISIBLE_Y)]
 
 
-def _fill(polygon, origin, size) -> tuple[np.ndarray, np.ndarray]:
+def _fill(polygon: np.ndarray, origin: np.ndarray, size: tuple[int, int]) -> tuple[np.ndarray,
+          np.ndarray]:
     """A filled polygon as a mask, and its centroid in image pixels."""
     mask = np.zeros((size[1], size[0]), np.uint8)
     shift = 4  # draw with 1/16 pixel precision
@@ -463,6 +470,7 @@ class SeenPart:
     seen_close: bool = False  # its shape was corrected by the wrist camera, which sees it best
 
     def position_at(self, time: float) -> tuple[float, float]:
+        """Where the part should be at a time, if it keeps moving with the belt."""
         y = self.y + self.speed * (time - self.seen_at)
         return self.x, min(y, max(self.y, BELT_END)) if self.speed else self.y
 
@@ -474,7 +482,7 @@ class Tracker:
     DOUBT = 0.045  # meters: less than this between two ways to tell parts apart is not enough
     NUDGE = 0.16  # how far from its place a lost part is still taken for the same one
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.parts: dict[str, SeenPart] = {}
         # Parts that were lost and found again. They may have been mixed up with a similar part,
         # so what was known about them, such as damage, has to be checked again.
@@ -484,7 +492,8 @@ class Tracker:
         self._missed: dict[str, int] = {}
         self._next = 1
 
-    def update(self, frames: list[tuple[float, list[Detection]]], hidden=lambda x, y: False):
+    def update(self, frames: list[tuple[float, list[Detection]]],
+               hidden: Callable[[float, float], bool] = lambda x, y: False) -> None:
         """Take in the detections of a short burst of frames, as (time, detections).
 
         `hidden(x, y)` tells whether the arm blocks the view of a point.
@@ -538,7 +547,7 @@ class Tracker:
                 if self._missed[part_id] >= self.FORGET_AFTER:
                     self.lose(self.parts[part_id])
 
-    def _doubt_swaps(self, sightings: list[SeenPart], matched: dict[int, str], time: float):
+    def _doubt_swaps(self, sightings: list[SeenPart], matched: dict[int, str], time: float) -> None:
         """Two parts of one color that bumped into each other at the end of the belt can have
         changed places. If the other way round fits about as well, check both of them again."""
         for (i, one), (j, other) in combinations(matched.items(), 2):
@@ -656,7 +665,8 @@ def _at_the_edge(part: SeenPart) -> bool:
     return BELT_HALF_WIDTH - 0.005 < abs(part.x - BELT_X) < BELT_HALF_WIDTH + 0.05
 
 
-def _assign(sightings: list[SeenPart], parts: list[SeenPart], misfit) -> dict[int, str]:
+def _assign(sightings: list[SeenPart], parts: list[SeenPart],
+            misfit: Callable[[SeenPart, SeenPart], float | None]) -> dict[int, str]:
     """Pair sightings with parts: as many as possible, and then the best total fit."""
     best: dict[int, tuple[int, float, dict[int, str]]] = {0: (0, 0.0, {})}  # by parts used
     for i, sighting in enumerate(sightings):
@@ -672,7 +682,8 @@ def _assign(sightings: list[SeenPart], parts: list[SeenPart], misfit) -> dict[in
     return min(best.values(), key=lambda b: (-b[0], b[1]))[2]
 
 
-def _link(frames, hidden) -> list[SeenPart]:
+def _link(frames: list[tuple[float, list[Detection]]],
+          hidden: Callable[[float, float], bool]) -> list[SeenPart]:
     """Follow each part through a burst of frames; fit its position and speed."""
     chains: list[list[tuple[float, Detection]]] = []
     for time, detections in frames:

@@ -11,7 +11,9 @@ from __future__ import annotations
 
 import argparse
 import json
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import imageio.v2 as imageio
 import numpy as np
@@ -38,7 +40,8 @@ PAGE_GIF_SIZE = (800, 450)  # larger, because there is text to read
 class Recorder:
     """Saves what a camera sees, at a multiple of real time. Used as the robot's `on_step`."""
 
-    def __init__(self, cell: Workcell, path: Path, interval: float, size, draw=None, **options):
+    def __init__(self, cell: Workcell, path: Path, interval: float, size: tuple[int, int],
+                 draw: Callable | None = None, **options: Any) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         self._cell, self._size = cell, size
         self._draw = draw or (lambda: cell.render("front", *VIDEO_SIZE))
@@ -73,7 +76,7 @@ def week1(
         recorders.append(Recorder(cell, gif, GIF_SPEED / GIF_FPS, GIF_SIZE, mode="I",
                                   duration=1000 / GIF_FPS, loop=0, subrectangles=True))
 
-    def record():
+    def record() -> None:
         for recorder in recorders:
             recorder()
 
@@ -161,7 +164,7 @@ def follow_instruction(
         recorders.append(Recorder(cell, gif, GIF_SPEED / GIF_FPS, PAGE_GIF_SIZE, draw=page.draw,
                                   mode="I", duration=1000 / GIF_FPS, loop=0, subrectangles=True))
 
-    def record():
+    def record() -> None:
         for recorder in recorders:
             recorder()
 

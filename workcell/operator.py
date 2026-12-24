@@ -10,6 +10,8 @@ from collections import deque
 
 
 class Operator:
+    """Carries messages between the person and the running job, which are in different threads."""
+
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._changes: deque[str] = deque()
