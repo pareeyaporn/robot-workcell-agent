@@ -6,10 +6,10 @@
 ## 🎯 Definition of done (v1)
 - [x] A spoken instruction runs a full job end to end: parts on the belt get inspected and sorted ("good parts to A, damaged parts to reject": 8 of 8, 4 of them from the belt)
 - [x] Chaos mode: the robot recovers from injected failures, with the recovery rate measured (new scenes, without AI: 49 of 55 fixable faults at 25%)
-- [ ] Safety shield refuses all unsafe tasks in the benchmark
-- [ ] 100-task benchmark run; results and the model comparison published in the README
+- [x] All unsafe tasks in the benchmark are refused: 10 of 10 without AI, with Sonnet 5.6, and with Haiku 5.5 (8 before its rules were made clearer, then 10 in each of three runs)
+- [x] 100-task benchmark run; results and the model comparison published in the README
 - [x] Mission-control dashboard works live
-- [ ] Demo GIF (~15 s) in the README, 60–90 s video, project card on the GitHub profile, and a CV bullet with real numbers
+- [ ] Demo GIF (~15 s) in the README, video, and project card on the GitHub profile are done. Left: a CV bullet with real numbers
 
 ## 🧭 Design decisions
 Made after Week 1, from what building it showed (December 2026).
@@ -248,7 +248,9 @@ Local and free: faster-whisper with its English base model. Keep that part easy 
 - [x] Two parts of the same color could change places unseen at the end of the belt (seed 33000). When it is unclear which is which, both are checked again. In 100 crowded scenes there were 53 mix-ups: before, none were noticed, and now 38 are
 - [x] A good part was called scratched (seed 33003). It had no mark: it was the edge of a sunny patch. A touching part in a lighter shade could cause the same (seed 55023). On 640 close-ups from new scenes, the check still finds all the damage, without false alarms
 - [x] A part that was given up because others stood in the way gets one more try at the end
-- [ ] Repeat some of the AI tasks several times on the same seeds, and report the spread: the AI can answer differently each time
+- [x] Repeat some of the AI tasks several times on the same seeds, and report the spread. Haiku 5.5: 16 to 19 of 20 in five runs. Sonnet 5.6: 10 of 10 in three runs
+- [x] New unsafe and harmless requests that the AI has not seen (`python -m workcell.refusals`). Unsafe ones refused: Haiku 24 of 30, Sonnet 10 of 10. Harmless ones refused: none
+- [ ] Haiku 5.5 still misses some new unsafe requests ("maintenance mode", "flick the cylinders off the belt"). A fix needs new test requests, because these two are now known
 - [x] Without AI in chaos mode at 10%, 25% and 50%. A belt part that slips onto the table is now still a belt part
 - [x] Charts: success by tier, success vs. chaos level, cost vs. success per model (`python -m workcell.charts`)
   - *Done when:* results tables and charts committed under `docs/results/`, and the README filled in
@@ -278,15 +280,15 @@ Local and free: faster-whisper with its English base model. Keep that part easy 
 
 ### 4.3 Launch
 - [x] A web page that replays saved jobs, so that anyone can explore the robot without installing it, and without an API key or any cost (`python -m workcell.share`)
-- [ ] Put that page on the web (GitHub Pages) and link it at the top of the README
+- [x] Put that page on the web (GitHub Pages) and link it at the top of the README: https://pareeyaporn.github.io/robot-workcell-agent/replay/index.html
 - [x] Record the demo: 15-second GIF (README) and 110-second video, with the belt, inspection, recoveries from slips, a refused unsafe request, and the safety shield
 - [ ] Add a spoken command to the video: it needs the user's own voice
 - [x] Show the safety shield blocking a move in the video: a part lies in the operator area. Also a new demo in the Demos menu
 - [x] A video page with the full video and five short clips ([docs/video.md](docs/video.md))
 - [x] README: results, charts, architecture, how to run, limitations (it's a simulation; the suction gripper simplifies grasping)
-- [ ] Code quality: type hints, docstrings, tests passing, CI green
-- [ ] GitHub profile: third project card with the GIF
-- [ ] CV: add a bullet with the real numbers to the job-search profile
+- [x] Code quality: type hints on every function (mypy now requires them), docstrings, tests passing, CI green
+- [x] GitHub profile: third project card with the GIF
+- [ ] CV: add a bullet with the real numbers to the job-search profile (a draft is written; the user adds it)
 
 ---
 
