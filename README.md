@@ -10,7 +10,7 @@
 
 **[🕹️ Look around in your browser](https://pareeyaporn.github.io/robot-workcell-agent/replay/index.html)**, without installing anything: replay two real jobs from seven angles, with the reason for every step.
 
-> 🚧 **Status: in progress (build started December 2026).** The simulated workcell, the arm, and finding parts by camera work today. The robot also follows typed instructions, with an AI planner or without AI. In chaos mode, things go wrong on purpose and the robot has to cope. You can also press a button and speak. The 100-task benchmark is built and run without AI and with two AI models.
+> ✅ **Status: version 1 finished (24 December 2026).** Everything runs in simulation: the workcell, finding and checking parts by camera, an AI planner or a planner without AI, the safety shield, chaos mode, voice, mission control, and the 100-task benchmark. Results below come from real runs, each with its conditions.
 
 | | Part | Status |
 |---|---|---|
