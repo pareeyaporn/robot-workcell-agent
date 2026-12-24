@@ -579,6 +579,7 @@ class OfflinePlanner:
     def _work(self, end: float) -> str | None:
         toolbox, cell = self._toolbox, self._toolbox.robot.cell
         self._end, self._stuck, self._slowness = end, "", 1.0
+        self._retried: set[str] = set()
         last_new, known = cell.time, 0
         aside = False  # whether the arm is out of the overhead camera's view
         while cell.time < self._end:
@@ -599,6 +600,8 @@ class OfflinePlanner:
             if not aside:  # nothing to do, but the arm may hide a new part
                 toolbox.call("home", why="So that the overhead camera can see the whole table.")
                 aside = True
+                continue
+            if self._try_again():
                 continue
             waiting = self._belt_matters() and (
                 cell.time - last_new < self.quiet * self._slowness)
@@ -725,6 +728,16 @@ class OfflinePlanner:
         elif result.get("error") == "too_late":
             self._toolbox.call("wait", {"seconds": 1.0})
         return True
+
+    def _try_again(self) -> bool:
+        """Parts that others stood in the way of may be free now. Each gets one more try."""
+        toolbox = self._toolbox
+        parts = [p for p in toolbox.with_status("failed") if p.id in toolbox.seen
+                 and p.id not in self._retried and p.note not in ("unreachable", "unsafe")]
+        for part in parts:
+            self._retried.add(part.id)
+            part.status, part.tries = "todo", MAX_TRIES - 1
+        return bool(parts)
 
     def _decide(self, part: JobPart) -> Rule | str | None:
         """The rule for this part, "inspect" if it depends on damage, or None if no rule fits."""

@@ -13,21 +13,21 @@
 <path d="M690 70V262" stroke="#e6e6e6"/>
 <text x="690" y="280" font-size="12" fill="#666666" text-anchor="middle" font-weight="400" stroke="#ffffff" stroke-width="4" paint-order="stroke">100%</text>
 <text x="198" y="89.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400" stroke="#ffffff" stroke-width="4" paint-order="stroke">every 15 s, 5 cm/s</text>
-<path d="M210 78h471.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-471.0z" fill="#257de0"/>
-<text x="692" y="89.5" font-size="12" fill="#666666" text-anchor="start" font-weight="400" stroke="#ffffff" stroke-width="4" paint-order="stroke">95 of 96</text>
+<path d="M210 78h476.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-476.0z" fill="#257de0"/>
+<text x="697" y="89.5" font-size="12" fill="#666666" text-anchor="start" font-weight="400" stroke="#ffffff" stroke-width="4" paint-order="stroke">96 of 96</text>
 <text x="198" y="121.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400" stroke="#ffffff" stroke-width="4" paint-order="stroke">every 10 s, 5 cm/s</text>
-<path d="M210 110h471.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-471.0z" fill="#257de0"/>
-<text x="692" y="121.5" font-size="12" fill="#666666" text-anchor="start" font-weight="400" stroke="#ffffff" stroke-width="4" paint-order="stroke">95 of 96</text>
+<path d="M210 110h476.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-476.0z" fill="#257de0"/>
+<text x="697" y="121.5" font-size="12" fill="#666666" text-anchor="start" font-weight="400" stroke="#ffffff" stroke-width="4" paint-order="stroke">96 of 96</text>
 <text x="198" y="153.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400" stroke="#ffffff" stroke-width="4" paint-order="stroke">every 7 s, 5 cm/s</text>
-<path d="M210 142h471.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-471.0z" fill="#257de0"/>
-<text x="692" y="153.5" font-size="12" fill="#666666" text-anchor="start" font-weight="400" stroke="#ffffff" stroke-width="4" paint-order="stroke">95 of 96</text>
+<path d="M210 142h476.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-476.0z" fill="#257de0"/>
+<text x="697" y="153.5" font-size="12" fill="#666666" text-anchor="start" font-weight="400" stroke="#ffffff" stroke-width="4" paint-order="stroke">96 of 96</text>
 <text x="198" y="185.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400" stroke="#ffffff" stroke-width="4" paint-order="stroke">every 5 s, 5 cm/s</text>
-<path d="M210 174h471.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-471.0z" fill="#257de0"/>
-<text x="692" y="185.5" font-size="12" fill="#666666" text-anchor="start" font-weight="400" stroke="#ffffff" stroke-width="4" paint-order="stroke">95 of 96</text>
+<path d="M210 174h476.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-476.0z" fill="#257de0"/>
+<text x="697" y="185.5" font-size="12" fill="#666666" text-anchor="start" font-weight="400" stroke="#ffffff" stroke-width="4" paint-order="stroke">96 of 96</text>
 <text x="198" y="217.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400" stroke="#ffffff" stroke-width="4" paint-order="stroke">every 5 s, 8 cm/s</text>
-<path d="M210 206h471.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-471.0z" fill="#257de0"/>
-<text x="692" y="217.5" font-size="12" fill="#666666" text-anchor="start" font-weight="400" stroke="#ffffff" stroke-width="4" paint-order="stroke">95 of 96</text>
+<path d="M210 206h476.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-476.0z" fill="#257de0"/>
+<text x="697" y="217.5" font-size="12" fill="#666666" text-anchor="start" font-weight="400" stroke="#ffffff" stroke-width="4" paint-order="stroke">96 of 96</text>
 <text x="198" y="249.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400" stroke="#ffffff" stroke-width="4" paint-order="stroke">every 2 s, 8 cm/s</text>
-<path d="M210 238h466.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-466.0z" fill="#257de0"/>
-<text x="687" y="249.5" font-size="12" fill="#666666" text-anchor="start" font-weight="400" stroke="#ffffff" stroke-width="4" paint-order="stroke">94 of 96</text>
+<path d="M210 238h476.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-476.0z" fill="#257de0"/>
+<text x="697" y="249.5" font-size="12" fill="#666666" text-anchor="start" font-weight="400" stroke="#ffffff" stroke-width="4" paint-order="stroke">96 of 96</text>
 </svg>

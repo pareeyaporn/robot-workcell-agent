@@ -4,7 +4,7 @@ import numpy as np
 
 from workcell.bench import score_inspector, take_close_ups
 from workcell.inspection import CROP_PIXELS, CROP_WIDTH, check_close_up
-from workcell.layout import CYLINDER_RADIUS
+from workcell.layout import CUBE_HALF_WIDTH, CYLINDER_RADIUS
 from workcell.scene import Workcell
 from workcell.skills import Robot
 
@@ -84,6 +84,34 @@ def test_sunlight_beside_a_shadow_is_not_a_mark():
     sunny = np.where(face[..., None], (100, 150, 255), image).astype(np.uint8)
     sunny[face & (abs(row) < 12) & (abs(column) < 12)] = (200, 215, 255)  # a chip in full sun
     assert check_close_up(sunny).defect
+
+
+def test_the_edge_of_a_face_in_the_sun_is_not_a_scratch():
+    """From the belt stress test (seed 33003): there the paint blends into the dark side."""
+    image = np.full((384, 384, 3), 250, np.uint8)
+    row, column = np.mgrid[:384, :384] - 192
+    half = CROP_PIXELS * CUBE_HALF_WIDTH / CROP_WIDTH
+    for seen in (1.0, 0.9, 0.88, 0.86):  # the outline does not always fit exactly
+        face = (row > -half * seen) & (row < half) & (abs(column) < half)
+        image[(abs(column) < half) & (row < 0) & (row > -half - 25)] = (35, 50, 120)  # its side
+        image[face] = (63, 88, 210)
+        image[face & (row < -20)] = (110, 145, 255)
+        assert not check_close_up(image).defect
+    image[face & (abs(row + 60) < 5) & (abs(column) < 60)] = (190, 205, 255)
+    assert check_close_up(image).type == "scratch"
+
+
+def test_a_touching_part_in_a_lighter_shade_is_not_a_mark():
+    image = np.full((384, 384, 3), (56, 60, 68), np.uint8)
+    row, column = np.mgrid[:384, :384] - 192
+    radius = CROP_PIXELS * CYLINDER_RADIUS / CROP_WIDTH
+    face = np.hypot(row, column) < radius
+    image[face] = (31, 78, 255)
+    beside = np.hypot(row - 100, column - 210) < radius
+    image[beside] = (83, 112, 255)  # it covers a little of the face
+    assert (face & beside).sum() > 300 and not check_close_up(image).defect
+    image[face & (abs(row + 30) < 5) & (abs(column) < 60)] = (150, 160, 255)
+    assert check_close_up(image).type == "scratch"
 
 
 def test_a_round_part_in_the_sun_is_not_chipped():

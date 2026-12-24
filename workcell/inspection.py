@@ -101,8 +101,15 @@ def check_close_up(image: np.ndarray) -> Verdict:
     crack = _large_pieces(darker, 40, MIN_CRACK_MM * pixels_per_mm)
 
     paleness = smooth[..., weak].min(axis=2) / np.maximum(smooth[..., strongest], 1)
-    pale = face & (paleness > np.median(paleness[face]) + 0.09) & ~_in_the_sun(
-        smooth, np.median(smooth[face], axis=0), strongest, weak)
+    sunny = _in_the_sun(smooth, np.median(smooth[face], axis=0), strongest, weak)
+    if sunny.any():
+        # Where sunny paint blends into something darker it is less bright, but still pale. In a
+        # mark, the weak colors are stronger than in the sunny paint around it.
+        near = cv2.dilate(sunny.astype(np.uint8), np.ones((9, 9), np.uint8)).astype(bool)
+        sunny |= near & (smooth <= np.median(smooth[sunny], axis=0) + 2).all(axis=2)
+    paler = paleness > np.median(paleness[face]) + 0.09
+    pale = face & paler & ~sunny & ~_beside(
+        face, vivid & paler & (smooth.argmax(axis=2) == strongest))
     pale &= ~cv2.dilate(crack.astype(np.uint8), np.ones((7, 7), np.uint8)).astype(bool)
     pale = _large_pieces(pale)
 
@@ -132,6 +139,19 @@ def _in_the_sun(image: np.ndarray, paint: np.ndarray, strongest: int, weak: list
     even = more.max(axis=2) < 1.15 * more.min(axis=2)
     lit = (more.max(axis=2) < MOST_LIGHT) & (more.min(axis=2) * paint[strongest] > 240)
     return (image[..., strongest] > 240) & even & lit
+
+
+def _beside(face: np.ndarray, paler: np.ndarray) -> np.ndarray:
+    """Paint of a touching part in a lighter shade of the same color, with a little around it.
+
+    It reaches into the face from outside. Marks lie on the face.
+    """
+    _, labels, stats, _ = cv2.connectedComponentsWithStats(paler.astype(np.uint8))
+    inside = np.bincount(labels[face], minlength=len(stats))
+    outside = stats[:, cv2.CC_STAT_AREA] - inside > inside
+    outside[0] = False  # what is not paler
+    others = np.isin(labels, np.flatnonzero(outside)).astype(np.uint8)
+    return cv2.dilate(others, np.ones((7, 7), np.uint8)).astype(bool)
 
 
 MOST_LIGHT = 2.5  # how many times brighter the paint is in the sun than in the shade

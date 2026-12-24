@@ -28,8 +28,15 @@ class SceneSettings:
     spawn_interval: float = 15.0
     chaos: float = 0.0  # the chance of each kind of fault at every pick (chaos.py)
     fault: str = "all"  # or only this kind
+    astray: bool = False  # one part lies in the operator area, where the arm may not go
 
     def build(self) -> Workcell:
+        cell = self._build()
+        if self.astray and cell.truth_parts:
+            cell.leave_in_operator_area(next(iter(cell.truth_parts)))
+        return cell
+
+    def _build(self) -> Workcell:
         if self.chaos:
             kinds = FAULTS if self.fault == "all" else (self.fault,)
             return ChaoticWorkcell(self.seed, self.n_parts, self.belt,

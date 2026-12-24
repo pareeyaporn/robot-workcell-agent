@@ -322,3 +322,20 @@ def test_understands_defects(text, plan):
 def test_does_not_guess_about_defects(text):
     with pytest.raises(NotUnderstood):
         parse_instruction(text)
+
+
+def test_a_part_that_others_stood_in_the_way_of_gets_one_more_try():
+    """From a belt job that failed: at the end the part stood free, but was already given up."""
+    cell = Workcell(3, 3, belt=False)
+    robot, pick, tried = Robot(cell), Robot.pick_part, []
+
+    def jammed(part_id):
+        tried.append(part_id)
+        if part_id == tried[0] and tried.count(part_id) <= 3:
+            return SkillResult(False, "part_in_the_way", {"message": "look again"})
+        return pick(robot, part_id)
+
+    robot.pick_part = jammed
+    result = run_job(OfflinePlanner(), "put all parts in A", robot, EventLog())
+    assert result.ok and result.tally["in_bins"] == {"A": 3} and tried.count(tried[0]) == 4
+    cell.close()

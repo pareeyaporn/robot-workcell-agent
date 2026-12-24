@@ -165,6 +165,11 @@ class Workcell:
         self._update_belt()
         mujoco.mj_forward(self.model, self.data)
 
+    def leave_in_operator_area(self, name: str) -> None:
+        """Put a table part where a person works. For a demo of the safety shield."""
+        self.data.joint(f"{name}_free").qpos[:2] = (OPERATOR_X[1] - 0.06, OPERATOR_Y[1] - 0.06)
+        mujoco.mj_forward(self.model, self.data)
+
     # --- simulation -----------------------------------------------------------------
 
     @property

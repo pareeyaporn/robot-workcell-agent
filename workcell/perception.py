@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import copy
 from dataclasses import dataclass, replace
+from itertools import combinations
 
 import cv2
 import numpy as np
@@ -470,6 +471,7 @@ class Tracker:
     """Keeps an id for each part over time, and measures how fast parts move."""
 
     FORGET_AFTER = 3  # looks in which a part should have been visible but was not
+    DOUBT = 0.045  # meters: less than this between two ways to tell parts apart is not enough
     NUDGE = 0.16  # how far from its place a lost part is still taken for the same one
 
     def __init__(self):
@@ -490,6 +492,7 @@ class Tracker:
         time = frames[-1][0]
         sightings = _link(frames, hidden)
         matched = _assign(sightings, list(self.parts.values()), lambda s, p: _same(s, p, time))
+        self._doubt_swaps(sightings, matched, time)
         # What is left may be parts that were pushed or dropped.
         rest = [i for i in range(len(sightings)) if i not in matched]
         missing = {p.id: (p, self.NUDGE) for p in self.parts.values()
@@ -534,6 +537,17 @@ class Tracker:
                 self._missed[part_id] += 1
                 if self._missed[part_id] >= self.FORGET_AFTER:
                     self.lose(self.parts[part_id])
+
+    def _doubt_swaps(self, sightings: list[SeenPart], matched: dict[int, str], time: float):
+        """Two parts of one color that bumped into each other at the end of the belt can have
+        changed places. If the other way round fits about as well, check both of them again."""
+        for (i, one), (j, other) in combinations(matched.items(), 2):
+            fits = [_same(sightings[a], self.parts[b], time)
+                    for a, b in ((i, one), (j, other), (i, other), (j, one))]
+            ways = [f for f in fits if f is not None]
+            if len(ways) == 4 and ways[2] + ways[3] < ways[0] + ways[1] + self.DOUBT ** 2:
+                self.refound |= {one, other}
+                self.certain -= {one, other}
 
     def off_the_cup(self) -> list[SeenPart]:
         """Parts that came off the cup and have not been found again."""

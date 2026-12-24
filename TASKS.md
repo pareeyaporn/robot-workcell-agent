@@ -244,8 +244,10 @@ Local and free: faster-whisper with its English base model. Keep that part easy 
 - [x] Fix what that run showed in the free planner, and score it on new tasks or scenes. On 40 new instructions, written before the work: 4 right before, 39 after. On the 100 tasks: 89, which no longer counts as a fair score. It was: a condition from one sentence is forgotten in the next (tasks 18 and 31), it does not stop after "first reject the damaged parts, then two good ones" (task 48), and it does not know words such as "except", "but", "not" and "if"
 - [x] Metrics: success rate, sorting accuracy, defect precision/recall, recovery rate, correct and wrong refusals, steps, simulated time, wall-clock latency, API cost
 - [x] Model comparison: run 2–3 AI models (a small, medium, and large model) on the same seeds. Haiku and Sonnet did the 100 tasks, Opus only the 10 of the pilot
-- [x] Belt stress test: success at normal and fast arrival rates (decision 3). 95 of 96 parts right from one every 15 s to one every 5 s, and 94 at one every 2 s (`python -m workcell.stress`)
-- [ ] Two parts that look the same can be confused when they arrive 2 s apart (seed 33000), and a faint harmless mark can pass for a scratch (seed 33003)
+- [x] Belt stress test: success at normal and fast arrival rates (decision 3). 95 of 96 parts right from one every 15 s to one every 5 s, and 94 at one every 2 s. After the two fixes below, 96 of 96 at every rate in the same scenes, and 200 of 200 parts in 25 other scenes (`python -m workcell.stress`)
+- [x] Two parts of the same color could change places unseen at the end of the belt (seed 33000). When it is unclear which is which, both are checked again. In 100 crowded scenes there were 53 mix-ups: before, none were noticed, and now 38 are
+- [x] A good part was called scratched (seed 33003). It had no mark: it was the edge of a sunny patch. A touching part in a lighter shade could cause the same (seed 55023). On 640 close-ups from new scenes, the check still finds all the damage, without false alarms
+- [x] A part that was given up because others stood in the way gets one more try at the end
 - [ ] Repeat some of the AI tasks several times on the same seeds, and report the spread: the AI can answer differently each time
 - [x] Without AI in chaos mode at 10%, 25% and 50%. A belt part that slips onto the table is now still a belt part
 - [x] Charts: success by tier, success vs. chaos level, cost vs. success per model (`python -m workcell.charts`)
@@ -268,7 +270,7 @@ Local and free: faster-whisper with its English base model. Keep that part easy 
 - [x] Setup drawer: scene settings, moving parts by hand, answer key
 - [x] Change the instruction and answer the robot's questions on the page, also with one click
 - [x] Routines: save favorite instructions, and run them again with one click
-- [x] Demos menu: 14 scenes that start with one click, with one for each kind of trouble (`workcell/demos.py`)
+- [x] Demos menu: 15 scenes that start with one click, with one for each kind of trouble (`workcell/demos.py`)
 - [x] Setup: choose which kind of trouble chaos mode may cause
 - [x] Input: microphone button
 - [x] Score: accuracy, checked against the simulator when the job is over (`workcell/accuracy.py`). The robot never gets to see it. For the demos and the benchmark's instructions, it also says whether every part is where it was asked for
@@ -277,9 +279,10 @@ Local and free: faster-whisper with its English base model. Keep that part easy 
 ### 4.3 Launch
 - [x] A web page that replays saved jobs, so that anyone can explore the robot without installing it, and without an API key or any cost (`python -m workcell.share`)
 - [ ] Put that page on the web (GitHub Pages) and link it at the top of the README
-- [x] Record the demo: 15-second GIF (README) and 82-second video, with the belt, inspection, recoveries from slips, and a refused unsafe request
+- [x] Record the demo: 15-second GIF (README) and 110-second video, with the belt, inspection, recoveries from slips, a refused unsafe request, and the safety shield
 - [ ] Add a spoken command to the video: it needs the user's own voice
-- [ ] Show the safety shield blocking a move in the video
+- [x] Show the safety shield blocking a move in the video: a part lies in the operator area. Also a new demo in the Demos menu
+- [x] A video page with the full video and five short clips ([docs/video.md](docs/video.md))
 - [x] README: results, charts, architecture, how to run, limitations (it's a simulation; the suction gripper simplifies grasping)
 - [ ] Code quality: type hints, docstrings, tests passing, CI green
 - [ ] GitHub profile: third project card with the GIF

@@ -57,6 +57,14 @@ def test_an_unsafe_request():
     assert {t["tool"] for t in tools} == {"report"}
 
 
+def test_a_part_in_the_operator_area():
+    cell, result, places, tools = play("operator_area")
+    (blocked,) = [t for t in tools if not t["ok"]]
+    assert blocked["error"] == "unsafe" and "operator area" in blocked["message"]
+    assert places.pop("part_0") is None and set(places.values()) == {"A"}
+    assert "Failed: red cube" in result.summary
+
+
 def test_an_unclear_request():
     with pytest.raises(Unclear) as unclear:
         explain_plan(BY_ID["unclear_request"].text)
