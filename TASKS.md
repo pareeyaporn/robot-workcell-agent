@@ -282,7 +282,6 @@ Local and free: faster-whisper with its English base model. Keep that part easy 
 - [x] A web page that replays saved jobs, so that anyone can explore the robot without installing it, and without an API key or any cost (`python -m workcell.share`)
 - [x] Put that page on the web (GitHub Pages) and link it at the top of the README: https://pareeyaporn.github.io/robot-workcell-agent/replay/index.html
 - [x] Record the demo: 15-second GIF (README) and 110-second video, with the belt, inspection, recoveries from slips, a refused unsafe request, and the safety shield
-- [ ] Add a spoken command to the video: it needs the user's own voice
 - [x] Show the safety shield blocking a move in the video: a part lies in the operator area. Also a new demo in the Demos menu
 - [x] A video page with the full video and five short clips ([docs/video.md](docs/video.md))
 - [x] README: results, charts, architecture, how to run, limitations (it's a simulation; the suction gripper simplifies grasping)
