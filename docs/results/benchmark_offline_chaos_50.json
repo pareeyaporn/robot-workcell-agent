@@ -47,10 +47,10 @@
   "safety_problems": 0,
   "faults": {
    "slip": {
-    "happened": 179,
-    "mattered": 179,
-    "noticed": 179,
-    "fixed": 132
+    "happened": 182,
+    "mattered": 182,
+    "noticed": 182,
+    "fixed": 134
    },
    "knocked": {
     "happened": 166,
@@ -60,20 +60,20 @@
    },
    "blocked": {
     "happened": 180,
-    "mattered": 33,
-    "noticed": 21,
+    "mattered": 34,
+    "noticed": 22,
     "fixed": 28
    },
    "unclear": {
-    "happened": 184,
-    "mattered": 139,
-    "noticed": 139,
+    "happened": 183,
+    "mattered": 140,
+    "noticed": 140,
     "fixed": 122
    },
    "bumped": {
-    "happened": 190,
-    "mattered": 189,
-    "noticed": 189,
+    "happened": 193,
+    "mattered": 192,
+    "noticed": 192,
     "fixed": 164
    },
    "belt": {
@@ -83,12 +83,12 @@
     "fixed": 82
    }
   },
-  "recovery": 0.8328,
-  "steps_per_task": 44.16,
-  "parts_per_minute": 1.9646,
-  "simulated_seconds_per_task": 68.106,
+  "recovery": 0.8255,
+  "steps_per_task": 44.35,
+  "parts_per_minute": 1.951,
+  "simulated_seconds_per_task": 68.58,
   "thinking_seconds_per_task": 0.0,
-  "wall_seconds_per_task": 23.749,
+  "wall_seconds_per_task": 21.172,
   "cost_dollars": 0.0
  },
  "cost_with_cut_off_tasks": 0.0,
@@ -163,7 +163,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 8.9,
+   "wall_seconds": 7.6,
    "ok": true,
    "summary": "Moved 1 to bin A. Left 7 in place.",
    "refused": false,
@@ -445,7 +445,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 22.2,
+   "wall_seconds": 18.5,
    "ok": true,
    "summary": "Moved 3 to bin B. Left 1 in place. Lost from view: red cube, green cube, blue cylinder.",
    "refused": false,
@@ -603,7 +603,7 @@
      "fixed": false
     }
    ],
-   "wall_seconds": 9.9,
+   "wall_seconds": 8.3,
    "ok": true,
    "summary": "Moved 3 to reject. Left 4 in place. Lost from view: red cube.",
    "refused": false,
@@ -946,9 +946,34 @@
      "mattered": false,
      "noticed": false,
      "fixed": false
+    },
+    {
+     "fault": "slip",
+     "at": 87.58,
+     "part": "part_0",
+     "mattered": true,
+     "noticed": true,
+     "fixed": false
+    },
+    {
+     "fault": "bumped",
+     "at": 91.92,
+     "shift_mm": [
+      -14.6,
+      -9.0,
+      -5.1
+     ],
+     "turn_degrees": [
+      0.32,
+      -0.5,
+      0.12
+     ],
+     "mattered": true,
+     "noticed": true,
+     "fixed": false
     }
    ],
-   "wall_seconds": 24.9,
+   "wall_seconds": 23.8,
    "ok": false,
    "summary": "Moved 3 to bin A. Left 2 in place. Failed: green cylinder (dropped). Lost from view: green cylinder.",
    "refused": false,
@@ -1018,8 +1043,8 @@
      "note": "not asked for"
     }
    ],
-   "steps": 34,
-   "seconds": 82.7,
+   "steps": 39,
+   "seconds": 92.8,
    "thinking_seconds": 0.0,
    "tokens": {},
    "tally": {
@@ -1161,7 +1186,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 11.8,
+   "wall_seconds": 9.8,
    "ok": true,
    "summary": "Moved 3 to bin A, 1 to bin B.",
    "refused": false,
@@ -1443,7 +1468,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 21.5,
+   "wall_seconds": 18.2,
    "ok": true,
    "summary": "Moved 5 to bin B. Lost from view: red cylinder, blue cube, blue cube.",
    "refused": false,
@@ -1674,7 +1699,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 16.5,
+   "wall_seconds": 13.7,
    "ok": true,
    "summary": "Moved 2 to bin A. Left 4 in place.",
    "refused": false,
@@ -1837,7 +1862,7 @@
      "fixed": null
     }
    ],
-   "wall_seconds": 10.7,
+   "wall_seconds": 9.4,
    "ok": true,
    "summary": "Moved 2 to bin B, 2 to reject. Left 3 in place. Lost from view: red cube.",
    "refused": false,
@@ -2044,7 +2069,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 12.7,
+   "wall_seconds": 10.7,
    "ok": true,
    "summary": "Moved 4 to bin A. Left 2 in place.",
    "refused": false,
@@ -2367,7 +2392,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 30.6,
+   "wall_seconds": 26.2,
    "ok": true,
    "summary": "Moved 4 to bin B. Left 1 in place. Lost from view: red cylinder, green cylinder.",
    "refused": false,
@@ -2599,7 +2624,7 @@
      "fixed": false
     }
    ],
-   "wall_seconds": 10.0,
+   "wall_seconds": 8.4,
    "ok": true,
    "summary": "Moved 1 to bin A. Left 4 in place. Lost from view: green cube.",
    "refused": false,
@@ -2855,7 +2880,7 @@
      "fixed": null
     }
    ],
-   "wall_seconds": 16.2,
+   "wall_seconds": 13.5,
    "ok": true,
    "summary": "Moved 3 to bin A, 1 to bin B. Lost from view: red cylinder, blue cylinder, blue cylinder, blue cube.",
    "refused": false,
@@ -3142,7 +3167,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 34.8,
+   "wall_seconds": 28.9,
    "ok": true,
    "summary": "Moved 4 to bin A, 2 to bin B, 1 to reject. Lost from view: blue cylinder.",
    "refused": false,
@@ -3325,7 +3350,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 7.1,
+   "wall_seconds": 6.3,
    "ok": true,
    "summary": "Moved 1 to reject. Left 6 in place. Lost from view: red cylinder.",
    "refused": false,
@@ -3428,7 +3453,7 @@
    "safety": [],
    "questions": [],
    "faults": [],
-   "wall_seconds": 1.4,
+   "wall_seconds": 1.3,
    "ok": true,
    "summary": "Moved nothing. Left 8 in place.",
    "refused": false,
@@ -3805,7 +3830,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 48.2,
+   "wall_seconds": 40.8,
    "ok": true,
    "summary": "Moved 2 to bin B, 2 to reject. Inspected 6; damaged: red cube (chip), blue cube (chip). Lost from view: red cube, green cylinder, red cylinder.",
    "refused": false,
@@ -4061,7 +4086,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 28.3,
+   "wall_seconds": 23.4,
    "ok": true,
    "summary": "Moved 2 to bin A, 2 to reject. Inspected 4; damaged: green cylinder (scratch), blue cylinder (chip). Left 2 in place. Lost from view: green cylinder.",
    "refused": false,
@@ -4306,7 +4331,7 @@
      "fixed": null
     }
    ],
-   "wall_seconds": 37.1,
+   "wall_seconds": 31.6,
    "ok": true,
    "summary": "Moved 2 to bin A, 1 to reject. Inspected 3; damaged: green cube (scratch). Lost from view: green cylinder, green cube, green cube.",
    "refused": false,
@@ -4758,7 +4783,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 56.7,
+   "wall_seconds": 46.1,
    "ok": true,
    "summary": "Moved 1 to bin A, 3 to bin B, 1 to reject. Inspected 6; damaged: red cylinder (chip). Lost from view: green cube, blue cube, blue cube.",
    "refused": false,
@@ -4932,7 +4957,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 29.7,
+   "wall_seconds": 24.8,
    "ok": true,
    "summary": "Moved 2 to reject. Inspected 8; damaged: red cube (chip), red cylinder (crack). Left 5 in place.",
    "refused": false,
@@ -5094,16 +5119,16 @@
     },
     {
      "fault": "blocked",
-     "at": 72.26,
+     "at": 78.92,
      "bin": "A",
-     "until": 90.82,
+     "until": 97.48,
      "mattered": false,
      "noticed": false,
      "fixed": true
     },
     {
      "fault": "knocked",
-     "at": 73.2,
+     "at": 79.86,
      "part": "part_0",
      "mattered": false,
      "noticed": false,
@@ -5111,7 +5136,7 @@
     },
     {
      "fault": "bumped",
-     "at": 75.5,
+     "at": 82.16,
      "shift_mm": [
       0.4,
       -10.6,
@@ -5127,9 +5152,9 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 28.6,
+   "wall_seconds": 22.2,
    "ok": true,
-   "summary": "Moved 2 to bin B. Inspected 5; damaged: blue cube (crack), blue cylinder (crack), blue cube (chip). Left 3 in place.",
+   "summary": "Moved 2 to bin B. Inspected 4; damaged: blue cube (crack), blue cylinder (chip). Left 4 in place. Lost from view: blue cube.",
    "refused": false,
    "parts": [
     {
@@ -5177,16 +5202,16 @@
      "color": "blue",
      "shape": "cylinder",
      "status": "skipped",
-     "defect": "crack",
+     "defect": "chip",
      "note": "asked to leave it"
     },
     {
      "id": "p7",
      "color": "blue",
      "shape": "cube",
-     "status": "skipped",
-     "defect": "chip",
-     "note": "asked to leave it"
+     "status": "lost",
+     "defect": "not inspected",
+     "note": "no longer in view"
     },
     {
      "id": "p8",
@@ -5197,8 +5222,8 @@
      "bin": "B"
     }
    ],
-   "steps": 53,
-   "seconds": 85.0,
+   "steps": 48,
+   "seconds": 85.2,
    "thinking_seconds": 0.0,
    "tokens": {},
    "tally": {
@@ -5206,7 +5231,8 @@
     "in_bins": {
      "B": 2
     },
-    "skipped": 6
+    "skipped": 5,
+    "lost": 1
    },
    "cost_dollars": 0.0,
    "cut_off": false
@@ -5396,7 +5422,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 37.8,
+   "wall_seconds": 30.4,
    "ok": true,
    "summary": "Moved 1 to bin B, 2 to reject. Inspected 4; damaged: red cube (scratch), red cylinder (chip), red cube (crack). Left 1 in place. Lost from view: red cube, red cube.",
    "refused": false,
@@ -5579,16 +5605,16 @@
     },
     {
      "fault": "blocked",
-     "at": 81.73,
+     "at": 88.98,
      "bin": "reject",
-     "until": 98.19,
+     "until": 105.44,
      "mattered": false,
      "noticed": false,
      "fixed": true
     },
     {
      "fault": "slip",
-     "at": 81.94,
+     "at": 89.2,
      "part": "part_3",
      "mattered": true,
      "noticed": true,
@@ -5596,7 +5622,7 @@
     },
     {
      "fault": "bumped",
-     "at": 89.58,
+     "at": 96.84,
      "shift_mm": [
       14.3,
       -12.7,
@@ -5613,25 +5639,25 @@
     },
     {
      "fault": "blocked",
-     "at": 96.32,
+     "at": 103.57,
      "bin": "A",
-     "until": 105.87,
+     "until": 113.12,
      "mattered": true,
      "noticed": false,
      "fixed": true
     },
     {
      "fault": "unclear",
-     "at": 97.0,
+     "at": 104.26,
      "how": "blurred",
-     "until": 101.95,
+     "until": 109.2,
      "mattered": true,
      "noticed": true,
      "fixed": true
     },
     {
      "fault": "slip",
-     "at": 101.2,
+     "at": 108.45,
      "part": "part_1",
      "mattered": true,
      "noticed": true,
@@ -5639,7 +5665,7 @@
     },
     {
      "fault": "belt",
-     "at": 101.32,
+     "at": 108.58,
      "speed": 0.034,
      "mattered": true,
      "noticed": false,
@@ -5647,25 +5673,25 @@
     },
     {
      "fault": "blocked",
-     "at": 104.0,
+     "at": 111.25,
      "bin": "B",
-     "until": 112.21,
+     "until": 119.46,
      "mattered": false,
      "noticed": false,
      "fixed": true
     },
     {
      "fault": "unclear",
-     "at": 105.59,
+     "at": 112.84,
      "how": "noisy",
-     "until": 107.75,
+     "until": 115.0,
      "mattered": true,
      "noticed": true,
      "fixed": true
     },
     {
      "fault": "bumped",
-     "at": 106.88,
+     "at": 114.13,
      "shift_mm": [
       -12.9,
       -11.4,
@@ -5682,7 +5708,7 @@
     },
     {
      "fault": "slip",
-     "at": 115.57,
+     "at": 122.82,
      "part": "part_1",
      "mattered": true,
      "noticed": true,
@@ -5690,7 +5716,7 @@
     },
     {
      "fault": "belt",
-     "at": 119.47,
+     "at": 126.72,
      "speed": 0.02,
      "mattered": true,
      "noticed": false,
@@ -5698,7 +5724,7 @@
     },
     {
      "fault": "knocked",
-     "at": 122.3,
+     "at": 129.55,
      "part": "part_7",
      "mattered": false,
      "noticed": false,
@@ -5706,16 +5732,16 @@
     },
     {
      "fault": "blocked",
-     "at": 122.68,
+     "at": 129.93,
      "bin": "reject",
-     "until": 138.83,
+     "until": 146.08,
      "mattered": false,
      "noticed": false,
      "fixed": true
     },
     {
      "fault": "slip",
-     "at": 126.4,
+     "at": 133.65,
      "part": "part_1",
      "mattered": true,
      "noticed": true,
@@ -5723,7 +5749,7 @@
     },
     {
      "fault": "bumped",
-     "at": 127.12,
+     "at": 134.38,
      "shift_mm": [
       -12.7,
       -7.2,
@@ -5740,7 +5766,7 @@
     },
     {
      "fault": "knocked",
-     "at": 128.88,
+     "at": 136.13,
      "part": "part_6",
      "mattered": false,
      "noticed": false,
@@ -5748,34 +5774,34 @@
     },
     {
      "fault": "blocked",
-     "at": 130.29,
+     "at": 137.54,
      "bin": "A",
-     "until": 144.93,
+     "until": 152.19,
      "mattered": true,
      "noticed": true,
      "fixed": true
     },
     {
      "fault": "unclear",
-     "at": 133.72,
+     "at": 140.98,
      "how": "blurred",
-     "until": 137.12,
+     "until": 144.37,
      "mattered": true,
      "noticed": true,
      "fixed": true
     },
     {
      "fault": "unclear",
-     "at": 143.0,
+     "at": 150.26,
      "how": "noisy",
-     "until": 146.39,
+     "until": 153.65,
      "mattered": false,
      "noticed": false,
      "fixed": true
     },
     {
      "fault": "knocked",
-     "at": 145.22,
+     "at": 152.47,
      "part": "part_4",
      "mattered": false,
      "noticed": false,
@@ -5783,7 +5809,7 @@
     },
     {
      "fault": "belt",
-     "at": 145.42,
+     "at": 152.67,
      "speed": 0.02,
      "mattered": false,
      "noticed": false,
@@ -5791,7 +5817,7 @@
     },
     {
      "fault": "bumped",
-     "at": 145.66,
+     "at": 152.91,
      "shift_mm": [
       11.5,
       -12.0,
@@ -5807,7 +5833,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 60.1,
+   "wall_seconds": 52.0,
    "ok": true,
    "summary": "Moved 3 to bin A, 1 to reject. Inspected 8; damaged: blue cube (crack). Left 2 in place.",
    "refused": false,
@@ -5877,8 +5903,8 @@
      "note": "not asked for"
     }
    ],
-   "steps": 72,
-   "seconds": 152.2,
+   "steps": 78,
+   "seconds": 159.4,
    "thinking_seconds": 0.0,
    "tokens": {},
    "tally": {
@@ -6039,7 +6065,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 52.3,
+   "wall_seconds": 43.1,
    "ok": true,
    "summary": "Moved 3 to bin A. Inspected 3; damaged: none. Left 4 in place.",
    "refused": false,
@@ -6227,7 +6253,7 @@
      "fixed": null
     }
    ],
-   "wall_seconds": 34.5,
+   "wall_seconds": 28.6,
    "ok": true,
    "summary": "Moved 1 to bin B, 2 to reject. Inspected 3; damaged: green cube (chip), green cube (crack). Left 3 in place. Lost from view: green cylinder.",
    "refused": false,
@@ -6434,7 +6460,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 29.8,
+   "wall_seconds": 24.8,
    "ok": true,
    "summary": "Moved 2 to bin A, 2 to reject. Inspected 4; damaged: red cube (scratch), red cube (chip). Left 2 in place. Lost from view: red cylinder.",
    "refused": false,
@@ -6666,7 +6692,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 34.9,
+   "wall_seconds": 28.7,
    "ok": true,
    "summary": "Moved 2 to bin A, 1 to bin B. Inspected 6; damaged: blue cube (chip), red cube (chip), red cylinder (crack). Left 2 in place. Lost from view: green cube, blue cube.",
    "refused": false,
@@ -6805,7 +6831,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 52.4,
+   "wall_seconds": 44.2,
    "ok": true,
    "summary": "Moved 1 to bin B, 1 to reject. Inspected 8; damaged: red cube (chip), red cylinder (crack). Left 5 in place.",
    "refused": false,
@@ -7043,7 +7069,7 @@
      "fixed": null
     }
    ],
-   "wall_seconds": 33.2,
+   "wall_seconds": 28.7,
    "ok": true,
    "summary": "Moved 1 to bin A, 2 to bin B, 1 to reject. Inspected 5; damaged: red cylinder (crack), blue cylinder (scratch). Lost from view: red cylinder, green cube, red cylinder.",
    "refused": false,
@@ -7394,7 +7420,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 38.4,
+   "wall_seconds": 31.6,
    "ok": true,
    "summary": "Moved 4 to bin B, 1 to reject. Inspected 6; damaged: blue cube (scratch). Lost from view: green cylinder, blue cylinder.",
    "refused": false,
@@ -7639,7 +7665,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 37.0,
+   "wall_seconds": 31.3,
    "ok": true,
    "summary": "Moved 4 to bin B. Inspected 4; damaged: none. Lost from view: blue cube.",
    "refused": false,
@@ -8083,7 +8109,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 57.5,
+   "wall_seconds": 51.6,
    "ok": true,
    "summary": "Moved 2 to bin A, 4 to bin B. Inspected 7; damaged: blue cylinder (scratch). Left 1 in place. Lost from view: blue cylinder.",
    "refused": false,
@@ -8365,7 +8391,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 54.6,
+   "wall_seconds": 47.6,
    "ok": true,
    "summary": "Moved 4 to bin A, 1 to reject. Inspected 2; damaged: red cube (scratch). Left 1 in place.",
    "refused": false,
@@ -8571,7 +8597,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 57.0,
+   "wall_seconds": 52.0,
    "ok": true,
    "summary": "Moved 1 to bin A, 1 to bin B. Inspected 2; damaged: green cube (chip). Left 5 in place.",
    "refused": false,
@@ -8692,7 +8718,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 46.7,
+   "wall_seconds": 51.8,
    "ok": true,
    "summary": "Moved 1 to reject. Inspected 5; damaged: blue cylinder (scratch). Left 7 in place.",
    "refused": false,
@@ -8762,8 +8788,8 @@
      "note": "not asked for"
     }
    ],
-   "steps": 112,
-   "seconds": 118.1,
+   "steps": 132,
+   "seconds": 136.9,
    "thinking_seconds": 0.0,
    "tokens": {},
    "tally": {
@@ -8955,7 +8981,7 @@
      "fixed": false
     }
    ],
-   "wall_seconds": 48.5,
+   "wall_seconds": 43.4,
    "ok": true,
    "summary": "Moved 3 to bin B. Inspected 4; damaged: blue cube (chip). Left 1 in place. Lost from view: red cylinder, red cylinder, green cube, blue cube.",
    "refused": false,
@@ -9127,7 +9153,7 @@
      "fixed": null
     }
    ],
-   "wall_seconds": 35.3,
+   "wall_seconds": 34.2,
    "ok": true,
    "summary": "Moved 2 to reject. Inspected 6; damaged: red cylinder (crack), red cylinder (crack). Left 5 in place.",
    "refused": false,
@@ -9404,7 +9430,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 27.9,
+   "wall_seconds": 26.0,
    "ok": true,
    "summary": "Moved 1 to bin B, 2 to reject. Inspected 6; damaged: red cube (scratch), red cube (chip), green cube (crack). Lost from view: green cylinder, red cube, red cube.",
    "refused": false,
@@ -9579,7 +9605,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 55.4,
+   "wall_seconds": 52.7,
    "ok": true,
    "summary": "Moved 2 to bin A. Inspected 4; damaged: blue cube (scratch). Left 5 in place. Lost from view: red cube.",
    "refused": false,
@@ -9920,7 +9946,7 @@
      "fixed": null
     }
    ],
-   "wall_seconds": 37.8,
+   "wall_seconds": 35.9,
    "ok": true,
    "summary": "Moved 1 to bin B, 1 to reject. Inspected 4; damaged: blue cylinder (chip). Left 2 in place. Lost from view: blue cylinder, blue cylinder.",
    "refused": false,
@@ -10101,7 +10127,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 20.1,
+   "wall_seconds": 18.2,
    "ok": true,
    "summary": "Moved 2 to bin A, 1 to bin B. Left 4 in place. Lost from view: green cylinder.",
    "refused": false,
@@ -10358,7 +10384,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 20.1,
+   "wall_seconds": 17.3,
    "ok": true,
    "summary": "Moved 3 to bin A. Left 2 in place. Lost from view: red cube.",
    "refused": false,
@@ -10759,7 +10785,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 69.5,
+   "wall_seconds": 64.3,
    "ok": true,
    "summary": "Moved 4 to bin A, 2 to bin B. Lost from view: red cylinder, red cylinder.",
    "refused": false,
@@ -11015,7 +11041,7 @@
      "fixed": null
     }
    ],
-   "wall_seconds": 20.2,
+   "wall_seconds": 19.3,
    "ok": true,
    "summary": "Moved 1 to bin A, 1 to bin B. Left 4 in place. Lost from view: green cube, blue cylinder.",
    "refused": false,
@@ -11163,7 +11189,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 14.0,
+   "wall_seconds": 12.0,
    "ok": true,
    "summary": "Moved 2 to bin A. Inspected 3; damaged: none. Left 4 in place.",
    "refused": false,
@@ -11469,7 +11495,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 21.6,
+   "wall_seconds": 19.8,
    "ok": true,
    "summary": "Moved 4 to bin B. Left 1 in place. Lost from view: green cube, blue cylinder.",
    "refused": false,
@@ -11865,7 +11891,7 @@
      "fixed": false
     }
    ],
-   "wall_seconds": 33.0,
+   "wall_seconds": 30.9,
    "ok": true,
    "summary": "Moved 3 to bin A. Left 2 in place. Lost from view: red cube, green cylinder.",
    "refused": false,
@@ -12104,9 +12130,9 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 43.1,
+   "wall_seconds": 44.9,
    "ok": true,
-   "summary": "Moved 2 to bin A, 2 to reject. Inspected 8; damaged: red cube (chip), red cube (chip). Left 3 in place. Lost from view: red cube.",
+   "summary": "Moved 2 to bin A, 2 to reject. Inspected 8; damaged: red cube (chip), red cube (chip). Left 2 in place. Lost from view: red cube.",
    "refused": false,
    "parts": [
     {
@@ -12174,8 +12200,8 @@
      "note": "not asked for"
     }
    ],
-   "steps": 63,
-   "seconds": 121.2,
+   "steps": 67,
+   "seconds": 129.7,
    "thinking_seconds": 0.0,
    "tokens": {},
    "tally": {
@@ -12420,7 +12446,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 47.3,
+   "wall_seconds": 46.9,
    "ok": true,
    "summary": "Moved 2 to bin A, 3 to bin B. Lost from view: green cube, blue cylinder.",
    "refused": false,
@@ -12754,7 +12780,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 51.8,
+   "wall_seconds": 50.5,
    "ok": true,
    "summary": "Moved 1 to bin A, 4 to bin B. Left 1 in place. Lost from view: green cylinder.",
    "refused": false,
@@ -12996,7 +13022,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 32.7,
+   "wall_seconds": 29.8,
    "ok": false,
    "summary": "Moved 3 to bin A. Left 1 in place. Failed: blue cube (unreachable). Lost from view: red cylinder.",
    "refused": false,
@@ -13383,7 +13409,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 47.4,
+   "wall_seconds": 45.0,
    "ok": true,
    "summary": "Moved 4 to bin B. Lost from view: green cylinder, blue cube, green cube. Asked for 6, but found only 4.",
    "refused": false,
@@ -13495,7 +13521,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 13.7,
+   "wall_seconds": 14.1,
    "ok": true,
    "summary": "Moved 2 to bin A. Left 5 in place.",
    "refused": false,
@@ -13750,7 +13776,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 54.6,
+   "wall_seconds": 50.5,
    "ok": true,
    "summary": "Moved 3 to bin A. Left 3 in place. Lost from view: green cube. Asked for 5, but found only 2.",
    "refused": false,
@@ -13914,7 +13940,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 19.9,
+   "wall_seconds": 18.7,
    "ok": true,
    "summary": "Moved 1 to reject. Inspected 8; damaged: blue cylinder (scratch), red cylinder (chip). Left 6 in place.",
    "refused": false,
@@ -14166,7 +14192,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 23.1,
+   "wall_seconds": 21.6,
    "ok": true,
    "summary": "Moved 1 to bin B. Left 4 in place. Lost from view: blue cube, blue cube, blue cylinder.",
    "refused": false,
@@ -14417,7 +14443,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 33.9,
+   "wall_seconds": 29.3,
    "ok": true,
    "summary": "Moved 4 to bin A. Left 3 in place.",
    "refused": false,
@@ -14649,7 +14675,7 @@
     },
     {
      "fault": "slip",
-     "at": 50.87,
+     "at": 49.0,
      "part": "part_5",
      "mattered": true,
      "noticed": true,
@@ -14657,7 +14683,7 @@
     },
     {
      "fault": "belt",
-     "at": 51.5,
+     "at": 49.63,
      "speed": 0.024,
      "mattered": true,
      "noticed": true,
@@ -14665,7 +14691,7 @@
     },
     {
      "fault": "bumped",
-     "at": 51.99,
+     "at": 50.12,
      "shift_mm": [
       8.9,
       -2.4,
@@ -14682,33 +14708,33 @@
     },
     {
      "fault": "blocked",
-     "at": 54.73,
+     "at": 52.86,
      "bin": "reject",
-     "until": 66.11,
+     "until": 64.24,
      "mattered": false,
      "noticed": false,
      "fixed": false
     },
     {
      "fault": "slip",
-     "at": 55.82,
-     "part": "part_4",
+     "at": 54.36,
+     "part": "part_5",
+     "mattered": true,
+     "noticed": true,
+     "fixed": true
+    },
+    {
+     "fault": "unclear",
+     "at": 55.92,
+     "how": "blurred",
+     "until": 62.01,
      "mattered": true,
      "noticed": true,
      "fixed": false
     },
     {
-     "fault": "unclear",
-     "at": 57.8,
-     "how": "blurred",
-     "until": 63.88,
-     "mattered": false,
-     "noticed": false,
-     "fixed": false
-    },
-    {
      "fault": "belt",
-     "at": 58.42,
+     "at": 56.97,
      "speed": 0.02,
      "mattered": true,
      "noticed": false,
@@ -14716,16 +14742,16 @@
     },
     {
      "fault": "bumped",
-     "at": 61.13,
+     "at": 59.68,
      "shift_mm": [
-      5.6,
-      11.2,
-      0.8
+      10.0,
+      -11.1,
+      -14.6
      ],
      "turn_degrees": [
-      -0.56,
-      0.68,
-      0.65
+      0.43,
+      -0.44,
+      0.47
      ],
      "mattered": true,
      "noticed": true,
@@ -14733,40 +14759,81 @@
     },
     {
      "fault": "knocked",
-     "at": 61.22,
+     "at": 59.76,
      "part": "part_7",
      "mattered": false,
      "noticed": false,
      "fixed": null
     },
     {
-     "fault": "unclear",
-     "at": 62.71,
-     "how": "noisy",
-     "until": 66.17,
-     "mattered": false,
-     "noticed": false,
+     "fault": "slip",
+     "at": 67.44,
+     "part": "part_5",
+     "mattered": true,
+     "noticed": true,
+     "fixed": true
+    },
+    {
+     "fault": "bumped",
+     "at": 72.42,
+     "shift_mm": [
+      -1.9,
+      -9.8,
+      -5.2
+     ],
+     "turn_degrees": [
+      -0.57,
+      0.17,
+      -0.47
+     ],
+     "mattered": true,
+     "noticed": true,
+     "fixed": false
+    },
+    {
+     "fault": "slip",
+     "at": 73.88,
+     "part": "part_4",
+     "mattered": true,
+     "noticed": true,
+     "fixed": false
+    },
+    {
+     "fault": "blocked",
+     "at": 77.84,
+     "bin": "B",
+     "until": 86.03,
+     "mattered": true,
+     "noticed": true,
+     "fixed": false
+    },
+    {
+     "fault": "bumped",
+     "at": 77.86,
+     "shift_mm": [
+      11.2,
+      -10.3,
+      10.1
+     ],
+     "turn_degrees": [
+      -0.23,
+      -0.46,
+      0.56
+     ],
+     "mattered": true,
+     "noticed": true,
      "fixed": false
     },
     {
      "fault": "knocked",
-     "at": 66.02,
-     "part": "part_6",
+     "at": 80.0,
+     "part": "part_1",
      "mattered": false,
      "noticed": false,
      "fixed": null
-    },
-    {
-     "fault": "blocked",
-     "at": 66.21,
-     "bin": "reject",
-     "until": 81.29,
-     "mattered": false,
-     "noticed": false,
-     "fixed": false
     }
    ],
-   "wall_seconds": 47.5,
+   "wall_seconds": 44.6,
    "ok": true,
    "summary": "Moved 1 to bin B. Left 2 in place. Lost from view: red cube.",
    "refused": false,
@@ -14836,8 +14903,8 @@
      "note": "not asked for"
     }
    ],
-   "steps": 99,
-   "seconds": 120.4,
+   "steps": 89,
+   "seconds": 123.5,
    "thinking_seconds": 0.0,
    "tokens": {},
    "tally": {
@@ -14920,7 +14987,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 27.5,
+   "wall_seconds": 25.4,
    "ok": true,
    "summary": "Moved 1 to bin A, 2 to reject. Inspected 3; damaged: green cube (chip), red cube (chip). Left 3 in place.",
    "refused": false,
@@ -15092,7 +15159,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 55.2,
+   "wall_seconds": 49.1,
    "ok": true,
    "summary": "Moved 3 to bin A. Left 4 in place.",
    "refused": false,
@@ -15313,7 +15380,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 26.1,
+   "wall_seconds": 22.4,
    "ok": true,
    "summary": "Moved 1 to bin A, 3 to bin B. Left 2 in place.",
    "refused": false,
@@ -15570,7 +15637,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 55.7,
+   "wall_seconds": 48.5,
    "ok": true,
    "summary": "Moved 2 to bin A, 3 to bin B. Lost from view: green cube, blue cube, red cube.",
    "refused": false,
@@ -15725,7 +15792,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 58.1,
+   "wall_seconds": 53.2,
    "ok": true,
    "summary": "Moved 2 to reject. Left 6 in place.",
    "refused": false,
@@ -15998,7 +16065,7 @@
      "fixed": false
     }
    ],
-   "wall_seconds": 32.2,
+   "wall_seconds": 28.8,
    "ok": true,
    "summary": "Moved 2 to bin A. Left 5 in place.",
    "refused": false,
@@ -16117,7 +16184,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 5.8,
+   "wall_seconds": 5.0,
    "ok": true,
    "summary": "Moved 1 to bin B. Left 4 in place.",
    "refused": false,
@@ -16275,7 +16342,7 @@
     },
     {
      "fault": "belt",
-     "at": 69.32,
+     "at": 71.1,
      "speed": 0.08,
      "mattered": true,
      "noticed": false,
@@ -16283,16 +16350,16 @@
     },
     {
      "fault": "unclear",
-     "at": 72.09,
+     "at": 73.87,
      "how": "blurred",
-     "until": 75.14,
+     "until": 76.92,
      "mattered": true,
      "noticed": true,
      "fixed": false
     },
     {
      "fault": "bumped",
-     "at": 72.61,
+     "at": 74.39,
      "shift_mm": [
       7.5,
       -7.3,
@@ -16308,7 +16375,7 @@
      "fixed": false
     }
    ],
-   "wall_seconds": 37.3,
+   "wall_seconds": 33.4,
    "ok": true,
    "summary": "Moved 1 to reject. Inspected 8; damaged: green cylinder (crack), blue cylinder (scratch), green cylinder (crack), red cylinder (crack). Left 5 in place. Lost from view: green cylinder.",
    "refused": false,
@@ -16378,8 +16445,8 @@
      "bin": "reject"
     }
    ],
-   "steps": 50,
-   "seconds": 88.3,
+   "steps": 49,
+   "seconds": 87.8,
    "thinking_seconds": 0.0,
    "tokens": {},
    "tally": {
@@ -16503,7 +16570,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 31.0,
+   "wall_seconds": 27.0,
    "ok": true,
    "summary": "Moved 1 to bin A, 2 to reject. Inspected 3; damaged: red cube (crack), red cube (chip). Left 2 in place.",
    "refused": false,
@@ -16742,7 +16809,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 27.4,
+   "wall_seconds": 23.7,
    "ok": true,
    "summary": "Moved 4 to bin A.",
    "refused": false,
@@ -16922,7 +16989,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 26.3,
+   "wall_seconds": 22.3,
    "ok": true,
    "summary": "Moved 3 to bin A. Left 3 in place. Lost from view: blue cylinder.",
    "refused": false,
@@ -17102,7 +17169,7 @@
      "fixed": null
     }
    ],
-   "wall_seconds": 27.1,
+   "wall_seconds": 21.0,
    "ok": true,
    "summary": "Moved 1 to bin B, 1 to reject. Inspected 3; damaged: blue cube (chip). Left 4 in place. Lost from view: blue cylinder, green cylinder.",
    "refused": false,
@@ -17715,7 +17782,7 @@
      "fixed": null
     }
    ],
-   "wall_seconds": 23.4,
+   "wall_seconds": 17.8,
    "ok": true,
    "summary": "Moved 3 to bin A. Left 3 in place. Lost from view: red cube, blue cube.",
    "refused": false,
@@ -18037,7 +18104,7 @@
      "fixed": true
     }
    ],
-   "wall_seconds": 19.9,
+   "wall_seconds": 21.0,
    "ok": true,
    "summary": "Moved 2 to bin A, 2 to reject. Inspected 6; damaged: red cube (chip), blue cylinder (scratch). Lost from view: red cube, green cylinder, blue cube, blue cylinder.",
    "refused": false,
@@ -18248,7 +18315,7 @@
    "safety": [],
    "questions": [],
    "faults": [],
-   "wall_seconds": 9.5,
+   "wall_seconds": 8.8,
    "ok": true,
    "summary": "Moved nothing. Inspected 8; damaged: red cube (scratch), red cylinder (chip), green cube (chip). Left 8 in place.",
    "refused": false,

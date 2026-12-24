@@ -7,55 +7,55 @@
    "belt_speed": 0.05,
    "seconds_between_parts": 15.0,
    "jobs": 12,
-   "jobs_right": 11,
+   "jobs_right": 12,
    "parts": 96,
-   "parts_right": 95,
-   "seconds_per_part": 14.2
+   "parts_right": 96,
+   "seconds_per_part": 14.1
   },
   {
    "belt_speed": 0.05,
    "seconds_between_parts": 10.0,
    "jobs": 12,
-   "jobs_right": 11,
+   "jobs_right": 12,
    "parts": 96,
-   "parts_right": 95,
-   "seconds_per_part": 15.1
+   "parts_right": 96,
+   "seconds_per_part": 14.9
   },
   {
    "belt_speed": 0.05,
    "seconds_between_parts": 7.0,
    "jobs": 12,
-   "jobs_right": 11,
+   "jobs_right": 12,
    "parts": 96,
-   "parts_right": 95,
-   "seconds_per_part": 15.3
+   "parts_right": 96,
+   "seconds_per_part": 15.2
   },
   {
    "belt_speed": 0.05,
    "seconds_between_parts": 5.0,
    "jobs": 12,
-   "jobs_right": 11,
+   "jobs_right": 12,
    "parts": 96,
-   "parts_right": 95,
+   "parts_right": 96,
    "seconds_per_part": 16.1
   },
   {
    "belt_speed": 0.08,
    "seconds_between_parts": 5.0,
    "jobs": 12,
-   "jobs_right": 11,
+   "jobs_right": 12,
    "parts": 96,
-   "parts_right": 95,
+   "parts_right": 96,
    "seconds_per_part": 14.9
   },
   {
    "belt_speed": 0.08,
    "seconds_between_parts": 2.0,
    "jobs": 12,
-   "jobs_right": 10,
+   "jobs_right": 12,
    "parts": 96,
-   "parts_right": 94,
-   "seconds_per_part": 15.8
+   "parts_right": 96,
+   "seconds_per_part": 15.4
   }
  ],
  "jobs": [
@@ -102,16 +102,14 @@
    "belt_speed": 0.05,
    "seconds_between_parts": 15.0,
    "seed": 33003,
-   "right": false,
-   "problems": [
-    "blue cube (good) is in reject, not A"
-   ],
+   "right": true,
+   "problems": [],
    "to_move": 8,
-   "moved_right": 7,
+   "moved_right": 8,
    "safety": [],
    "steps": 44,
-   "seconds": 112.4,
-   "summary": "Moved 5 to bin A, 3 to reject. Inspected 8; damaged: blue cube (scratch), red cube (chip), green cube (crack)."
+   "seconds": 114.9,
+   "summary": "Moved 6 to bin A, 2 to reject. Inspected 8; damaged: red cube (chip), green cube (crack)."
   },
   {
    "belt_speed": 0.05,
@@ -260,16 +258,14 @@
    "belt_speed": 0.05,
    "seconds_between_parts": 10.0,
    "seed": 33003,
-   "right": false,
-   "problems": [
-    "blue cube (good) is in reject, not A"
-   ],
+   "right": true,
+   "problems": [],
    "to_move": 8,
-   "moved_right": 7,
+   "moved_right": 8,
    "safety": [],
    "steps": 55,
-   "seconds": 131.8,
-   "summary": "Moved 5 to bin A, 3 to reject. Inspected 8; damaged: blue cube (scratch), red cube (chip), green cube (crack)."
+   "seconds": 134.3,
+   "summary": "Moved 6 to bin A, 2 to reject. Inspected 8; damaged: red cube (chip), green cube (crack)."
   },
   {
    "belt_speed": 0.05,
@@ -418,16 +414,14 @@
    "belt_speed": 0.05,
    "seconds_between_parts": 7.0,
    "seed": 33003,
-   "right": false,
-   "problems": [
-    "blue cube (good) is in reject, not A"
-   ],
+   "right": true,
+   "problems": [],
    "to_move": 8,
-   "moved_right": 7,
+   "moved_right": 8,
    "safety": [],
-   "steps": 47,
-   "seconds": 114.7,
-   "summary": "Moved 5 to bin A, 3 to reject. Inspected 8; damaged: blue cube (scratch), red cube (chip), green cube (crack)."
+   "steps": 51,
+   "seconds": 119.6,
+   "summary": "Moved 6 to bin A, 2 to reject. Inspected 8; damaged: red cube (chip), green cube (crack)."
   },
   {
    "belt_speed": 0.05,
@@ -438,8 +432,8 @@
    "to_move": 8,
    "moved_right": 8,
    "safety": [],
-   "steps": 52,
-   "seconds": 142.4,
+   "steps": 54,
+   "seconds": 142.9,
    "summary": "Moved 7 to bin A, 1 to reject. Inspected 8; damaged: red cube (crack)."
   },
   {
@@ -542,8 +536,8 @@
    "to_move": 8,
    "moved_right": 8,
    "safety": [],
-   "steps": 54,
-   "seconds": 130.3,
+   "steps": 56,
+   "seconds": 137.3,
    "summary": "Moved 7 to bin A, 1 to reject. Inspected 8; damaged: blue cylinder (scratch)."
   },
   {
@@ -576,16 +570,14 @@
    "belt_speed": 0.05,
    "seconds_between_parts": 5.0,
    "seed": 33003,
-   "right": false,
-   "problems": [
-    "blue cube (good) is in reject, not A"
-   ],
+   "right": true,
+   "problems": [],
    "to_move": 8,
-   "moved_right": 7,
+   "moved_right": 8,
    "safety": [],
-   "steps": 48,
-   "seconds": 126.5,
-   "summary": "Moved 5 to bin A, 3 to reject. Inspected 8; damaged: blue cube (scratch), red cube (chip), green cube (crack)."
+   "steps": 50,
+   "seconds": 129.4,
+   "summary": "Moved 6 to bin A, 2 to reject. Inspected 8; damaged: red cube (chip), green cube (crack)."
   },
   {
    "belt_speed": 0.05,
@@ -596,8 +588,8 @@
    "to_move": 8,
    "moved_right": 8,
    "safety": [],
-   "steps": 54,
-   "seconds": 131.8,
+   "steps": 58,
+   "seconds": 144.1,
    "summary": "Moved 7 to bin A, 1 to reject. Inspected 8; damaged: red cube (crack)."
   },
   {
@@ -622,8 +614,8 @@
    "to_move": 8,
    "moved_right": 8,
    "safety": [],
-   "steps": 52,
-   "seconds": 137.6,
+   "steps": 56,
+   "seconds": 134.2,
    "summary": "Moved 7 to bin A, 1 to reject. Inspected 8; damaged: red cube (scratch)."
   },
   {
@@ -734,16 +726,14 @@
    "belt_speed": 0.08,
    "seconds_between_parts": 5.0,
    "seed": 33003,
-   "right": false,
-   "problems": [
-    "blue cube (good) is in reject, not A"
-   ],
+   "right": true,
+   "problems": [],
    "to_move": 8,
-   "moved_right": 7,
+   "moved_right": 8,
    "safety": [],
    "steps": 54,
-   "seconds": 111.9,
-   "summary": "Moved 5 to bin A, 3 to reject. Inspected 8; damaged: blue cube (scratch), red cube (chip), green cube (crack)."
+   "seconds": 114.4,
+   "summary": "Moved 6 to bin A, 2 to reject. Inspected 8; damaged: red cube (chip), green cube (crack)."
   },
   {
    "belt_speed": 0.08,
@@ -832,8 +822,8 @@
    "to_move": 8,
    "moved_right": 8,
    "safety": [],
-   "steps": 48,
-   "seconds": 116.7,
+   "steps": 58,
+   "seconds": 126.3,
    "summary": "Moved 4 to bin A, 4 to reject. Inspected 8; damaged: green cylinder (chip), green cube (crack), green cube (chip), green cube (crack)."
   },
   {
@@ -853,16 +843,14 @@
    "belt_speed": 0.08,
    "seconds_between_parts": 2.0,
    "seed": 33000,
-   "right": false,
-   "problems": [
-    "blue cylinder (scratch) is in A, not reject"
-   ],
+   "right": true,
+   "problems": [],
    "to_move": 8,
-   "moved_right": 7,
+   "moved_right": 8,
    "safety": [],
-   "steps": 49,
-   "seconds": 127.5,
-   "summary": "Moved 8 to bin A. Inspected 8; damaged: none."
+   "steps": 54,
+   "seconds": 136.2,
+   "summary": "Moved 7 to bin A, 1 to reject. Inspected 8; damaged: blue cylinder (scratch)."
   },
   {
    "belt_speed": 0.08,
@@ -873,8 +861,8 @@
    "to_move": 8,
    "moved_right": 8,
    "safety": [],
-   "steps": 49,
-   "seconds": 120.6,
+   "steps": 53,
+   "seconds": 126.4,
    "summary": "Moved 6 to bin A, 2 to reject. Inspected 8; damaged: red cube (chip), green cube (crack)."
   },
   {
@@ -886,24 +874,22 @@
    "to_move": 8,
    "moved_right": 8,
    "safety": [],
-   "steps": 54,
-   "seconds": 133.4,
+   "steps": 51,
+   "seconds": 123.9,
    "summary": "Moved 6 to bin A, 2 to reject. Inspected 8; damaged: blue cube (crack), red cylinder (scratch)."
   },
   {
    "belt_speed": 0.08,
    "seconds_between_parts": 2.0,
    "seed": 33003,
-   "right": false,
-   "problems": [
-    "blue cube (good) is in reject, not A"
-   ],
+   "right": true,
+   "problems": [],
    "to_move": 8,
-   "moved_right": 7,
+   "moved_right": 8,
    "safety": [],
-   "steps": 49,
-   "seconds": 119.2,
-   "summary": "Moved 5 to bin A, 3 to reject. Inspected 8; damaged: blue cube (scratch), red cube (chip), green cube (crack)."
+   "steps": 53,
+   "seconds": 131.2,
+   "summary": "Moved 6 to bin A, 2 to reject. Inspected 8; damaged: red cube (chip), green cube (crack)."
   },
   {
    "belt_speed": 0.08,
@@ -914,8 +900,8 @@
    "to_move": 8,
    "moved_right": 8,
    "safety": [],
-   "steps": 53,
-   "seconds": 133.4,
+   "steps": 51,
+   "seconds": 130.8,
    "summary": "Moved 7 to bin A, 1 to reject. Inspected 8; damaged: red cube (crack)."
   },
   {
@@ -927,8 +913,8 @@
    "to_move": 8,
    "moved_right": 8,
    "safety": [],
-   "steps": 45,
-   "seconds": 114.9,
+   "steps": 47,
+   "seconds": 116.7,
    "summary": "Moved 6 to bin A, 2 to reject. Inspected 8; damaged: green cube (chip), blue cylinder (chip)."
   },
   {
@@ -954,7 +940,7 @@
    "moved_right": 8,
    "safety": [],
    "steps": 51,
-   "seconds": 132.1,
+   "seconds": 116.2,
    "summary": "Moved 5 to bin A, 3 to reject. Inspected 8; damaged: green cube (chip), red cylinder (scratch), red cylinder (crack)."
   },
   {
@@ -979,8 +965,8 @@
    "to_move": 8,
    "moved_right": 8,
    "safety": [],
-   "steps": 47,
-   "seconds": 123.0,
+   "steps": 53,
+   "seconds": 120.9,
    "summary": "Moved 5 to bin A, 3 to reject. Inspected 8; damaged: red cube (scratch), red cylinder (scratch), green cylinder (crack)."
   },
   {
@@ -992,8 +978,8 @@
    "to_move": 8,
    "moved_right": 8,
    "safety": [],
-   "steps": 45,
-   "seconds": 113.6,
+   "steps": 49,
+   "seconds": 115.6,
    "summary": "Moved 4 to bin A, 4 to reject. Inspected 8; damaged: green cylinder (chip), green cube (crack), green cube (chip), green cube (crack)."
   },
   {
@@ -1005,8 +991,8 @@
    "to_move": 8,
    "moved_right": 8,
    "safety": [],
-   "steps": 47,
-   "seconds": 127.1,
+   "steps": 51,
+   "seconds": 121.5,
    "summary": "Moved 6 to bin A, 2 to reject. Inspected 8; damaged: green cube (chip), red cube (scratch)."
   }
  ]
