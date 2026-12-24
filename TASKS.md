@@ -9,7 +9,7 @@
 - [ ] Safety shield refuses all unsafe tasks in the benchmark
 - [ ] 100-task benchmark run; results and the model comparison published in the README
 - [x] Mission-control dashboard works live
-- [ ] Demo GIF (~15 s) in the README, 60–90 s video for LinkedIn, project card on the GitHub profile, LinkedIn Featured, and a CV bullet with real numbers
+- [ ] Demo GIF (~15 s) in the README, 60–90 s video, project card on the GitHub profile, and a CV bullet with real numbers
 
 ## 🧭 Design decisions
 Made after Week 1, from what building it showed (December 2026).
@@ -233,8 +233,8 @@ Local and free: faster-whisper with its English base model. Keep that part easy 
 - [x] An automatic checker for each: the final bin contents, the order, refusals, questions and reports
 - [x] Use seeds never used while building or tuning, kept in one list and checked by a test
 - [x] Pilot first: 10 tasks per model, to check the scoring and estimate the cost. Haiku 5.5: 9 right for $0.02, Sonnet 5.6: 10 for $0.33, Opus 5.6: 10 for $0.71
-- [x] Set a spending limit for the full runs ($4), and run Haiku 5.5 (80 of 100 right) and Sonnet 5.6 (96 of 98)
-- [ ] Run the two tasks that Sonnet has not done yet (83 and 84)
+- [x] Set a spending limit for the full runs ($4), and run Haiku 5.5 (80 of 100 right) and Sonnet 5.6 (96 of the 98 it did before the limit)
+- [x] Run the two tasks that Sonnet had not done (83 and 84), with the robot as it was for the other 98: both right, for $0.07. That makes 98 of 100, for $4.04
 - [x] Fix a pick that reports failure while the part is in the cup (tasks 33, 38 and 60 with Haiku). The shield expected a hit with a part that would stop behind the held one. Now that is predicted right, lifting straight up is always allowed, and the job memory knows what is in the cup
 - [x] Parts at the end of the belt were sometimes given the wrong shape by the wrist camera (task 63 with Sonnet, several with Haiku). On 323 close-ups from new scenes, the old check was wrong 14 times and the new one never. It was not sure 10 times, and then keeps what the overhead camera said
 - [x] Task 30: the free image check called a good blue cylinder scratched, with both models. The "mark" was paint in the sun beside the arm's shadow, brighter than an image can show. Fixed: on 840 close-ups from new scenes, one false alarm became none, and it still found all the damage
@@ -277,13 +277,12 @@ Local and free: faster-whisper with its English base model. Keep that part easy 
 ### 4.3 Launch
 - [x] A web page that replays saved jobs, so that anyone can explore the robot without installing it, and without an API key or any cost (`python -m workcell.share`)
 - [ ] Put that page on the web (GitHub Pages) and link it at the top of the README
-- [x] Record the demo: 15-second GIF (README) and 82-second video (LinkedIn), with the belt, inspection, recoveries from slips, and a refused unsafe request
+- [x] Record the demo: 15-second GIF (README) and 82-second video, with the belt, inspection, recoveries from slips, and a refused unsafe request
 - [ ] Add a spoken command to the video: it needs the user's own voice
 - [ ] Show the safety shield blocking a move in the video
 - [x] README: results, charts, architecture, how to run, limitations (it's a simulation; the suction gripper simplifies grasping)
 - [ ] Code quality: type hints, docstrings, tests passing, CI green
 - [ ] GitHub profile: third project card with the GIF
-- [ ] LinkedIn: Featured video plus a short post about what you learned
 - [ ] CV: add a bullet with the real numbers to the job-search profile
 
 ---
