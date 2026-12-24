@@ -6,6 +6,8 @@
 
 *Mission control, running "good parts to A, damaged parts to reject" at about 9× speed. The robot finds the parts with its cameras, also on the moving belt, checks each one for damage, and decides what to do. At the end, the simulator checks its work. This run uses the offline planner, without AI.*
 
+**[🎬 Watch the video and short clips](docs/video.md)**: the moving belt, the damage check, a slip, and the safety shield stopping the arm.
+
 **Look around without installing anything:** download the project and open [docs/replay/index.html](docs/replay/index.html). It replays two real jobs from seven angles, with the reason for every step.
 
 > 🚧 **Status: in progress (build started December 2026).** The simulated workcell, the arm, and finding parts by camera work today. The robot also follows typed instructions, with an AI planner or without AI. In chaos mode, things go wrong on purpose and the robot has to cope. You can also press a button and speak. The 100-task benchmark is built and run without AI and with two AI models.
@@ -173,7 +175,7 @@ Below, everything marked ✅ is built.
   - ✅ it asks one short question when a request is unclear and a wrong guess would matter, with the likely answers as buttons
   - ✅ if the AI stops answering, or your credit runs out, the robot puts down what it holds, says why in plain words, and offers to finish with the free planner
   - ✅ routines: save an instruction and run it again with one click
-  - ✅ demos: 14 ready-made scenes that start with one click, from sorting damaged parts to each kind of trouble in chaos mode. Only the one that uses the AI costs money, and it shows its price first
+  - ✅ demos: 15 ready-made scenes that start with one click, from sorting damaged parts to each kind of trouble in chaos mode. Only the one that uses the AI costs money, and it shows its price first
   - ✅ voice: press Talk (or the V key), speak, and press again or Enter when done. It shows what it heard, with every correction it made, and nothing moves or changes until you agree. It works for new instructions, changes and answers, and it speaks its questions and results. The speech becomes text on your computer and is not saved
   - ✅ accuracy: when the job is over, it is checked against the simulator. The robot never sees the answer
 
@@ -407,7 +409,7 @@ The same 100 tasks without AI. At every pick, each of the six kinds of trouble h
 | 0% | 89 of 100 | |
 | 10% | 89 of 100 | 102 of 103 |
 | 25% | 87 of 100 | 261 of 278 |
-| 50% | 81 of 100 | 528 of 634 |
+| 50% | 81 of 100 | 530 of 642 |
 
 ![Tasks done right in chaos mode](docs/results/chart_by_chaos.svg)
 
@@ -417,20 +419,20 @@ The same 100 tasks without AI. At every pick, each of the six kinds of trouble h
 - Raw results: [0%](docs/results/benchmark_offline_improved.json), [10%](docs/results/benchmark_offline_chaos_10.json), [25%](docs/results/benchmark_offline_improved_chaos_25.json), [50%](docs/results/benchmark_offline_chaos_50.json).
 
 ### Belt stress test
-The same job in the same 12 new scenes, with parts arriving faster and faster: "damaged parts to reject, good parts to A", without AI. Each scene has 8 parts, half of them on the belt.
+The same job in the same 12 scenes, with parts arriving faster and faster: "damaged parts to reject, good parts to A", without AI. Each scene has 8 parts, half of them on the belt.
 
 | A part every | Belt speed | Jobs done right | Parts sorted right |
 |---|---|---|---|
-| 15 s (normal) | 5 cm/s | 11 of 12 | 95 of 96 |
-| 10 s | 5 cm/s | 11 of 12 | 95 of 96 |
-| 7 s | 5 cm/s | 11 of 12 | 95 of 96 |
-| 5 s | 5 cm/s | 11 of 12 | 95 of 96 |
-| 5 s | 8 cm/s | 11 of 12 | 95 of 96 |
-| 2 s | 8 cm/s | 10 of 12 | 94 of 96 |
+| 15 s (normal) | 5 cm/s | 12 of 12 | 96 of 96 |
+| 10 s | 5 cm/s | 12 of 12 | 96 of 96 |
+| 7 s | 5 cm/s | 12 of 12 | 96 of 96 |
+| 5 s | 5 cm/s | 12 of 12 | 96 of 96 |
+| 5 s | 8 cm/s | 12 of 12 | 96 of 96 |
+| 2 s | 8 cm/s | 12 of 12 | 96 of 96 |
 
 - **Faster arrivals hardly matter here,** because the parts wait at the end of the belt until the robot comes. It needs 14 to 16 seconds per part at every rate. On a belt that never stops, or with many more parts, it would fall behind.
-- **One mistake was the same at every rate:** a faint pale mark on a good blue cube was taken for a scratch.
-- **At one part every 2 seconds,** the robot also confused two blue cylinders that looked the same. One was scratched, and it went to A.
+- **These scenes are no longer new to the robot.** The [first run](docs/results/belt_stress_before_last_fixes.json) got 95 of 96 parts right, and 94 at one part every 2 seconds. Both mistakes were then fixed: the edge of a sunny patch was taken for a scratch, and two blue cylinders changed places unseen.
+- **In 25 other scenes,** not used while making the fixes, with parts arriving fast, all 200 parts were sorted right.
 
 [Raw results](docs/results/belt_stress.json). To repeat it: `python -m workcell.stress --jobs 4`.
 
@@ -542,8 +544,8 @@ See [TASKS.md](TASKS.md). Next after v1: a real low-cost arm (SO-101 with LeRobo
 - Speech can be misheard in a way that still makes sense ("move two" and "move to"), so check what it heard before you press Start. A spoken "stop" is an extra: use the Stop button.
 - It is a simulation, and nothing has been tried on a real arm. The suction cup makes grasping simple: it holds any part that it touches, unless chaos mode makes it slip.
 - The parts are cubes and cylinders in three colors, on a tidy table. Real parts, clutter and shadows would be harder for the cameras.
-- The damage is drawn on the parts. The free image check still takes some faint, harmless marks for scratches.
-- Two parts that look the same can be confused when they arrive close together, and then the damage check of one is used for the other.
+- The damage is drawn on the parts. The free image check misses many stains, and often takes harmless labels and dots for damage. The AI check does better.
+- Parts of the same color that bump into each other can change places unseen. The robot then checks them again, but it does not notice every time (38 of 53 in a test with crowded belts).
 - Without AI, it only understands kinds of wording that it was built for. With AI, most benchmark tasks were done once, so the scores can differ a little from run to run.
 - The accuracy on the dashboard comes from the simulator. A real cell would need a person or a second camera to check.
 - The Week 1 demo and the dashboard's "Move parts by hand" are told where the parts are. Typed instructions use only the cameras.
