@@ -8,11 +8,16 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any
 
 import cv2
 import numpy as np
 
-from workcell.layout import CUBE_HALF_WIDTH, CYLINDER_RADIUS
+from workcell.layout import (
+    CUBE_HALF_WIDTH,
+    CYLINDER_RADIUS,
+    Numbers,
+)
 from workcell.perception import HUES, MIN_SATURATION, MIN_VALUE, Camera
 
 CLOSE_UP_SIZE = (960, 960)  # the wrist camera's image
@@ -23,6 +28,8 @@ EDGE_MARGIN = 0.002  # meters along the edge of the top face that are not checke
 
 @dataclass(frozen=True)
 class Verdict:
+    """What an inspection found on one part."""
+
     defect: bool
     type: str  # "scratch", "chip", "crack" or "none"
     confidence: float  # 0 to 1
@@ -61,7 +68,7 @@ def color_share(image: np.ndarray, outline: np.ndarray, color: str) -> float:
     return float(np.mean(right & colored))
 
 
-def crop_close_up(image: np.ndarray, camera: Camera, top_center) -> np.ndarray:
+def crop_close_up(image: np.ndarray, camera: Camera, top_center: Numbers) -> np.ndarray:
     """Cut out one part, so that its top face is always centered and equally large."""
     x, y, z = top_center
     half = CROP_WIDTH / 2
@@ -174,7 +181,8 @@ def _top_face(image: np.ndarray) -> np.ndarray:
     paint = np.median(hues[np.hypot(row, column) * unit < 0.010], axis=0)
     painted = (hues @ (paint / np.linalg.norm(paint)) > 0.97).astype(np.float32)
 
-    def distance(shape, yaw, row, column):  # from the center, as a fraction of the shape
+    def distance(shape: str, yaw: float, row: Any,
+                 column: Any) -> Any:  # from the center, as a fraction of the shape
         if shape == "cylinder":
             return np.hypot(row, column) / CYLINDER_RADIUS
         u = column * np.cos(yaw) + row * np.sin(yaw)

@@ -105,6 +105,8 @@ class Story:
 
 
 class Player:
+    """Plays a saved job, in its own thread."""
+
     def __init__(self, folder: Path, height: int = 720):
         self._folder = folder
         self._height = height
@@ -139,10 +141,12 @@ class Player:
             self._playing = on
 
     def snapshot(self) -> Scene:
+        """The latest state, for the page."""
         self._watched_at = time.monotonic()
         return self.scene
 
     def stop(self) -> None:
+        """End the thread that draws."""
         self._stop.set()
         self._thread.join(timeout=5)
 

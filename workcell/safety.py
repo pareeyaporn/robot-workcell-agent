@@ -40,6 +40,8 @@ HELD_RADIUS = CUBE_HALF_WIDTH * 2**0.5  # a cube turned any way
 
 @dataclass(frozen=True)
 class Shield:
+    """Checks every motion before the arm moves."""
+
     # Where the cup tip may go: (min, max) in meters.
     x: tuple[float, float] = (0.0, 0.76)
     y: tuple[float, float] = (-0.50, 0.50)

@@ -35,6 +35,7 @@ def _work(seed: int, speed: float, interval: float, folder: Path) -> dict:
 
 
 def summarize(jobs: list[dict]) -> list[dict]:
+    """One row for each arrival rate."""
     rows = []
     for speed, interval in RATES:
         those = [j for j in jobs if (j["belt_speed"], j["seconds_between_parts"])

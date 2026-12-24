@@ -9,6 +9,7 @@ from __future__ import annotations
 import base64
 import json
 import os
+from typing import Any
 
 import anthropic
 import cv2
@@ -27,6 +28,7 @@ class AIError(Exception):
 
 
 def make_client() -> anthropic.Anthropic:
+    """The connection to the AI, with the key from `.env` or an `ant` sign-in."""
     load_dotenv()
     if not os.environ.get("ANTHROPIC_API_KEY"):
         # An empty line in .env must not hide a sign-in with `ant auth login`.
@@ -44,8 +46,9 @@ def planner_effort() -> str:
     return os.environ.get("PLANNER_EFFORT") or "medium"
 
 
-def ask(client, *, model: str, effort: str, messages: list, system: str, tools: list | None = None,
-        schema: dict | None = None, cache: bool = False):
+def ask(client: Any, *, model: str, effort: str, messages: list, system: str,
+        tools: list | None = None,
+        schema: dict | None = None, cache: bool = False) -> Any:
     """One request. Raises AIError with a plain message if it fails."""
     options: dict = {"output_config": {"effort": effort}}
     if schema:
@@ -93,7 +96,8 @@ def _plainly(error: anthropic.APIError, model: str) -> str:
     return f"the AI service returned an error: {error.message}"
 
 
-def usage_of(response) -> dict[str, int]:
+def usage_of(response: Any) -> dict[str, int]:
+    """The tokens that one request used, by how they are billed."""
     usage = response.usage
     return {
         "input": usage.input_tokens, "output": usage.output_tokens,
@@ -136,7 +140,7 @@ class AIInspector:
 
     slow = True  # the simulation keeps running while it works
 
-    def __init__(self, client=None, model: str | None = None):
+    def __init__(self, client: Any = None, model: str | None = None) -> None:
         self._client = client or make_client()
         self.model = model or os.environ.get("VISION_MODEL") or planner_model()
         self.tokens: dict[str, int] = {}

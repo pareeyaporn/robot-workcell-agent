@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -620,7 +621,7 @@ class OfflinePlanner:
     def _last_step(self) -> int:
         return max(r.step for r in self._rules)
 
-    def _settle(self, read, instruction: str):
+    def _settle(self, read: Callable[[str], Any], instruction: str) -> Any:
         """Read an instruction. If it is unclear and someone is there, ask one question."""
         try:
             return read(instruction)
@@ -668,7 +669,7 @@ class OfflinePlanner:
         toolbox = self._toolbox
         todo = [p for p in toolbox.with_status("todo")]
         # Parts on the belt do not wait; the furthest along is the most urgent.
-        def urgency(part):
+        def urgency(part: JobPart) -> Any:
             seen = toolbox.seen[part.id]
             return seen["speed"] > 0, seen["on_belt"], seen["y"]
 

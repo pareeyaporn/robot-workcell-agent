@@ -82,6 +82,7 @@ def bars(title: str, subtitle: str, rows: list[tuple[str, list[tuple[float, str]
 
 
 def by_group() -> str:
+    """Tasks done right, by kind of task."""
     files = [("Without AI (free)", "benchmark_offline"),
              ("Claude Haiku 5.5", "benchmark_claude-haiku-5-5"),
              ("Claude Sonnet 5.6", "benchmark_claude-sonnet-5-6")]
@@ -96,6 +97,7 @@ def by_group() -> str:
 
 
 def by_cost() -> str:
+    """Tasks done right against what they cost."""
     points = []
     for name, file in (("Without AI", "benchmark_offline"),
                        ("Claude Haiku 5.5", "benchmark_claude-haiku-5-5"),
@@ -125,6 +127,7 @@ def by_cost() -> str:
 
 
 def by_chaos() -> str:
+    """Tasks done right, by how often things go wrong."""
     rows = []
     for level, file in ((0, "benchmark_offline_improved"), (10, "benchmark_offline_chaos_10"),
                         (25, "benchmark_offline_improved_chaos_25"),
@@ -138,6 +141,7 @@ def by_chaos() -> str:
 
 
 def by_belt() -> str:
+    """Parts sorted right, by how fast they arrive."""
     rows = []
     for rate in _load("belt_stress")["rates"]:
         rows.append((f"every {rate['seconds_between_parts']:g} s, "

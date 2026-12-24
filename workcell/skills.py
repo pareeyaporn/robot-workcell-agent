@@ -11,7 +11,7 @@ import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field, replace
-from typing import NoReturn
+from typing import Any, NoReturn
 
 import numpy as np
 
@@ -43,6 +43,7 @@ from workcell.layout import (
     PART_HALF_HEIGHT,
     PARTS_X,
     PARTS_Y,
+    Numbers,
 )
 from workcell.perception import (
     BELT_END,
@@ -89,13 +90,15 @@ SERVO_LAG = 0.1  # seconds; the arm's damping gain divided by its stiffness gain
 
 @dataclass(frozen=True)
 class SkillResult:
+    """Whether a skill worked in the simulation, and if not, why."""
+
     ok: bool
     error: str | None = None  # a short code, for the agent to act on
     details: dict = field(default_factory=dict)
 
 
 class _Failed(Exception):
-    def __init__(self, error: str, **details):
+    def __init__(self, error: str, **details: Any) -> None:
         super().__init__(error)
         self.result = SkillResult(False, error, details)
 
@@ -223,7 +226,7 @@ class Robot:
         """Hold still while the simulation runs."""
         self._wait(seconds)
 
-    def while_running(self, think: Callable):
+    def while_running(self, think: Callable) -> Any:
         """Call a slow function, such as an AI request, while the simulation keeps going.
 
         The cell does not stop for the robot to think: simulated time passes as fast as real
@@ -247,7 +250,7 @@ class Robot:
         finally:
             pool.shutdown(wait=False)  # when stopped, do not wait for the answer
 
-    def _run(self, skill, *args) -> SkillResult:
+    def _run(self, skill: Callable, *args: Any) -> SkillResult:
         if self._kinematics.source is not self.cell.model:  # the scene was reset
             self._start_scene()
         started = self.cell.time
@@ -391,7 +394,7 @@ class Robot:
 
     def _photograph_moving(self, part: SeenPart, top: float) -> np.ndarray:
         """Fly along with a part on the belt, and take the picture at belt speed."""
-        def arrival(y):
+        def arrival(y: float) -> float:
             return part.seen_at + (y - part.y) / part.speed
 
         ride, move = self._plan_catch(
@@ -399,6 +402,7 @@ class Robot:
             aim=lambda x, y: self._aim_wrist_camera(x, y, top)[:2],
         )
         self._follow(move)
+        assert ride.part_y is not None  # a catch always knows where it meets the part
         taken_at = arrival(ride.part_y)
         self._wait(taken_at - ride.DESCENT - self.cell.time)
         motion = ride.trajectory(self._kinematics, self._qpos)
@@ -406,7 +410,7 @@ class Robot:
             raise _Failed("unreachable", message="the arm cannot follow the part")
         images: list[np.ndarray] = []
 
-        def shoot():
+        def shoot() -> None:
             if not images and self.cell.time >= taken_at + ride.DWELL / 2:
                 images.append(self._photograph(part, top))
 
@@ -561,7 +565,7 @@ class Robot:
             raise _Failed("not_on_belt", message="only parts on the belt move", x=x, y=y)
         self._rise()
 
-        def arrival(contact_y):  # when the part gets there
+        def arrival(contact_y: float) -> float:  # when the part gets there
             return seen_at + (contact_y - y) / speed
 
         catch, move = self._plan_catch(
@@ -590,7 +594,8 @@ class Robot:
         return {"x": x, "y": round(catch.contact_y, 3)}
 
     def _plan_catch(
-        self, x, speed, arrival, contact_z, hover_z, aim=lambda x, y: (x, y)
+        self, x: float, speed: float, arrival: Callable[[float], float], contact_z: float,
+        hover_z: float, aim: Callable[[float, float], Numbers] = lambda x, y: (x, y)
     ) -> tuple[BeltCatch, Trajectory]:
         """The earliest meeting point that the arm can get to before the part.
 
@@ -699,7 +704,7 @@ class Robot:
         spots = [(float(x), float(y)) for x in np.linspace(*PARTS_X, 5)
                  for y in np.linspace(*PARTS_Y, 9)]
 
-        def room(spot):
+        def room(spot: Numbers) -> float:
             return min((np.hypot(spot[0] - x, spot[1] - y) for x, y in parts), default=1.0)
 
         best = max(spots, key=room)
@@ -784,7 +789,7 @@ class Robot:
         self._rise()
         start = self._qpos
 
-        def motions(points) -> list[Trajectory]:
+        def motions(points: list) -> list[Trajectory]:
             stops = [start]
             for point in points:
                 there = self._kinematics.inverse((*point, TRAVEL_HEIGHT), start=stops[-1])
@@ -864,7 +869,8 @@ class Robot:
                 swing = Trajectory([self._qpos, HOME_QPOS])
             self._follow(swing)
 
-    def _move_straight(self, position, min_duration: float = 0.0, until=None) -> None:
+    def _move_straight(self, position: Numbers, min_duration: float = 0.0,
+                       until: Callable[[], bool] | None = None) -> None:
         path = self._kinematics.straight_path(self._qpos, position)
         if path is None:
             raise _Failed("unreachable", message="no straight path to that point",

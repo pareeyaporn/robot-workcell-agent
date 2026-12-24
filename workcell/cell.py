@@ -14,6 +14,8 @@ import numpy as np
 
 
 class Cell(Protocol):
+    """Everything the skills and planners may use of the cell, simulated or real."""
+
     belt_speed: float  # m/s; 0 without a belt
     model: mujoco.MjModel  # describes the arm, for kinematics. A new one means a new scene
 

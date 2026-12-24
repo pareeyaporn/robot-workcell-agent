@@ -8,7 +8,9 @@ are saved as images beside the log, and the line gives their file name.
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 from PIL import Image
@@ -17,7 +19,8 @@ from PIL import Image
 class EventLog:
     """Keeps every event in `events`, and writes them to a file if given a path."""
 
-    def __init__(self, path: Path | None = None, on_event=None, on_start=None):
+    def __init__(self, path: Path | None = None, on_event: Callable[[dict], None] | None = None,
+                 on_start: Callable[[str, dict], None] | None = None) -> None:
         self.events: list[dict] = []
         self.path = path
         self._on_event = on_event
@@ -27,10 +30,12 @@ class EventLog:
             path.write_text("")
 
     def starting(self, tool: str, arguments: dict) -> None:
+        """Tell whoever is watching that a tool is about to run."""
         if self._on_start:
             self._on_start(tool, arguments)
 
-    def add(self, kind: str, time: float, image: np.ndarray | None = None, **details) -> dict:
+    def add(self, kind: str, time: float, image: np.ndarray | None = None, **details: Any) -> dict:
+        """Write down one event, and save its picture if there is one."""
         event = {"step": len(self.events) + 1, "time": round(time, 2), "kind": kind, **details}
         if self.path and image is not None:
             folder = self.path.with_suffix("")

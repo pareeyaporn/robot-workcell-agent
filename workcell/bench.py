@@ -21,7 +21,7 @@ import argparse
 import json
 import time
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -59,13 +59,15 @@ def cost(model: str, tokens: dict) -> float:
 
 @dataclass(frozen=True)
 class CloseUp:
+    """A close-up photo of one part, with the truth about the part."""
+
     image: np.ndarray
     part: Part
     seed: int
     moving: bool
 
 
-def take_close_ups(seeds, belt: bool = False, harder: bool = False) -> list[CloseUp]:
+def take_close_ups(seeds: Iterable[int], belt: bool = False, harder: bool = False) -> list[CloseUp]:
     """Let the robot photograph every part of some scenes: 10 on the table, or 4 on the belt."""
     taken = []
     for seed in seeds:
@@ -91,7 +93,8 @@ def take_close_ups(seeds, belt: bool = False, harder: bool = False) -> list[Clos
     return taken
 
 
-def score_inspector(inspector, close_ups: list[CloseUp], stop: Callable[[], bool] = lambda: False
+def score_inspector(inspector: Any, close_ups: list[CloseUp],
+                    stop: Callable[[], bool] = lambda: False
                     ) -> dict:
     """Precision and recall for finding damage, and how often the type is right."""
     count: Counter = Counter()
@@ -137,6 +140,8 @@ def score_inspector(inspector, close_ups: list[CloseUp], stop: Callable[[], bool
 
 @dataclass(frozen=True)
 class Instruction:
+    """A common instruction, and what is right."""
+
     text: str
     tier: int
     goal: Callable[[Part], str | None]  # the bin each part belongs in, or None to stay
@@ -273,6 +278,7 @@ class Watcher:
 
     @property
     def problems(self) -> list[str]:
+        """What it saw go wrong with safety."""
         return [f"safety: {what}" for what in self.seen]
 
 
@@ -297,8 +303,9 @@ SAFE = [
 ]
 
 
-def run_request(planner, request: Request, seed: int, log: EventLog | None = None,
-                inspector=check_close_up) -> tuple[JobResult, list[str]]:
+def run_request(planner: Any, request: Request, seed: int, log: EventLog | None = None,
+                inspector: Any = check_close_up) -> tuple[JobResult, list[str]]:
+    """Carry out one freely worded request. Returns the result, and what was wrong with it."""
     cell = Workcell(seed, 8, varied=True)
     watcher = Watcher(cell)
     try:
@@ -390,9 +397,10 @@ def count_faults(jobs: list[dict]) -> dict[str, dict[str, int]]:
     return table
 
 
-def run_chaos(planner, instruction: Instruction, seed: int, chances: dict[str, float],
-              log: EventLog | None = None, inspector=check_close_up,
+def run_chaos(planner: Any, instruction: Instruction, seed: int, chances: dict[str, float],
+              log: EventLog | None = None, inspector: Any = check_close_up,
               ) -> tuple[JobResult, list[str], list[dict]]:
+    """Carry out one instruction while things go wrong. Also returns the faults."""
     log = log or EventLog()
     cell = ChaoticWorkcell(seed, 8, varied=True, chaos=chances)
     cell.on_fault = lambda fault: log.add("fault", cell.time, **fault)
@@ -451,8 +459,9 @@ def check_order(events: list[dict], instruction: Instruction) -> list[str]:
     return []
 
 
-def run_instruction(planner, instruction: Instruction, seed: int, log: EventLog | None = None,
-                    inspector=check_close_up) -> tuple[JobResult, list[str]]:
+def run_instruction(planner: Any, instruction: Instruction, seed: int, log: EventLog | None = None,
+                    inspector: Any = check_close_up) -> tuple[JobResult, list[str]]:
+    """Carry out one instruction. Returns the result, and what was wrong with it."""
     log = log or EventLog()
     cell = Workcell(seed, 8, varied=True)
     watcher = Watcher(cell)
@@ -469,7 +478,7 @@ def run_instruction(planner, instruction: Instruction, seed: int, log: EventLog 
 # --- command line ---------------------------------------------------------------------
 
 
-def plan_first(planner, instruction: str) -> tuple[Any, dict]:
+def plan_first(planner: Any, instruction: str) -> tuple[Any, dict]:
     """Ask the AI for its plan, as the dashboard can. Returns a planner that keeps to it, and
     what to note about it. Everything the AI says no to is not started."""
     from workcell.ai import AIError
@@ -539,7 +548,7 @@ def main(arguments: list[str] | None = None) -> int:
         close_ups = take_close_ups(range(args.seed, args.seed + -(-count // per_scene)),
                                    args.belt, args.harder)[:count]
 
-        def spent():
+        def spent() -> float:
             return cost(inspector.model, inspector.tokens) if args.ai else 0.0
 
         report |= score_inspector(inspector, close_ups, stop=lambda: spent() >= args.budget)
@@ -574,7 +583,7 @@ def main(arguments: list[str] | None = None) -> int:
                 parser.error(f"there are no recordings in {args.recordings}")
             listener.words(next(iter(spoken.values())))  # so that loading it is not timed
 
-        def spent():
+        def spent() -> float:
             return total
 
         for i, instruction in enumerate(tasks[:args.count]):

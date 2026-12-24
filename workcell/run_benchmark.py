@@ -224,6 +224,7 @@ def _score_faults(task: Task, faults: list[dict], log: EventLog, cell: Workcell,
 
 
 def make_planner(kind: str, model: str | None) -> Any:
+    """The planner to test: "offline", or the AI with a model."""
     if kind == "offline":
         return OfflinePlanner()
     from workcell.ai_planner import AIPlanner
@@ -285,6 +286,7 @@ def summarize(jobs: list[dict]) -> dict:
 
 
 def show(report: dict) -> str:
+    """The scores as text."""
     scores = report["scores"]
     lines = [f"{scores['right']} of {scores['tasks']} tasks right"]
     lines += [f"  {GROUPS[int(g) - 1]}: {row['right']} of {row['of']}"

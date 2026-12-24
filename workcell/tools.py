@@ -24,7 +24,7 @@ YES_FINISH = "Yes, finish for free"
 ANSWER_WITHIN = 60.0  # simulated seconds to answer a question
 
 
-def _tool(name: str, description: str, **properties) -> dict:
+def _tool(name: str, description: str, **properties: Any) -> dict:
     return {
         "name": name, "description": description, "strict": True,
         "input_schema": {"type": "object", "properties": properties,
@@ -87,6 +87,7 @@ class JobPart:
     turned: bool = False  # it was in the cup since it was inspected, so another side may be up
 
     def brief(self) -> dict:
+        """This part's line in the job memory, for the planner."""
         known = {"id": self.id, "color": self.color, "shape": self.shape, "status": self.status,
                  "defect": self.defect or "not inspected"}
         return known | ({"bin": self.bin} if self.bin else {}) | (
@@ -112,6 +113,7 @@ class Toolbox:
 
     @property
     def tools(self) -> list[dict]:
+        """The tools that the planner is offered."""
         return [*TOOLS, ASK] if self.operator else TOOLS
 
     @property
@@ -341,6 +343,8 @@ def _check_arguments(tool: str, arguments: dict[str, Any]) -> str | None:
 
 @dataclass
 class JobResult:
+    """How a whole job went."""
+
     ok: bool  # the planner finished the job itself, and nothing failed
     summary: str
     refused: bool = False
