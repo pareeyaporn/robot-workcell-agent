@@ -10,7 +10,7 @@
 
 **[🕹️ Look around in your browser](https://pareeyaporn.github.io/robot-workcell-agent/replay/index.html)**, without installing anything: replay two real jobs from seven angles, with the reason for every step.
 
-> ✅ **Status: version 1 is finished (December 2026).** Tell the robot what to do by typing or speaking, with an AI planner or without AI. It finds the parts by camera, checks them for damage, picks them from the table or the moving belt, and can recover when things go wrong, such as a part that slips. Claude Sonnet 5.6 did 98 of the [100 benchmark tasks](#the-100-task-benchmark) right. Everything runs in simulation, and nothing has been tried on a real arm.
+> ✅ **Status: version 1 finished (24 December 2026).** Everything runs in simulation: the workcell, finding and checking parts by camera, an AI planner or a planner without AI, the safety shield, chaos mode, voice, mission control, and the 100-task benchmark. Results below come from real runs, each with its conditions.
 
 | | Part | Status |
 |---|---|---|
