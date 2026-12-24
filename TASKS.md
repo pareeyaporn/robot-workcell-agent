@@ -286,6 +286,7 @@ Local and free: faster-whisper with its English base model. Keep that part easy 
 - [x] Show the safety shield blocking a move in the video: a part lies in the operator area. Also a new demo in the Demos menu
 - [x] A video page with the full video and five short clips ([docs/video.md](docs/video.md))
 - [x] README: results, charts, architecture, how to run, limitations (it's a simulation; the suction gripper simplifies grasping)
+- [x] Short README: the detailed results are in `docs/results.md`, and what each part does is in `docs/components.md`
 - [x] Code quality: type hints on every function (mypy now requires them), docstrings, tests passing, CI green
 - [x] GitHub profile: third project card with the GIF
 - [ ] CV: add a bullet with the real numbers to the job-search profile (a draft is written; the user adds it)
