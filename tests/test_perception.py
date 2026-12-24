@@ -363,3 +363,18 @@ def test_a_hidden_part_counts_only_if_it_could_have_rolled_there(x, certain):
     tracker.lose(tracker.parts[dropped], within=np.inf)
     tracker.update(frames(1, ("red", 0.5, 0.12, False)), hidden=lambda a, b: b < 0.05)
     assert tracker.refound == {dropped} and tracker.certain == ({dropped} if certain else set())
+
+
+def test_two_parts_that_bumped_into_each_other_may_have_changed_places():
+    """From the belt stress test (seed 33000): a scratched part got the name of a good one."""
+    def seen(time, *parts):
+        return [(time + t, [Detection("blue", "cylinder", x, y + v * t, True, 0.95)
+                            for x, y, v in parts]) for t in (0.0, 0.2, 0.4, 0.6)]
+
+    tracker = Tracker()
+    tracker.update(seen(0, (0.6675, 0.25, 0.08), (0.6622, 0.09, 0.08)))
+    tracker.update(seen(11.3, (0.7026, 0.359, 0.0), (0.6205, 0.316, 0.0)))
+    assert set(tracker.parts) == tracker.refound == {"p1", "p2"}
+    tracker.refound.clear()
+    tracker.update(seen(20, (0.7026, 0.359, 0.0), (0.6205, 0.316, 0.0)))  # lying still
+    assert set(tracker.parts) == {"p1", "p2"} and not tracker.refound
