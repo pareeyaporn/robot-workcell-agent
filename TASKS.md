@@ -9,7 +9,7 @@
 - [ ] Safety shield refuses all unsafe tasks in the benchmark
 - [ ] 100-task benchmark run; results and the model comparison published in the README
 - [x] Mission-control dashboard works live
-- [ ] Demo GIF (~15 s) in the README, 60–90 s video for LinkedIn, project card on the GitHub profile, LinkedIn Featured, and a CV bullet with real numbers
+- [ ] Demo GIF (~15 s) in the README, 60–90 s video, project card on the GitHub profile, and a CV bullet with real numbers
 
 ## 🧭 Design decisions
 Made after Week 1, from what building it showed (December 2026).
@@ -277,13 +277,12 @@ Local and free: faster-whisper with its English base model. Keep that part easy 
 ### 4.3 Launch
 - [x] A web page that replays saved jobs, so that anyone can explore the robot without installing it, and without an API key or any cost (`python -m workcell.share`)
 - [ ] Put that page on the web (GitHub Pages) and link it at the top of the README
-- [x] Record the demo: 15-second GIF (README) and 82-second video (LinkedIn), with the belt, inspection, recoveries from slips, and a refused unsafe request
+- [x] Record the demo: 15-second GIF (README) and 82-second video, with the belt, inspection, recoveries from slips, and a refused unsafe request
 - [ ] Add a spoken command to the video: it needs the user's own voice
 - [ ] Show the safety shield blocking a move in the video
 - [x] README: results, charts, architecture, how to run, limitations (it's a simulation; the suction gripper simplifies grasping)
 - [ ] Code quality: type hints, docstrings, tests passing, CI green
 - [ ] GitHub profile: third project card with the GIF
-- [ ] LinkedIn: Featured video plus a short post about what you learned
 - [ ] CV: add a bullet with the real numbers to the job-search profile
 
 ---
