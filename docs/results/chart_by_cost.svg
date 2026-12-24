@@ -25,7 +25,7 @@
 <circle cx="104.7" cy="130.0" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
 <text x="116.69" y="131" font-size="13" fill="#191919" text-anchor="start" font-weight="600" stroke="#ffffff" stroke-width="4" paint-order="stroke">Claude Haiku 5.5</text>
 <text x="116.69" y="147" font-size="12" fill="#666666" text-anchor="start" font-weight="400" stroke="#ffffff" stroke-width="4" paint-order="stroke">80 of 100, $0.32</text>
-<circle cx="499.3" cy="90.5" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
-<text x="511.343" y="91.4898" font-size="13" fill="#191919" text-anchor="start" font-weight="600" stroke="#ffffff" stroke-width="4" paint-order="stroke">Claude Sonnet 5.6</text>
-<text x="511.343" y="107.49" font-size="12" fill="#666666" text-anchor="start" font-weight="400" stroke="#ffffff" stroke-width="4" paint-order="stroke">96 of 98, $3.98</text>
+<circle cx="506.5" cy="90.4" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="518.482" y="91.4" font-size="13" fill="#191919" text-anchor="start" font-weight="600" stroke="#ffffff" stroke-width="4" paint-order="stroke">Claude Sonnet 5.6</text>
+<text x="518.482" y="107.4" font-size="12" fill="#666666" text-anchor="start" font-weight="400" stroke="#ffffff" stroke-width="4" paint-order="stroke">98 of 100, $4.04</text>
 </svg>

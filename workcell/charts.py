@@ -91,7 +91,7 @@ def by_group() -> str:
         found = [s[str(number)] for s in scores]
         rows.append((group, [(f["right"] / f["of"], f"{f['right']} of {f['of']}") for f in found]))
     return bars("Tasks done right, by kind of task",
-                "The 100-task benchmark. Sonnet has not done two of the everyday-wording tasks",
+                "The 100-task benchmark, with every task done once",
                 rows, [name for name, _ in files])
 
 
